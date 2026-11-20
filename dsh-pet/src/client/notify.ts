@@ -9,7 +9,7 @@
  * @module dsh-pet/src/client/notify
  */
 
-import { clip, frameToToast, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
+import { clip, frameToToast, NOTIFY_ICONS as ICON_NAMES, sessionTag, type NotifyFrame } from '../shared/notify.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
 
 let pageVisible = typeof document !== 'undefined' && !document.hidden;
@@ -74,6 +74,9 @@ let notifyEnabled = true;
 
 /** 前台聚焦时是否也提醒；同样由 reloadNotifications 更新，缺键按 false。 */
 let notifyWhenFocused = false;
+
+/** 每个会话当前的横幅：新通知到达时先关掉旧的，通知中心只留最新一条。 */
+const banners = new Map<string, Notification>();
 
 /** 前台聚焦时是否也提醒；系统通知与工作状态播报共用这一条。 */
 export function isNotifyWhenFocused(): boolean {
@@ -145,7 +148,8 @@ export function wireNotificationClick(n: Notification, sessionId?: string): void
 }
 
 /** 发一条系统通知；总开关关闭、环境不支持、未授权或本页正在看时静默跳过。
- * 日志只在门之后记录：被拦下的触发不产生「弹窗」日志。 */
+ *  带 sessionId 时同一会话只留最新一条：先关掉旧横幅，再挂同一个 tag。
+ *  日志只在门之后记录：被拦下的触发不产生「弹窗」日志。 */
 function toast(title: string, body?: string, icon?: string, sessionId?: string): void {
   if (!notifyEnabled) return;
   // 开关关着时维持「聚焦不打扰」；打开后照常弹，不再看页面是否活跃。
@@ -156,8 +160,24 @@ function toast(title: string, body?: string, icon?: string, sessionId?: string):
     const opts: NotificationOptions = {};
     if (body) opts.body = clip(body);
     if (icon) opts.icon = icon;
+    const tag = sessionId ? sessionTag(sessionId) : '';
+    if (tag) {
+      const previous = banners.get(tag);
+      if (previous) {
+        banners.delete(tag);
+        previous.close();
+      }
+      opts.tag = tag;
+    }
     // 点击行为与真实事件通知共用 wireNotificationClick；图标加载失败只降级为无图标，不会关闭弹窗。
     const n = new Notification(title, opts);
+    if (tag) {
+      banners.set(tag, n);
+      // 用户手动关闭或新通知替换时清掉表项；只在表里仍指向自己时删，避免误删后来者。
+      n.onclose = () => {
+        if (banners.get(tag) === n) banners.delete(tag);
+      };
+    }
     wireNotificationClick(n, sessionId);
   } catch {
     /* 个别桌面壳在构造时抛错：忽略，不打断业务。 */

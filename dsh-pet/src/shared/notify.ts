@@ -67,6 +67,24 @@ function titleOf(sessionTitle: string | undefined, fallback: string): string {
   return sessionNameOf(sessionTitle) ?? fallback;
 }
 
+/**
+ * 通知去重用的会话标签：FNV-1a 32 位 → base36，最长 7 个字符。
+ *
+ * 不能直接用会话 id：Windows 上 Chromium 会把 tag 拼成 `n#<origin>#<tag>`，
+ * `dsh-app://app` 已占 16 个字符，整串超过 64 个字符时系统会直接丢掉这条通知。
+ *
+ * @param sessionId - 帧里的会话 id；空串返回空串，调用方据此不设 tag。
+ */
+export function sessionTag(sessionId: string): string {
+  if (!sessionId) return '';
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < sessionId.length; index += 1) {
+    hash ^= sessionId.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
+}
+
 /** 行内 Markdown 标记 → 纯文本；顺序有依赖：图片先于链接，粗体先于斜体。 */
 const INLINE_MARKS: ReadonlyArray<readonly [RegExp, string]> = [
   [/!\[([^\]]*)\]\([^)]*\)/gu, '$1'],

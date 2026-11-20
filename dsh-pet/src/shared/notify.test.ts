@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clip, frameToToast, MAX_BODY } from './notify.ts';
+import { clip, frameToToast, MAX_BODY, sessionTag } from './notify.ts';
 
 /** 审批帧：工具名与理由都要进正文（沿用原来的写法）。 */
 const approvalFrame = { type: 'approval/requested', sessionId: 's1', toolName: 'bash', reason: '要写 /tmp' };
@@ -205,5 +205,26 @@ describe('frameToToast：不弹的分支', () => {
       assert.equal(frameToToast(frame, '这条也不该弹'), null);
     }
     assert.equal(frameToToast({ type: 'unknown/frame' }, '同样'), null);
+  });
+});
+
+describe('sessionTag：通知去重标签', () => {
+  test('同一会话稳定，且是 1–7 位小写字母数字', () => {
+    const id = 'session-2f9c4a1e-8b3d-4c5e-9f00-1a2b3c4d5e6f';
+    const tag = sessionTag(id);
+    assert.equal(tag, sessionTag(id));
+    assert.match(tag, /^[0-9a-z]{1,7}$/u);
+  });
+
+  test('不同会话给出不同标签', () => {
+    assert.notEqual(sessionTag('session-a'), sessionTag('session-b'));
+  });
+
+  test('空会话 id 返回空串，调用方据此不设 tag', () => {
+    assert.equal(sessionTag(''), '');
+  });
+
+  test('超长 id 也压到 7 位以内（Windows 的 tag 长度限制）', () => {
+    assert.equal(Array.from(sessionTag('session-' + 'x'.repeat(200))).length <= 7, true);
   });
 });
