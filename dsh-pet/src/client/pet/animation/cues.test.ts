@@ -33,11 +33,15 @@ describe('decideEndedCue —— 播完之后进哪条分支', () => {
     assert.deepEqual(decideEndedCue({ animations, current: 'turn1', workState: null }), { kind: 'turn' });
   });
 
-  test('拖拽与点击动画播完：回互动结束分支', () => {
+  test('拖拽、点击与碰撞回应动画播完：回互动结束分支', () => {
     assert.deepEqual(decideEndedCue({ animations, current: 'drag1', workState: null }), {
       kind: 'interaction-done',
     });
     assert.deepEqual(decideEndedCue({ animations, current: 'click1', workState: null }), {
+      kind: 'interaction-done',
+    });
+    const withBumps = { ...animations, bumps: ['bump1'] } as Animations;
+    assert.deepEqual(decideEndedCue({ animations: withBumps, current: 'bump1', workState: null }), {
       kind: 'interaction-done',
     });
   });

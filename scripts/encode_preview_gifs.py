@@ -129,6 +129,7 @@ PINYIN = {
     "点击回应-傲娇生气": "dianji-huiying-aojiao-shengqi-ceshen-zhanshi",
     "点击回应-挠痒咯咯笑": "dianji-huiying-naoyang-gegexiao",
     "点击回应-元气挥手": "dianji-huiying-yuanqi-huishou",
+    "碰撞回应-吃痛抚头": "pengzhuang-huiying-chitong-futou",
     "被鼠标拖拽悬空反馈": "beishubiao-tuozhuai-xuankong-fankui",
     "余额-钱袋满溢": "qian-dai-man-yi",
     "余额-金袋叮当": "jin-dai-ding-dang",

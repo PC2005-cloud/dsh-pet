@@ -107,17 +107,44 @@ Object.assign(PetSprite.prototype, {
     this.throwState = null;
   },
 
+  /** 碰撞回应：只在醒着、未冻结且当前未播碰撞动画时单次播放一段，避免弹跳途中打断重播。 */
+  playBump(impactSpeed) {
+    if (this.dragState.active || this.frozen || this.sleeping) return;
+    const bumps = (this.animations && this.animations.bumps) || [];
+    if (!bumps.length || bumps.includes(this.anim)) return;
+    if (!S.shouldBump(impactSpeed, this.physics)) return;
+    const name = S.pick(bumps, this.anim);
+    console.log(
+      '[dsh-pet] ' +
+        new Date().toTimeString().slice(0, 8) +
+        ' pet=' +
+        this.pet.id +
+        ' -> [BUMP] ' +
+        name +
+        ' impact=' +
+        Math.round(Math.abs(impactSpeed)),
+    );
+    this.playOnce(name);
+  },
+
   /** 抛掷驱动：重力 + 边缘反弹 + 落地摩擦，落定后写入 customPos */
   startThrow(px, py, vx, vy) {
     this.stopDragFollow();
     this.stopMove();
     // 边界 = 工作区并集：空洞是墙，屏缝不是墙（跨屏弹跳照旧）。confineToScreen 开启时改为锁定
     // 松手这一刻所在的那块屏，飞行途中不重取；relayout 改了屏数时由 throwStepRegion 退回不锁定。
-    const lockScreen = this.confineToScreen ? S.screenOfBox(this.throwSpaceOf(), px, py) : -1;
+    const initSp = this.throwSpaceOf();
+    const lockScreen = this.confineToScreen ? S.screenOfBox(initSp, px, py) : -1;
+    const initScreen = lockScreen >= 0 ? lockScreen : S.screenOfBox(initSp, px, py);
+    const initBounds = initSp.bounds[initScreen] || initSp.bounds[0];
     const token = ++this.throwToken;
     let state = { x: px, y: py, vx, vy };
     let last = performance.now();
     let prevGrounded = false; // 落地 Q 弹：只在空中→地面转换帧触发一次
+    let bumpActive = initBounds
+      ? S.initialContactEdges({ x: px, y: py }, initBounds, this.physics.ceilingBounce)
+      : new Set();
+    let bumpScreen = initScreen;
     const step = () => {
       if (this.throwToken !== token) return;
       const now = performance.now();
@@ -127,11 +154,17 @@ Object.assign(PetSprite.prototype, {
       // 每帧重取：显示器变化时 relayout() 会让缓存失效，res.screen 必须与这一份对应
       const sp = this.throwSpaceOf();
       // 细分积分：弹弓没有速度上限，一帧可能跨过上百 px；不拆会跳过落地/反弹那几帧，
-      // Q 弹、地面摩擦与 atRest 判定都会漏。普通甩抛算出 1 步，与单步积分逐位相同。
+      // Q 弹、地面摩擦与 atRest 判定都会漏。合并子步的碰边标志、接触面与最大撞击速度。
       const substeps = S.throwSubsteps(state.vx, state.vy, dt);
       let res = S.throwStepRegion(state, dt / substeps, sp, this.physics, lockScreen);
+      let frameHit = res.hit;
+      let anyBounced = res.bounced;
+      const contactSet = new Set(res.contacts);
       for (let i = 1; i < substeps && !res.atRest; i++) {
         res = S.throwStepRegion(res, dt / substeps, sp, this.physics, lockScreen);
+        if (res.bounced) anyBounced = true;
+        for (const edge of res.contacts) contactSet.add(edge);
+        if (res.hit !== null && (frameHit === null || res.hit.speed > frameHit.speed)) frameHit = res.hit;
       }
       state = { x: res.x, y: res.y, vx: res.vx, vy: res.vy };
       this.throwState = state;
@@ -152,6 +185,7 @@ Object.assign(PetSprite.prototype, {
             state.vx = hit.fvx;
             state.vy = hit.fvy;
             this.throwState = state;
+            this.playBump(hit.impactSpeed);
             if (window.petBridge && window.petBridge.reportCollide) {
               // 被撞方初速同为 broker 物理像素协议：×scale
               window.petBridge.reportCollide(pid, toScreen(hit.hvx), toScreen(hit.hvy));
@@ -161,10 +195,27 @@ Object.assign(PetSprite.prototype, {
         }
       }
       this.sendBounds(res.x, res.y);
-      // 落地 Q 弹：只在空中→地面转换帧触发一次，力度随冲击速度；「地面」是当前所在屏的底边。
+      // 落地 Q 弹与碰撞回应：按当前所在屏边界判定接触转换，贴边停留或滑行不重复触发。
       const curBounds = sp.bounds[res.screen] || sp.bounds[0];
+      if (curBounds) {
+        if (res.screen !== bumpScreen) {
+          bumpActive = new Set();
+          bumpScreen = res.screen;
+        }
+        const bump = S.advanceBumpContacts({
+          active: bumpActive,
+          box: res,
+          bounds: curBounds,
+          ceilingBounce: this.physics.ceilingBounce,
+          contacts: [...contactSet],
+          hit: frameHit,
+          physics: this.physics,
+        });
+        bumpActive = bump.active;
+        if (bump.triggered && frameHit !== null) this.playBump(frameHit.speed);
+      }
       const grounded = curBounds ? res.y >= curBounds.maxY - 1 : false;
-      if (res.bounced && grounded && !prevGrounded) {
+      if (anyBounced && grounded && !prevGrounded) {
         const frontEl = this.front === 0 ? this.videoA : this.videoB;
         this.startSquash(frontEl, S.landingSquash(fallingVy));
       }
@@ -278,6 +329,7 @@ Object.assign(PetSprite.prototype, {
     this.stopMove();
     this.stopDragFollow();
     this.stopThrow();
+    this.playBump(Math.hypot(vx, vy));
     this.startThrow(this.pos.x, this.pos.y, vx, vy);
   },
 

@@ -5,7 +5,15 @@
  * 不变量：每帧先积分、再结算互撞、最后写 DOM；互撞只写结算后的绝对速度，落定那一帧才调 commitFinal。
  * @module dsh-pet/src/client/pet/motion/flight
  */
-import { throwBounds, type GravityVector, type PetCollisionSlot, type ThrowState } from '../../../shared/physics.ts';
+import {
+  advanceBumpContacts,
+  initialContactEdges,
+  shouldBump,
+  throwBounds,
+  type GravityVector,
+  type PetCollisionSlot,
+  type ThrowState,
+} from '../../../shared/physics.ts';
 import { integrateFlight } from './flight-integrate.ts';
 import { createPetCollision, type PetCollisionResolver } from './pet-collision.ts';
 import type { BoxPoint, Center, Viewport } from './geometry.ts';
@@ -59,6 +67,8 @@ export interface FlightDeps {
   onLanding(impactVy: number): void;
   /** 本帧发生撞击（撞边或撞宠）：触觉反馈用；一帧最多回调一次，取本帧最重的那次。 */
   onImpact?(impact: FlightImpact): void;
+  /** 碰撞回应回调：仅在进入新接触面且法向速度达标（或宠物互撞达标）时触发，贴边停留或滑行不连发。 */
+  onBump?(impact: FlightImpact): void;
   /** 体感模式下的重力向量；缺省用 physics.gravity 竖直向下。只在常驻模式里读。 */
   gravity?(): GravityVector;
 }
@@ -122,11 +132,14 @@ export function createFlight(deps: FlightDeps): Flight {
   /** 常驻模式的静默时长（ms）：重力为零且速度低时累计，到点停帧。 */
   let quietMs = 0;
 
-  /** 互撞结算：规则在 pet-collision，这里只把撞击转成触觉回调。 */
+  /** 互撞结算：规则在 pet-collision，这里把撞击转成触觉与碰撞回应回调。 */
   const resolveCollisions: PetCollisionResolver = createPetCollision({
     arena: deps.arena,
     petId: deps.petId,
-    onPetImpact: (speed) => deps.onImpact?.({ kind: 'pet', speed }),
+    onPetImpact: (speed) => {
+      deps.onImpact?.({ kind: 'pet', speed });
+      if (shouldBump(speed, deps.physics())) deps.onBump?.({ kind: 'pet', speed });
+    },
   });
 
   const stop = (): void => {
@@ -194,6 +207,7 @@ export function createFlight(deps: FlightDeps): Flight {
     let current: ThrowState = { x: px, y: py, vx, vy };
     let last = performance.now();
     let prevGrounded = false; // 落地挤压只在空中到地面的转换帧触发一次。
+    let bumpActive = initialContactEdges({ x: px, y: py }, bounds, physics.ceilingBounce);
     const rootEl = deps.root();
 
     /** 写回本帧位置：DOM、包围盒与归一化中心（后者供重渲染时按它重排）。 */
@@ -219,6 +233,17 @@ export function createFlight(deps: FlightDeps): Flight {
       const gravity = held ? deps.gravity?.() : undefined;
       const res = integrateFlight(current, dt, bounds, physics, gravity);
       if (res.hit !== null) deps.onImpact?.({ kind: res.hit.edge, speed: res.hit.speed });
+      const bump = advanceBumpContacts({
+        active: bumpActive,
+        box: res,
+        bounds,
+        ceilingBounce: physics.ceilingBounce,
+        contacts: res.contacts,
+        hit: res.hit,
+        physics,
+      });
+      bumpActive = bump.active;
+      if (bump.triggered && res.hit !== null) deps.onBump?.({ kind: res.hit.edge, speed: res.hit.speed });
       const integrated: ThrowState = { x: res.x, y: res.y, vx: res.vx, vy: res.vy };
       current = integrated;
       if (physics.petCollision) current = resolveCollisions(current, metrics);

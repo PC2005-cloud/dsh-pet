@@ -8,6 +8,7 @@
 export {
   ACCEL_GAIN_MAX,
   ACCEL_REF,
+  BUMP_IMPACT_SPEED,
   DEAD_ZONE_SPEED,
   DEFAULT_PHYSICS,
   DEFAULT_THROW_POWER,
@@ -38,6 +39,14 @@ export {
   THROW_SPEED_ANCHOR,
   TRAIL_KEEP_MS,
 } from './physics/constants.ts';
+export {
+  advanceBumpContacts,
+  bumpImpactSpeed,
+  CONTACT_RELEASE_PX,
+  initialContactEdges,
+  shouldBump,
+} from './physics/bump.ts';
+export type { BumpContactInput, BumpContactStep } from './physics/bump.ts';
 export { landingSquash, squashScale } from './physics/squash.ts';
 export {
   screenOfBox,
@@ -48,7 +57,7 @@ export {
   throwStepRegion,
   throwSubsteps,
 } from './physics/throw.ts';
-export type { DragSample, GravityVector, ThrowBounds, ThrowSpace, ThrowState } from './physics/throw.ts';
+export type { DragSample, GravityVector, ThrowBounds, ThrowHit, ThrowSpace, ThrowState } from './physics/throw.ts';
 export type { ContactEdge } from './physics/contact.ts';
 export {
   estimateReleaseVelocity,

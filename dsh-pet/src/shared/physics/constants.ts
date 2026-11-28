@@ -53,6 +53,9 @@ export const RESTITUTION = 0.78;
 /** 接触面切向摩擦（/s）：撞墙、落地、撞顶后沿接触面方向的速度衰减率；0 = 四面都像冰面。 */
 export const GROUND_FRICTION = 2.5;
 
+/** 碰撞回应默认冲击速度阈值（px/s）：高于松手死区与轻落基准，0 表示关闭碰撞回应动画。 */
+export const BUMP_IMPACT_SPEED = 600;
+
 /** 抛掷物理的默认参数（与内置配置一致；仅作配置缺失时的兜底）。 */
 export const DEFAULT_PHYSICS: PhysicsParams = {
   gravity: GRAVITY,
@@ -65,6 +68,7 @@ export const DEFAULT_PHYSICS: PhysicsParams = {
   tiltGravity: true,
   shakeThrow: true,
   dragSpring: true,
+  bumpImpactSpeed: BUMP_IMPACT_SPEED,
 };
 
 /** 总力度默认量（throwPower=1 即现状）。 */

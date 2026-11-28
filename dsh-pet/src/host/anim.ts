@@ -40,7 +40,7 @@ const petFacing = (v: unknown): PetFacing | null => (v === 'left' || v === 'righ
 /**
  * 该条目的 animations 配置 → 可点播的动画名（去重，保持首次出现顺序）。
  * 池子与顺序对齐 src/shared/menu.ts 的 buildMenuTree()：待机 → 转向 → 拖拽 → 点击回应 →
- * 移动 → 随机动作分类 → 事件（数组槽位展平）；菜单池之后追加玩法池（`baifan`）。
+ * 碰撞回应 → 移动 → 随机动作分类 → 事件（数组槽位展平）；菜单池之后追加玩法池（`baifan`）。
  */
 export function animationNames(animations: unknown): string[] {
   const a = (animations && typeof animations === 'object' ? animations : {}) as Record<string, unknown>;
@@ -53,6 +53,7 @@ export function animationNames(animations: unknown): string[] {
   push(strings(a.turn));
   push(strings(a.drag));
   push(strings(a.clicks));
+  push(strings(a.bumps));
 
   // 移动：actions 是 { name, ... } 对象数组，只取 name
   const moves = (a.moves && typeof a.moves === 'object' ? a.moves : {}) as Record<string, unknown>;

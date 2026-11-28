@@ -8,7 +8,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMoreBranch, isSleepAllowedAction, readMenuItems } from './tree.ts';
+import { buildMenuTree, buildMoreBranch, isSleepAllowedAction, readMenuItems } from './tree.ts';
+import type { Animations } from '../types.ts';
 
 describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
   test('睡觉 / 起来 / 维护类 / 第三方菜单项放行', () => {
@@ -118,5 +119,35 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       label: '更多',
       children: [{ label: '签到', action: 'third-party', owner: '插件A' }],
     });
+  });
+});
+
+describe('buildMenuTree —— 碰撞回应池', () => {
+  const base: Animations = {
+    idle: ['待机'],
+    turn: ['转向'],
+    drag: ['拖拽'],
+    clicks: ['点击'],
+    moves: { default: { minDist: 60, maxDist: 240, margin: 20, leadSec: 2, tailSec: 2 }, actions: [] },
+    categories: [],
+    events: { balance: ['余额'] },
+  };
+
+  test('未配置或为空时自动省略「碰撞回应」分支', () => {
+    const without = buildMenuTree(base);
+    const empty = buildMenuTree({ ...base, bumps: [] });
+    const labels = (nodes: ReturnType<typeof buildMenuTree>) =>
+      ((nodes[0] as { children: Array<{ label: string }> }).children ?? []).map((c) => c.label);
+    assert.equal(labels(without).includes('碰撞回应'), false);
+    assert.equal(labels(empty).includes('碰撞回应'), false);
+  });
+
+  test('配置非空时在「点击回应」之后生成「碰撞回应」叶子', () => {
+    const tree = buildMenuTree({ ...base, bumps: ['碰撞回应-吃痛抚头'] });
+    const groups = (tree[0] as { children: Array<{ label: string; children: unknown[] }> }).children;
+    const clickIdx = groups.findIndex((g) => g.label === '点击回应');
+    const bumpIdx = groups.findIndex((g) => g.label === '碰撞回应');
+    assert.equal(bumpIdx, clickIdx + 1);
+    assert.deepEqual(groups[bumpIdx]?.children, [{ label: '碰撞回应-吃痛抚头', anim: '碰撞回应-吃痛抚头' }]);
   });
 });

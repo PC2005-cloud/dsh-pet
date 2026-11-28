@@ -10,7 +10,8 @@ import { canReadMotionSensors, shakeImpulse, subscribeShake, subscribeTilt, tilt
 import { createPositionFollow, type PositionFollow } from '../motion/position-follow.ts';
 import { createSquashDriver, type SquashDriver } from '../motion/squash.ts';
 import { createWalk, type Walk } from '../motion/walk.ts';
-import { landingSquash, throwVelocity } from '../../../shared/physics.ts';
+import { landingSquash, shouldBump, throwVelocity } from '../../../shared/physics.ts';
+import { pick } from '../../../shared/pickers.ts';
 import type { CardLive } from './live.ts';
 import type { CardStateApi } from './state.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
@@ -148,6 +149,30 @@ export function createCardMotion(rt: CardMotionRuntime) {
       posFollowRef.current?.stop();
     };
 
+    /** 碰撞回应：只在醒着、未冻结且当前未播碰撞动画时单次播放一段，避免弹跳途中打断重播。 */
+    const playBump = (impactSpeed: number): void => {
+      if (live.current.drag.isActive()) return;
+      if (live.current.ownAnim.isFrozen()) return;
+      if (live.current.flow?.sleeping() ?? false) return;
+      const bumps = cfgRef.current.animations.bumps ?? [];
+      if (bumps.length === 0 || bumps.includes(card.animRef.current)) return;
+      if (!shouldBump(impactSpeed, cfgRef.current.physics)) return;
+      const name = pick(bumps, card.animRef.current);
+      console.log(
+        '[dsh-pet] ' +
+          new Date().toTimeString().slice(0, 8) +
+          ' pet=' +
+          cfgRef.current.id +
+          ' -> [BUMP] ' +
+          name +
+          ' impact=' +
+          Math.round(Math.abs(impactSpeed)),
+      );
+      setOnce(true);
+      setAnim(name);
+      card.actions.bumpSeq();
+    };
+
     const flightRef = useRef<Flight | null>(null);
     /** 触觉反馈：每张卡一个，冷却状态跟着卡片走；开关实时读配置。 */
     const hapticsRef = useRef<Haptics | null>(null);
@@ -175,6 +200,9 @@ export function createCardMotion(rt: CardMotionRuntime) {
       },
       onImpact: (impact) => {
         haptics.hit(impact.kind, impact.speed);
+      },
+      onBump: (impact) => {
+        playBump(impact.speed);
       },
       // 只在常驻（倾斜）模式被读：倾斜没开或还没有采样时退回竖直重力，行为与关掉体感一致。
       gravity: () => {
@@ -309,7 +337,10 @@ export function createCardMotion(rt: CardMotionRuntime) {
           return r ? { x: r.left, y: r.top } : null;
         },
         getVel: () => flight.velocity(),
-        applyVelocity: (vx, vy) => applyVelocityRef.current(vx, vy, 'set'),
+        applyVelocity: (vx, vy) => {
+          applyVelocityRef.current(vx, vy, 'set');
+          playBump(Math.hypot(vx, vy));
+        },
       };
       return () => {
         delete arenaSlots[petId];

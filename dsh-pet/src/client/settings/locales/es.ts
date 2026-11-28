@@ -225,6 +225,9 @@ export const es: Record<Key, string> = {
   'physics.throwPower': 'Fuerza de lanzamiento',
   'physics.throwPowerHint':
     '> 0, multiplicador general del seguimiento con resorte y de la velocidad de salida (1 = predeterminado; más alto = sigue más pegado y lanza más fuerte)',
+  'physics.bumpImpactSpeed': 'Umbral de reacción al golpe',
+  'physics.bumpImpactSpeedHint':
+    'px/s — anima la reacción al golpe si la velocidad normal del impacto ≥ este valor (y el grupo no está vacío); 0 = desactivado; soltar con cuidado o reposar en el borde nunca dispara',
   physicsCeilingBounce: 'Rebote en el techo',
   physicsCeilingBounceHint:
     'Desactívalo para que un lanzamiento pueda salir por la parte superior de la pantalla (la gravedad sigue tirando de él hacia abajo)',
@@ -243,7 +246,7 @@ export const es: Record<Key, string> = {
   physicsShakeHint:
     'Agita para lanzar la mascota en la dirección del gesto; la fuerza escala con throwPower. No depende de la gravedad, así que funciona con gravedad 0. Requiere HTTPS/localhost.',
   invalidPhysics:
-    'Revisa los parámetros de física: gravedad / fricción con el suelo ≥ 0, rebote 0–1, fuerza de lanzamiento > 0.',
+    'Revisa los parámetros de física: gravedad / fricción con el suelo / umbral de golpe ≥ 0, rebote 0–1, fuerza de lanzamiento > 0.',
   fontTitle: 'Apariencia y fuente',
   fontHint:
     'La familia se aplica a todos los textos que ahora usan la fuente candy: globo de la mascota, tooltip al pasar el cursor, ventana de chat y ventana de puntuación. El tamaño solo se aplica al globo de la mascota y al tooltip (las ventanas de chat y de puntuación conservan su tamaño). Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo); se escribe en la configuración del usuario al "Guardar": al instante en el navegador y, en el escritorio, cuando Guardar recarga las ventanas de mascotas.',

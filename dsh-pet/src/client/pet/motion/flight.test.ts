@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_PHYSICS } from '../../../shared/physics/constants.ts';
 import type { PetCollisionSlot } from '../../../shared/physics.ts';
 import type { PhysicsParams } from '../../../shared/types.ts';
-import { createFlight, type FlightDeps } from './flight.ts';
+import { createFlight, type FlightDeps, type FlightImpact } from './flight.ts';
 
 const viewport = { width: 1000, height: 500 };
 const metrics = { size: 200, halfW: 100, halfH: 56.25, sideAllow: 62.5, bottomPad: 10 };
@@ -63,12 +63,14 @@ function harness(
     petId?: string;
     arena?: { slots: Record<string, PetCollisionSlot> };
     physics?: PhysicsParams;
+    gravity?: () => { gx: number; gy: number };
   } = {},
 ) {
   const root = fakeRoot();
   const live: Array<{ rx: number; ry: number }> = [];
   const finals: Array<{ rx: number; ry: number }> = [];
   const landings: number[] = [];
+  const bumps: FlightImpact[] = [];
   const arena = opts.arena ?? { slots: {} };
   const physics = opts.physics ?? DEFAULT_PHYSICS;
   let box: { x: number; y: number } | null = null;
@@ -86,8 +88,21 @@ function harness(
     commitLive: (center) => live.push(center),
     commitFinal: (center) => finals.push(center),
     onLanding: (impactVy) => landings.push(impactVy),
+    onBump: (impact) => bumps.push(impact),
+    ...(opts.gravity ? { gravity: opts.gravity } : {}),
   };
-  return { flight: createFlight(deps), root, live, finals, landings, box: () => box };
+  return {
+    flight: createFlight(deps),
+    root,
+    live,
+    finals,
+    landings,
+    bumps,
+    box: () => box,
+    setBox: (next: { x: number; y: number }) => {
+      box = next;
+    },
+  };
 }
 
 describe('createFlight —— 飞行与落定', () => {
@@ -262,6 +277,39 @@ describe('createFlight —— 两只互撞不放大速度', () => {
         }
       }
       assert.ok(peak <= 601, `碰撞不应放大速度：峰值 ${peak}`);
+    } finally {
+      frames.restore();
+    }
+  });
+});
+
+describe('createFlight —— 碰撞回应与贴边防连发', () => {
+  test('撞墙不反弹停在边界（restitution=0）时只触发一次碰撞回应，贴墙下滑不再连发', () => {
+    const frames = withFakeFrames();
+    try {
+      const physics: PhysicsParams = { ...DEFAULT_PHYSICS, restitution: 0, bumpImpactSpeed: 600 };
+      const { flight, bumps } = harness({ physics });
+      flight.start(400, 80, 1200, 0);
+      for (let i = 0; i < 400 && frames.queued > 0; i++) frames.tick(16);
+      const rightBumps = bumps.filter((item) => item.kind === 'right');
+      assert.equal(rightBumps.length, 1, '贴住右墙下滑至落定只应触发一次右墙碰撞回应');
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('体感常驻（startHeld）起点已在边界且重力持续压向该边时，全程不误触发碰撞回应', () => {
+    const frames = withFakeFrames();
+    try {
+      const physics: PhysicsParams = { ...DEFAULT_PHYSICS, bumpImpactSpeed: 600 };
+      const maxX = viewport.width - metrics.size + metrics.sideAllow;
+      const maxY = viewport.height - (metrics.size * 9) / 16;
+      const h = harness({ physics, gravity: () => ({ gx: 1800, gy: 1800 }) });
+      h.setBox({ x: maxX, y: maxY });
+      h.flight.startHeld();
+      for (let i = 0; i < 60; i++) frames.tick(16);
+      assert.equal(h.bumps.length, 0, '常驻贴边受持续重力挤压不得连发碰撞回应');
+      h.flight.stop();
     } finally {
       frames.restore();
     }

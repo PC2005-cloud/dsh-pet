@@ -222,6 +222,9 @@ export const de: Record<Key, string> = {
   'physics.throwPower': 'Wurfkraft',
   'physics.throwPowerHint':
     '> 0, Gesamtfaktor für Federfolge und Abwurfgeschwindigkeit (1 = Standard; höher = folgt enger, wirft härter)',
+  'physics.bumpImpactSpeed': 'Stoßreaktions-Schwelle',
+  'physics.bumpImpactSpeedHint':
+    'px/s — Stoßreaktions-Animation bei Normalgeschwindigkeit ≥ diesem Wert (und nicht-leerem Pool); 0 = aus; sanftes Absetzen und Ruhen am Rand lösen nie aus',
   physicsCeilingBounce: 'Deckenabprall',
   physicsCeilingBounceHint: 'Aus: Würfe können oben aus dem Bildschirm fliegen (die Schwerkraft holt sie zurück)',
   physicsPetCollision: 'Pet-Kollisionen',
@@ -238,7 +241,8 @@ export const de: Record<Key, string> = {
   physicsShake: 'Schütteln zum Werfen',
   physicsShakeHint:
     'Schütteln schleudert den Pet in Wurfrichtung; die Stärke folgt throwPower. Unabhängig von der Schwerkraft, funktioniert also auch bei 0. Benötigt HTTPS/localhost.',
-  invalidPhysics: 'Bitte Physikwerte prüfen: Schwerkraft / Bodenreibung ≥ 0, Elastizität 0–1, Wurfkraft > 0.',
+  invalidPhysics:
+    'Bitte Physikwerte prüfen: Schwerkraft / Bodenreibung / Stoßschwelle ≥ 0, Elastizität 0–1, Wurfkraft > 0.',
   fontTitle: 'Aussehen & Schrift',
   fontHint:
     'Die Schriftart gilt für alle Texte, die derzeit die Candy-Schrift nutzen: Pet-Blase, Hover-Tooltip, Chat-Fenster, Score-Popup; die Schriftgröße gilt nur für Pet-Blase und Hover-Tooltip (Chat- und Score-Popup behalten ihre Größe). Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); wird beim „Speichern" in die Benutzerkonfiguration geschrieben – im Browser sofort wirksam, im Desktop-Modus, sobald das Speichern die Pet-Fenster neu lädt.',

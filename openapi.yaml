@@ -739,7 +739,7 @@ paths:
         1. `GET /config` → 顶层每个键是一个条目（`main`、`test1`…），条目下的 `pets[]` 是它的实例；
         2. 按 `?pet=` 的 id 找到它属于哪个条目；
         3. 该条目的 `animations` 就是这只宠物的可点播集合（`idle` / `turn` / `drag` / `clicks` /
-           `moves.actions` / `categories` / `events` 七类池子的并集，去重后与右键菜单一致）。
+           `bumps` / `moves.actions` / `categories` / `events` 的并集，去重后与右键菜单一致）。
 
         另外 **pet pack 的素材是独占的**（`pet/<素材根>-animation/`，不回落主素材池）：名字还得
         真实存在于该目录里，否则宿主会放行（校验只看池），但播放端取素材 404，表现为"点了没反应"。
@@ -764,8 +764,8 @@ paths:
                   type: string
                   description: |
                     要播放的动画名。必须是该宠物 `animations` 配置里菜单可点到的名字
-                    （`idle` / `turn` / `drag` / `clicks` / `moves.actions` / `categories` /
-                    `events` 这七类池子的并集），否则 `ok: false` + `reason: unknown-animation`。
+                    （`idle` / `turn` / `drag` / `clicks` / `bumps` / `moves.actions` / `categories` /
+                    `events` 的并集），否则 `ok: false` + `reason: unknown-animation`。
                     与 `url` 二选一。
                   example: 东张西望
                 url:

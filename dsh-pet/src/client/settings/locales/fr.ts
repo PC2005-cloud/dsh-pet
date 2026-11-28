@@ -224,6 +224,9 @@ export const fr: Record<Key, string> = {
   'physics.throwPower': 'Force de lancer',
   'physics.throwPowerHint':
     '> 0, multiplicateur global du suivi ressort et de la vitesse de lancer (1 = valeur par défaut ; plus haut = suivi plus ferme et lancers plus violents)',
+  'physics.bumpImpactSpeed': 'Seuil de réaction au choc',
+  'physics.bumpImpactSpeedHint':
+    'px/s — joue la réaction au choc si la vitesse normale d’impact ≥ cette valeur (et pool non vide) ; 0 = désactivé ; un dépôt doux ou le repos au bord ne déclenche jamais',
   physicsCeilingBounce: 'Rebond au plafond',
   physicsCeilingBounceHint: "Désactivé, un lancer peut sortir par le haut de l'écran (la gravité le ramène)",
   physicsPetCollision: 'Collisions entre compagnons',
@@ -242,7 +245,7 @@ export const fr: Record<Key, string> = {
   physicsShakeHint:
     'Secouez pour lancer le compagnon dans le sens du geste ; la force suit throwPower. Indépendant de la gravité, donc utilisable à gravité 0. Nécessite HTTPS/localhost.',
   invalidPhysics:
-    'Vérifiez les paramètres physiques : gravité / frottement au sol ≥ 0, rebond entre 0 et 1, force de lancer > 0.',
+    'Vérifiez les paramètres physiques : gravité / frottement au sol / seuil de choc ≥ 0, rebond entre 0 et 1, force de lancer > 0.',
   fontTitle: 'Apparence et police',
   fontHint:
     "La famille s'applique partout où la police bonbon est utilisée : bulle du compagnon, infobulle, fenêtre de discussion, fenêtre de score ; la taille ne concerne que la bulle et l'infobulle (les fenêtres de discussion et de score gardent la leur). Valeurs globales par défaut, partagées par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type) ; écrites dans la configuration utilisateur lors de l'enregistrement — immédiat dans le navigateur, et sur le bureau après rechargement des fenêtres par l'enregistrement.",

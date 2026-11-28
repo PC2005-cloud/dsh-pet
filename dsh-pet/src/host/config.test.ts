@@ -1015,6 +1015,17 @@ describe('saveUserConfig —— 物理参数 physics（白名单 + 透传保留�
     assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, shakeThrow: 1 } }), null);
   });
 
+  test('bumpImpactSpeed：缺键与 0 均合法，负数或非数字整段拒绝', () => {
+    const missing: Record<string, unknown> = { ...PHYS };
+    delete missing.bumpImpactSpeed;
+    assert.ok(saveOnce({ pets: PETS, physics: missing }), '缺键应兼容旧配置');
+    assert.ok(saveOnce({ pets: PETS, physics: { ...PHYS, bumpImpactSpeed: 0 } }), '0 表示关闭碰撞回应，合法');
+    assert.ok(saveOnce({ pets: PETS, physics: { ...PHYS, bumpImpactSpeed: 650 } }), '正数阈值应可落盘');
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, bumpImpactSpeed: -1 } }), null);
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, bumpImpactSpeed: '600' } }), null);
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, bumpImpactSpeed: true } }), null);
+  });
+
   test('非法值 → 整体拒绝（宿主回 400；与读取侧 physicsValid 同一套规则）', () => {
     const bad: Array<[string, unknown]> = [
       ['restitution > 1', { ...PHYS, restitution: 1.5 }],

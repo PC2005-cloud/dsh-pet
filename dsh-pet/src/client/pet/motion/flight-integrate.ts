@@ -34,11 +34,15 @@ export function integrateFlight(
 ): FlightStep {
   const substeps = throwSubsteps(state.vx, state.vy, dt);
   let res = throwStep(state, dt / substeps, bounds, physics, gravity);
-  /** 子步里只保留最重的一次撞击：一帧震一下就够了。 */
+  /** 子步里只保留最重的一次撞击；碰边标志与接触面取全部子步并集，避免末子步弹离后吞掉碰撞。 */
   let hit = res.hit;
+  let bounced = res.bounced;
+  const contactSet = new Set(res.contacts);
   for (let i = 1; i < substeps && !res.atRest; i++) {
     res = throwStep(res, dt / substeps, bounds, physics, gravity);
+    if (res.bounced) bounced = true;
+    for (const edge of res.contacts) contactSet.add(edge);
     if (res.hit !== null && (hit === null || res.hit.speed > hit.speed)) hit = res.hit;
   }
-  return { ...res, hit };
+  return { ...res, bounced, hit, contacts: [...contactSet] };
 }

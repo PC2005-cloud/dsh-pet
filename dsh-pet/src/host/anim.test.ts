@@ -92,6 +92,12 @@ describe('animationNames —— 菜单可点动画 + 玩法自带动画', () => 
     ]);
   });
 
+  test('碰撞回应池（animations.bumps，可选）存在时纳入白名单，紧跟 clicks 之后', () => {
+    const names = animationNames({ ...ANIMATIONS, bumps: ['碰撞回应-吃痛抚头'] });
+    assert.ok(names.includes('碰撞回应-吃痛抚头'));
+    assert.equal(names.indexOf('碰撞回应-吃痛抚头'), names.indexOf('点击回应-害羞惊讶') + 1);
+  });
+
   test('去重：同一个动画出现在多个池里只留一次', () => {
     const dup = { idle: ['A', 'A'], clicks: ['A'], events: { whisper: [['A', 'B']] } };
     assert.deepEqual(animationNames(dup), ['A', 'B']);

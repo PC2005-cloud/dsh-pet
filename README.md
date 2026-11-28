@@ -245,6 +245,12 @@ AI 生成动画的配方     源视频 → 透明动画的管线    运行在 DS
   <img src="dsh-pet/assets/preview/beishubiao-tuozhuai-xuankong-fankui.gif" width="160" alt="被鼠标拖拽悬空反馈" title="被鼠标拖拽悬空反馈">
 </p>
 
+**碰撞回应**
+
+<p>
+  <img src="dsh-pet/assets/preview/pengzhuang-huiying-chitong-futou.gif" width="160" alt="碰撞回应-吃痛抚头" title="碰撞回应-吃痛抚头">
+</p>
+
 **余额事件**（按余额已用百分比分档，满格 → 告急 → 耗尽）
 
 <p>

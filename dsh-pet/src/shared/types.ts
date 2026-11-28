@@ -67,6 +67,8 @@ export interface Animations {
   turn: string[];
   drag: string[];
   clicks: string[];
+  /** 碰撞回应池（可选；缺省或空数组 = 不播碰撞动画）：撞边或互撞法向速度达标时单次播放一段。 */
+  bumps?: string[];
   moves: MovesConfig;
   categories: Category[];
   events: Events;
@@ -190,6 +192,9 @@ export interface PhysicsParams {
    *  false = 刚性实时跟随，每帧直接把盒子贴到指针目标。
    *  只改跟随，不改甩出初速（初速取指针轨迹）与 throwPower 的抛掷增益。缺键按 true。 */
   dragSpring?: boolean;
+  /** 碰撞回应冲击速度阈值（px/s）：撞墙、撞顶、落地或宠物互撞的法向速度 ≥ 此值才播 animations.bumps；
+   *  设为 0 表示关闭碰撞回应动画；缺省取 600。 */
+  bumpImpactSpeed?: number;
 }
 
 /** 字体种类预设 id（font.family 白名单；清单与对应字体栈见 shared/fonts.ts）。 */

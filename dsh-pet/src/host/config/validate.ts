@@ -22,6 +22,13 @@ function animationsValid(a: unknown): boolean {
   for (const key of ['idle', 'turn', 'drag', 'clicks']) {
     if (!Array.isArray(anims[key])) return false;
   }
+  // bumps 可选：旧配置与 pet pack 不写或写空数组均合法；写了则每项必须是非空字符串
+  if (anims.bumps !== undefined) {
+    if (!Array.isArray(anims.bumps)) return false;
+    for (const name of anims.bumps) {
+      if (typeof name !== 'string' || name.length === 0) return false;
+    }
+  }
   const moves = anims.moves;
   if (
     !moves ||
@@ -101,7 +108,8 @@ function weightsValid(w: unknown): boolean {
 
 /** physics 段校验：gravity ≥ 0（0 = 无重力，合法）、restitution ∈ [0,1]、groundFriction ≥ 0（均为有限数字）、
  *  ceilingBounce / petCollision 为布尔、throwPower > 0（有限数字）。
- *  hapticEnabled / tiltGravity / shakeThrow / dragSpring 为可选布尔（旧配置没有这几个键）。 */
+ *  hapticEnabled / tiltGravity / shakeThrow / dragSpring 为可选布尔（旧配置没有这几个键）。
+ *  bumpImpactSpeed 为可选非负有限数（0 = 关闭碰撞回应）。 */
 export function physicsValid(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
@@ -126,7 +134,9 @@ export function physicsValid(value: unknown): boolean {
     (p.hapticEnabled === undefined || typeof p.hapticEnabled === 'boolean') &&
     (p.tiltGravity === undefined || typeof p.tiltGravity === 'boolean') &&
     (p.shakeThrow === undefined || typeof p.shakeThrow === 'boolean') &&
-    (p.dragSpring === undefined || typeof p.dragSpring === 'boolean')
+    (p.dragSpring === undefined || typeof p.dragSpring === 'boolean') &&
+    (p.bumpImpactSpeed === undefined ||
+      (typeof p.bumpImpactSpeed === 'number' && Number.isFinite(p.bumpImpactSpeed) && p.bumpImpactSpeed >= 0))
   );
 }
 

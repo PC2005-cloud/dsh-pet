@@ -61,10 +61,13 @@ describe('validateForm —— 保存前校验', () => {
     assert.equal(validateForm(valid({ physics: { ...DEFAULT_PHYSICS, gravity: -1 } })), 'invalidPhysics');
     assert.equal(validateForm(valid({ physics: { ...DEFAULT_PHYSICS, restitution: 1.5 } })), 'invalidPhysics');
     assert.equal(validateForm(valid({ physics: { ...DEFAULT_PHYSICS, throwPower: 0 } })), 'invalidPhysics');
+    assert.equal(validateForm(valid({ physics: { ...DEFAULT_PHYSICS, bumpImpactSpeed: -10 } })), 'invalidPhysics');
     assert.equal(
-      validateForm(valid({ physics: { ...DEFAULT_PHYSICS, gravity: 0, restitution: 0, throwPower: 0.01 } })),
+      validateForm(
+        valid({ physics: { ...DEFAULT_PHYSICS, gravity: 0, restitution: 0, throwPower: 0.01, bumpImpactSpeed: 0 } }),
+      ),
       null,
-      '0 是合法边界（重力为零、完全弹性都没有下限限制误伤）',
+      '0 是合法边界（重力为零、完全非弹性、关闭碰撞回应都没有下限限制误伤）',
     );
   });
 
