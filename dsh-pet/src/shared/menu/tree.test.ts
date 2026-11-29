@@ -143,11 +143,14 @@ describe('buildMenuTree —— 碰撞回应池', () => {
   });
 
   test('配置非空时在「点击回应」之后生成「碰撞回应」叶子', () => {
-    const tree = buildMenuTree({ ...base, bumps: ['碰撞回应-吃痛抚头'] });
+    const tree = buildMenuTree({ ...base, bumps: ['碰撞回应-摔倒拍拍灰', '碰撞回应-摔倒摸摸头'] });
     const groups = (tree[0] as { children: Array<{ label: string; children: unknown[] }> }).children;
     const clickIdx = groups.findIndex((g) => g.label === '点击回应');
     const bumpIdx = groups.findIndex((g) => g.label === '碰撞回应');
     assert.equal(bumpIdx, clickIdx + 1);
-    assert.deepEqual(groups[bumpIdx]?.children, [{ label: '碰撞回应-吃痛抚头', anim: '碰撞回应-吃痛抚头' }]);
+    assert.deepEqual(groups[bumpIdx]?.children, [
+      { label: '碰撞回应-摔倒拍拍灰', anim: '碰撞回应-摔倒拍拍灰' },
+      { label: '碰撞回应-摔倒摸摸头', anim: '碰撞回应-摔倒摸摸头' },
+    ]);
   });
 });
