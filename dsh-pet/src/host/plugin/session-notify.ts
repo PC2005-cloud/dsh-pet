@@ -5,8 +5,9 @@
  * 依赖由 apply 显式传入（见输入类型），模块内不读全局、不建单例。
  * @module dsh-pet/src/host/plugin/session-notify
  */
-import { hasBlockingActivity, reduceNotifyFrame, withSessionId, type HostNotifyFrame } from '../notify-events.ts';
+import { reduceNotifyFrame, withSessionId, type HostNotifyFrame } from '../notify-events.ts';
 import { type WorkStatusTurnContext } from '../work-status.ts';
+import { ACTIVITY_GATE_DELAY_MS, hasRunningWork } from './session-activity.ts';
 import type { WorkStatusBridge } from './work-status-bridge.ts';
 import type { HostSetup } from './setup.ts';
 import type { HostContext } from './context.ts';
@@ -89,30 +90,10 @@ export function createSessionNotify(deps: SessionNotifyInput) {
 
   // 通知活动门（issue #114）：「对话完成」先挂起，到点确认这条会话确实没活了再弹
   // （在跑的子代理 / 团队成员、后台任务、活跃提醒任一非空 → 丢弃这一帧）。
-  // 不能同步查：`workspace/session-activity` 读的是活 Agent 的 status，而 turn/end 是在回合体的
-  // finally 里追加的——同步那一刻自己还是 running，照「任一非空就不弹」写会把通知全吞掉。
-  // 判据不可用（宿主没组合 workspace、伪 ctx 没有 waterfall、抛错）→ 一律放行，宁可多弹一条。
-  const NOTIFY_ACTIVITY_DELAY_MS = 1500;
-
+  // 判据与延迟见 session-activity；不能同步查：turn/end 是在回合体的 finally 里追加的，
+  // 同步那一刻该回合自己仍是 running，照「任一非空就不弹」写会把通知全吞掉。
   /** 每会话一个待查定时器（同会话连续收尾只保留最后一次：后到覆盖先到，与单槽帧同语义） */
   const notifyActivityTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-  /** waterfall 只用到签名本身：DSH 未导出该事件的请求/响应类型，这里宽松声明（与 ctx 同为 any 的现状一致） */
-  type Waterfall = (name: string, request: unknown, next: () => Promise<unknown[]>) => Promise<unknown>;
-
-  /** 这条会话是否还有在跑的活；判据不可用一律 false＝放行 */
-  const sessionHasRunningWork = async (sessionId: string): Promise<boolean> => {
-    const waterfall = (ctx as { waterfall?: Waterfall }).waterfall;
-    if (typeof waterfall !== 'function') return false;
-    try {
-      const activity = await waterfall.call(ctx, 'workspace/session-activity', { sessionId }, () =>
-        Promise.resolve([]),
-      );
-      return hasBlockingActivity(activity);
-    } catch {
-      return false; // 查询失败不阻塞通知（与「判据不可用时放行」同一策略）
-    }
-  };
 
   /** 排一个活动门定时器：到点确认空闲才推这一帧 */
   const scheduleCompletionNotify = (sessionId: string, event: unknown): void => {
@@ -126,12 +107,12 @@ export function createSessionNotify(deps: SessionNotifyInput) {
       setTimeout(() => {
         notifyActivityTimers.delete(sessionId);
         void (async () => {
-          if (await sessionHasRunningWork(sessionId)) return; // 还有活：等真正的收尾轮再弹
+          if (await hasRunningWork(ctx, sessionId)) return; // 还有活：等真正的收尾轮再弹
           const frame = reduceNotifyFrame(event as Parameters<typeof reduceNotifyFrame>[0], replyText);
           // 这条延迟路径（活动门等 1.5s 确认没活了才推的「对话完成」）最常被点，同样要带会话 id
           if (frame) pushNotifyFrame(withSessionId(frame, sessionId));
         })();
-      }, NOTIFY_ACTIVITY_DELAY_MS),
+      }, ACTIVITY_GATE_DELAY_MS),
     );
   };
   return {

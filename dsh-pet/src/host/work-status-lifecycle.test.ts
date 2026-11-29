@@ -152,6 +152,9 @@ const TODO = (seq: number, ...items: Array<[string, string]>): Record<string, un
   data: { todos: items.map(([status, content]) => ({ status, content })) },
 });
 
+/** 等异步那一拍跑完（完成态延迟判定在定时器回调里再 await 一次活动查询）。 */
+const settleAsync = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 const DETAILED_CALL = (seq: number, callId: string | undefined, file: string): Record<string, unknown> => ({
   type: 'tool/call',
   seq,
@@ -341,7 +344,11 @@ describe('任务文案生命周期 —— 现场场景 2：任务结束后永久
     // 完全无关的新一轮：不写 todo
     h.emit('r1', TURN_START(4));
     h.emit('r1', TOOL_CALL(5));
+    // 完成态先挂起 1.5s 查活动，确认空闲才写 success（本轮没有活动）
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     h.emit('r1', TURN_END(6, 'completed'));
+    t.mock.timers.tick(1500);
+    await settleAsync();
     const snap = await h.snapshot();
     assert.equal(snap.task, null, '无关对话期间不得残留旧任务文案');
     assert.equal(snap.state, 'success');
@@ -367,7 +374,11 @@ describe('任务文案生命周期 —— 现场场景 2：任务结束后永久
     t.after(() => t.mock.timers.reset());
     h.emit('r3', TURN_END(3, 'completed'));
     assert.equal((await h.snapshot()).task, '完成即清的任务');
-    t.mock.timers.tick(5 * 1000);
+    t.mock.timers.tick(1500); // 完成态确认窗口：空闲才写 success
+    await settleAsync();
+    assert.equal((await h.snapshot()).state, 'success');
+    t.mock.timers.tick(5 * 1000); // 终态展示窗口
+    await settleAsync();
     const snap = await h.snapshot();
     assert.equal(snap.state, null);
     assert.equal(snap.task, null);
