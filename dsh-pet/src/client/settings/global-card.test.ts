@@ -65,7 +65,14 @@ describe('GlobalCard —— 全局开关卡', () => {
     }
     assert.deepEqual(
       seen.map(([key]) => key),
-      ['notificationsEnabled', 'notifyWhenFocused', 'clickSoundEnabled', 'nameTooltipEnabled', 'confineToScreen', 'trayEnabled'],
+      [
+        'notificationsEnabled',
+        'notifyWhenFocused',
+        'clickSoundEnabled',
+        'nameTooltipEnabled',
+        'confineToScreen',
+        'trayEnabled',
+      ],
     );
     assert.ok(
       seen.every(([, value]) => value === true),
