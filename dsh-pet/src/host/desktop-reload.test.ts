@@ -20,6 +20,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { MENU_LABELS } from '../shared/menu/catalog.ts';
+
 /** 包内文件源码（守卫用；相对 src/host/ 解析） */
 const readSource = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -53,7 +55,11 @@ describe('桌面端「重载配置」—— 菜单 → 宿主重启 Helper', () 
   });
 
   test('桌面端：菜单项存在、动作有分支，且请求的路由名与宿主一致', () => {
-    assert.ok(/label: '重载配置', action: 'reload'/.test(sprite), '桌面端右键菜单必须有「重载配置」项');
+    assert.equal(MENU_LABELS.reload, '重载配置', '菜单文案的唯一来源里必须有这一项');
+    assert.ok(
+      /label: S\.MENU_LABELS\.reload, action: 'reload'/.test(sprite),
+      '桌面端右键菜单必须有「重载配置」项，且文案取自 MENU_LABELS',
+    );
     assert.ok(/leaf\.action === 'reload'/.test(sprite), 'onMenuAction 必须有 reload 分支（否则点了没反应）');
     const m = /fetch\(BASE \+ '\/([a-z-]+)', \{ method: 'POST' \}\)/.exec(sprite);
     assert.ok(m, "reloadDesktop() 必须 POST 到 BASE + '/<路由名>'（bridge 已支持 POST，无需新增 IPC）");

@@ -199,6 +199,15 @@ export const en: Record<Key, string> = {
   voiceVolumeLabel: 'Volume',
   voiceVolumeHint:
     'Playback volume as a 0–1 decimal: 1 is full volume (100%), 0 is muted. Changes loudness only and never re-synthesizes audio, so adjusting it costs nothing extra. All four kinds of speech share this one volume.',
+  menuTitle: 'Right-click menu',
+  menuHint:
+    'Top level only: click to hide, click again to add back (appended last); drag the ⠿ handle to reorder. Action pools and individual memes are unaffected.',
+  menuSummary: '{n} shown',
+  menuShown: 'Shown',
+  menuHidden: 'Hidden',
+  menuReset: 'Restore defaults',
+  menuDesktop: 'Desktop',
+  menuGrip: 'Drag to reorder',
   environmentTitle: 'Location',
   environmentHint: 'Which city the weather is looked up for. Changes are written with "Save".',
   environmentCityLabel: 'City',

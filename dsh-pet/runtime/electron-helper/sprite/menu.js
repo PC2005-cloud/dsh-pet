@@ -30,13 +30,13 @@ Object.assign(PetSprite.prototype, {
         hint: OPEN_SHORTCUT_HINT,
       },
       // 「查看余额」无条件显示：关了 balanceEnabled 的宠物也能点，手动请求不受开关限制，点了一定给答复。
-      { label: '查看余额', action: 'show-balance' },
+      { label: S.MENU_LABELS['show-balance'], action: 'show-balance' },
       // 「查询天气」与余额同一类：宿主强制刷新并写 sections.env，气泡由 /state 驱动。
-      { label: '查询天气', action: 'show-environment' },
+      { label: S.MENU_LABELS['show-environment'], action: 'show-environment' },
       // 「待办事项」是待办面板的唯一入口（单击宠物不再弹面板），排在余额之后。
-      { label: '待办事项', action: 'todo', hint: S.TODO_HOTKEY_HINT },
-      { label: '碎碎念', action: 'whisper' },
-      { label: '对话', action: 'chat', hint: S.CHAT_HOTKEY_HINT },
+      { label: S.MENU_LABELS.todo, action: 'todo', hint: S.TODO_HOTKEY_HINT },
+      { label: S.MENU_LABELS.whisper, action: 'whisper' },
+      { label: S.MENU_LABELS.chat, action: 'chat', hint: S.CHAT_HOTKEY_HINT },
     ];
     // 「配图」：与浏览器端同一份分支（纳入对话的配图 / 其他），点一张就用它说一句；没有可用图时
     // 返回 null，整项不出现。数据来自拍平层吹入的条目级字段（this.pet.memes / chatImageEnabled /
@@ -58,13 +58,17 @@ Object.assign(PetSprite.prototype, {
       // DSH_PET_PETS 一次性建的，就地增删既改不了磁盘配置也改不了窗口数量。
       S.displayMenuBranch(),
       // 重载配置：请宿主重启桌面 Helper，全部窗口按最新配置重建。维护动作，排在回到初始位置之前。
-      { label: '重载配置', action: 'reload' },
-      { label: '回到初始位置', action: 'home' },
+      { label: S.MENU_LABELS.reload, action: 'reload' },
+      { label: S.MENU_LABELS.home, action: 'home' },
     ];
     // 第三方菜单项统一收在「更多」下：label 唯一的直接平铺，label 重名的按 owner 分子菜单。
     // 放在最后——「更多」不插在工具项与动作之间。
     const more = S.buildMoreBranch(this.menuItems);
-    const tree = tools.concat(S.buildMenuTree(this.animations), tail, more ? [more] : []);
+    // 条目级 menu 决定一级显示哪些项、什么顺序；没配（或空数组）时原样返回，默认菜单不变。
+    const tree = S.applyMenuConfig(
+      tools.concat(S.buildMenuTree(this.animations), tail, more ? [more] : []),
+      this.pet.menu,
+    );
     if (!tree.length) return;
     this.menuOpen = true;
     this.setInteractive(true); // 菜单是窗口内 DOM：悬停期间整窗保持可交互，关闭后恢复命中区穿透

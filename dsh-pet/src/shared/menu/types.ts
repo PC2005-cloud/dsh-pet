@@ -43,9 +43,14 @@ export interface MenuLeaf {
   thumb?: string;
 }
 
+/** 一级分支的稳定键；条目级 `menu` 配置按它选显，与叶子用 `action` 当键是同一套规则。 */
+export type MenuBranchId = 'anim' | 'meme' | 'display' | 'more';
+
 /** 分支：带子菜单的项。 */
 export interface MenuBranch {
   label: string;
+  /** 一级分支的稳定键；没有它的分支只能靠 label 匹配，`menu` 配置里写 id 才是长期可用的写法。 */
+  id?: MenuBranchId;
   children: MenuNode[];
 }
 

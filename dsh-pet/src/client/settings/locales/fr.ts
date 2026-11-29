@@ -201,6 +201,15 @@ export const fr: Record<Key, string> = {
   voiceVolumeLabel: 'Volume',
   voiceVolumeHint:
     'Volume de lecture en décimal 0–1 : 1 correspond au volume maximal (100 %), 0 coupe le son. Seule l’intensité change et l’audio n’est pas resynthétisé, donc le régler ne coûte rien de plus. Les quatre types de parole partagent ce même volume.',
+  menuTitle: 'Menu contextuel',
+  menuHint:
+    "Premier niveau uniquement : un clic masque, un autre le remet à la fin ; faites glisser la poignée ⠿ pour réordonner. Les pools d'actions et les images ne changent pas.",
+  menuSummary: '{n} affichés',
+  menuShown: 'Affichés',
+  menuHidden: 'Masqués',
+  menuReset: 'Rétablir',
+  menuDesktop: 'Bureau',
+  menuGrip: 'Glisser pour réordonner',
   environmentTitle: 'Environnement et localisation',
   environmentHint: 'Quelle ville sert à la météo. Les modifications sont écrites avec « Enregistrer ».',
   environmentCityLabel: 'Ville',

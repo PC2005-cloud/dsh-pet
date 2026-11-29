@@ -196,6 +196,15 @@ export const ja: Record<Key, string> = {
   voiceVolumeLabel: '音量',
   voiceVolumeHint:
     '読み上げの音量（0〜1 の小数）。1 が最大音量（100%）、0 は消音です。変わるのは再生の大きさだけで、音声の再合成は行いません。4種類の音声はこの1つの音量を共有します。',
+  menuTitle: '右クリックメニュー',
+  menuHint:
+    '最上位のみ対象です。クリックで非表示、もう一度で末尾に追加。⠿ をドラッグで並べ替え。アクションの分類や個々の画像は変わりません。',
+  menuSummary: '{n} 件表示',
+  menuShown: '表示中',
+  menuHidden: '非表示',
+  menuReset: '既定に戻す',
+  menuDesktop: 'デスクトップ',
+  menuGrip: 'ドラッグで並べ替え',
   environmentTitle: '環境と位置情報',
   environmentHint: '天気をどの都市で調べるか。変更は「保存」で書き込まれます。',
   environmentCityLabel: '都市',

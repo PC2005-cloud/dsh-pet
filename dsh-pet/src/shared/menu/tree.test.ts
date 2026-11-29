@@ -37,6 +37,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '小游戏', label: '弹弓' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: '更多',
       children: [
         { label: '今日积分', action: 'third-party', owner: '状态桥' },
@@ -51,6 +52,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '签到' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: '更多',
       children: [
         { label: '插件A', children: [{ label: '签到', action: 'third-party', owner: '插件A' }] },
@@ -67,6 +69,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '查积分' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: '更多',
       children: [
         {
@@ -94,6 +97,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '签到' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: '更多',
       children: [
         { label: '插件A', children: [{ label: '签到', action: 'third-party', owner: '插件A' }] },
@@ -111,10 +115,12 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       ],
     };
     assert.deepEqual(buildMoreBranch(readMenuItems(data, 'desktop')), {
+      id: 'more',
       label: '更多',
       children: [{ label: '签到', action: 'third-party', owner: '插件B' }],
     });
     assert.deepEqual(buildMoreBranch(readMenuItems(data, 'web')), {
+      id: 'more',
       label: '更多',
       children: [{ label: '签到', action: 'third-party', owner: '插件A' }],
     });

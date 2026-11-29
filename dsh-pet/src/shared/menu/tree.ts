@@ -7,6 +7,7 @@
  */
 import { DISPLAY_HOTKEY_HINTS, DISPLAY_ORDER } from '../display-hotkey.ts';
 import { type Animations, type Category, type PetDisplay } from '../types.ts';
+import { MENU_LABELS } from './catalog.ts';
 import type { MenuBranch, MenuLeaf, MenuMoreItem, MenuNode } from './types.ts';
 
 /** 睡着时仍然放行的菜单动作：维护类、「叫醒它」本身，以及第三方菜单项。
@@ -31,7 +32,8 @@ const DISPLAY_LABELS: Readonly<Record<PetDisplay, string>> = {
  *  「都不」是单向门（恢复入口是设置页），其余三个值都能从某一端改回来。
  *  右侧键帽由 `1`-`4` 数字键的同一份顺序派生，改顺序只改 {@link DISPLAY_ORDER}。 */
 export const displayMenuBranch = (): MenuBranch => ({
-  label: '显示位置',
+  id: 'display',
+  label: MENU_LABELS.display,
   children: DISPLAY_ORDER.map((display, index): MenuLeaf => ({
     label: DISPLAY_LABELS[display],
     action: 'set-display',
@@ -41,7 +43,7 @@ export const displayMenuBranch = (): MenuBranch => ({
 });
 
 /** 第三方菜单项统一收在这个一级菜单下（宿主自己的菜单项不进这里）。 */
-export const MORE_MENU_LABEL = '更多';
+export const MORE_MENU_LABEL = MENU_LABELS.more;
 
 /** 从 /state 的 sections.menu.data 里读出本端要显示的第三方菜单项。
  *  target 等于本端身份或 both 才收；target 缺失或不认识时按 both 处理——老宿主没有这个字段，
@@ -93,7 +95,7 @@ export function buildMoreBranch(items: readonly MenuMoreItem[]): MenuBranch | nu
     }
     branch.children.push({ label: item.label, action: 'third-party', owner: item.owner });
   }
-  return children.length > 0 ? { label: MORE_MENU_LABEL, children } : null;
+  return children.length > 0 ? { id: 'more', label: MORE_MENU_LABEL, children } : null;
 }
 
 /** 事件名 → 分类标签（无映射时用事件名本身）。 */
@@ -136,7 +138,7 @@ export function buildMenuTree(animations: Animations): MenuNode[] {
     if (names.length) groups.push({ label: EVENT_LABELS[key] ?? key, children: names.map(leaf) });
   }
   if (!groups.length) return [];
-  return [{ label: '动作', children: groups }];
+  return [{ id: 'anim', label: MENU_LABELS.anim, children: groups }];
 }
 
 /** 该动画是否属于 noMirror 分类（文字类）：朝右镜像时点播前强制朝左，避免文字镜像。 */

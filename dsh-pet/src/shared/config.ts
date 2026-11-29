@@ -27,6 +27,8 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
       out.push({
         ...p,
         animations: conf.animations as Animations | undefined,
+        // 一级菜单选显：与 animations 同一类条目级字段，两端拼菜单时都要读它。
+        menu: conf.menu as readonly string[] | undefined,
         animationWeights: conf.animationWeights as Weights | undefined,
         eventsRefreshSec: conf.eventsRefreshSec as Record<string, number> | undefined,
         physics: conf.physics as PhysicsParams | undefined,

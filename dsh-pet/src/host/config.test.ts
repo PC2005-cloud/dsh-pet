@@ -464,6 +464,24 @@ describe('saveUserConfig —— 悬浮显示名字开关（nameTooltipEnabled）
   });
 });
 
+describe('saveUserConfig —— 一级菜单（menu）', () => {
+  test('非法值整包拒绝：不是字符串数组、或元素为空串，都当没写', () => {
+    assert.equal(saveUserConfig({ pets: PETS, menu: 'chat' }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, menu: [1] }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, menu: ['  '] }, undefined), null);
+  });
+
+  test('请求体没带 → 透传磁盘旧值（设置页不碰它时不该丢用户的自定义菜单）', () => {
+    const out = saveUserConfig({ pets: PETS }, { menu: ['chat'] }) as Record<string, unknown>;
+    assert.deepEqual(out.menu, ['chat']);
+  });
+
+  test('请求体带了 → 以请求体为准；空数组是有效值（恢复默认）', () => {
+    const out = saveUserConfig({ pets: PETS, menu: [] }, { menu: ['chat'] }) as Record<string, unknown>;
+    assert.deepEqual(out.menu, [], '空数组代表「没配过」，不能被当成没传而保留旧值');
+  });
+});
+
 describe('saveUserConfig —— 天气城市覆盖（environmentCity）', () => {
   test('非法值整包拒绝：非字符串与超长都不收', () => {
     assert.equal(saveUserConfig({ pets: PETS, environmentCity: 42 }, undefined), null);

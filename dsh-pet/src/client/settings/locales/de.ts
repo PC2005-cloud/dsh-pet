@@ -200,6 +200,15 @@ export const de: Record<Key, string> = {
   voiceVolumeLabel: 'Lautstärke',
   voiceVolumeHint:
     'Wiedergabelautstärke als Dezimalzahl 0–1: 1 ist die maximale Lautstärke (100 %), 0 ist stumm. Ändert nur die Lautheit und synthetisiert kein Audio neu, kostet also nichts extra. Alle vier Arten von Sprachausgabe teilen sich diese eine Lautstärke.',
+  menuTitle: 'Rechtsklick-Menü',
+  menuHint:
+    'Nur die oberste Ebene: Klick blendet aus, erneuter Klick fügt am Ende wieder hinzu; am Griff ⠿ ziehen ändert die Reihenfolge. Aktionspools und einzelne Bilder bleiben unverändert.',
+  menuSummary: '{n} aktiv',
+  menuShown: 'Angezeigt',
+  menuHidden: 'Ausgeblendet',
+  menuReset: 'Standard wiederherstellen',
+  menuDesktop: 'Desktop',
+  menuGrip: 'Zum Sortieren ziehen',
   environmentTitle: 'Umgebung und Standort',
   environmentHint: 'Für welche Stadt das Wetter abgefragt wird. Änderungen werden mit „Speichern“ geschrieben.',
   environmentCityLabel: 'Stadt',

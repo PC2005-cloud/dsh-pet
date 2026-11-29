@@ -187,6 +187,15 @@ export const zh = {
   voiceVolumeLabel: '音量',
   voiceVolumeHint:
     '播报音量，0–1 的小数：1 是最大音量（100%），0 是静音。只改播放响度，不会重新合成音频，调它不额外花钱。四类语音共用这一个音量。',
+  menuTitle: '右键菜单',
+  menuHint:
+    '只作用于一级菜单：点一下隐藏、再点一下加回（加回排在最末）；按住 ⠿ 拖动换顺序。动作里的分类、配图里的单张图不受影响。',
+  menuSummary: '已选 {n} 项',
+  menuShown: '已显示',
+  menuHidden: '未显示',
+  menuReset: '恢复默认',
+  menuDesktop: '桌面',
+  menuGrip: '拖动排序',
   environmentTitle: '环境与定位',
   environmentHint: '天气查哪座城市由这里决定。修改随「保存」写入用户配置。',
   environmentCityLabel: '城市',

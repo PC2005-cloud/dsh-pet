@@ -108,6 +108,28 @@ const SETTINGS_CSS = [
   '.dsh-pet-cfg__row{display:flex;gap:8px;align-items:center}',
   '.dsh-pet-cfg__row>.dsh-pet-cfg__inp{flex:1;min-width:0}',
 
+  // 一级菜单卡：一行摘要 + 下拉弹层。弹层用 fixed：设置页在滚动容器里，absolute 会被裁掉。
+  '.dsh-pet-cfg__menuHead{display:flex;align-items:center;gap:6px;min-height:20px}',
+  '.dsh-pet-cfg__menuSpacer{flex:1}',
+  '.dsh-pet-cfg__menuSummary{display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap}',
+  '.dsh-pet-cfg__menuCaret{font-size:10px;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-pet-cfg__menuPanel{position:fixed;z-index:2147483000;display:flex;flex-direction:column;width:300px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent,0 8px 30px rgba(0,0,0,.28));color:var(--dsw-alias-label-primary)}',
+  // 高度由调用方按可用空间写进 style（max-height），这里只负责纵向分配：列表可滚、页脚固定。
+  '.dsh-pet-cfg__menuBody{display:flex;flex-direction:column;min-height:0}',
+  // overflow-x 必须显式 hidden：只设 overflow-y 时另一轴会被抬成 auto，横向出现一条假滚动条。
+  // 滚到底时不要把滚动链给页面：那会让面板随外部滚动被收起（overscroll-behavior 挡住滚动链）。
+  '.dsh-pet-cfg__menuList{display:flex;flex-direction:column;min-height:0;overflow-x:hidden;overflow-y:auto;padding:4px;scrollbar-width:thin;overscroll-behavior:contain}',
+  '.dsh-pet-cfg__menuSect{padding:6px 8px 4px;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-pet-cfg__menuSect.is-second{margin-top:4px;border-top:1px solid var(--dsw-alias-border-l2)}',
+  '.dsh-pet-cfg__menuItem{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;cursor:pointer;user-select:none}',
+  '.dsh-pet-cfg__menuItem:hover{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 8%,transparent)}',
+  '.dsh-pet-cfg__menuItem.is-hidden{color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-pet-cfg__menuGrip{flex:none;width:14px;text-align:center;letter-spacing:-2px;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary));cursor:grab}',
+  '.dsh-pet-cfg__menuGrip:active{cursor:grabbing}',
+  '.dsh-pet-cfg__menuName{flex:1;min-width:0;overflow-wrap:anywhere}',
+  '.dsh-pet-cfg__menuTag{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-pet-cfg__menuFoot{display:flex;padding:8px;border-top:1px solid var(--dsw-alias-border-l2)}',
+
   // 人设复用 __inp 的边框与字号，只补高度与纵向缩放；人设没有长度上限，右下角只显示字数、不阻断输入。
   '.dsh-pet-cfg__persona{display:flex;flex-direction:column;gap:2px;min-width:0}',
   '.dsh-pet-cfg__area{min-height:66px;resize:vertical;line-height:18px}',

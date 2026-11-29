@@ -36,6 +36,8 @@ export interface SaveFields {
   clickSoundEnabled: boolean;
   /** 悬浮显示名字：与 clickSoundEnabled 同为全局布尔，只读 main 条目。 */
   nameTooltipEnabled: boolean;
+  /** 一级右键菜单的选显与顺序；空数组 = 默认（全显示、原顺序）。 */
+  menu: readonly string[];
   whisperImageEnabled: boolean;
   chatImageEnabled: boolean;
   /** 对话动作联动开关。 */
@@ -90,6 +92,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     notifyWhenFocused: fields.notifyWhenFocused,
     clickSoundEnabled: fields.clickSoundEnabled,
     nameTooltipEnabled: fields.nameTooltipEnabled,
+    menu: fields.menu,
     whisperImageEnabled: fields.whisperImageEnabled,
     chatImageEnabled: fields.chatImageEnabled,
     chatAnimationEnabled: fields.chatAnimationEnabled,

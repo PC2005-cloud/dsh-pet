@@ -5,8 +5,10 @@
  * 必须始终成立：数据与判据是纯函数，浏览器与桌面两端共用同一份。
  * @module dsh-pet/src/shared/menu
  */
-export type { ContextMenuMount, MenuBranch, MenuLeaf, MenuMoreItem, MenuNode } from './menu/types.ts';
+export type { ContextMenuMount, MenuBranch, MenuBranchId, MenuLeaf, MenuMoreItem, MenuNode } from './menu/types.ts';
 export type { MemeGroups, MemeGroupSource } from './menu/memes.ts';
+export { applyMenuConfig, menuKeyOf } from './menu/filter.ts';
+export { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER, type MenuItemId } from './menu/catalog.ts';
 export {
   MORE_MENU_LABEL,
   buildMenuTree,

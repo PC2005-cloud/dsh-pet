@@ -203,6 +203,15 @@ export const es: Record<Key, string> = {
   voiceVolumeLabel: 'Volumen',
   voiceVolumeHint:
     'Volumen de reproducción como decimal 0–1: 1 es el volumen máximo (100 %) y 0 silencia. Solo cambia la intensidad y no vuelve a sintetizar el audio, así que ajustarlo no tiene coste extra. Los cuatro tipos de locución comparten este mismo volumen.',
+  menuTitle: 'Menú contextual',
+  menuHint:
+    'Solo el primer nivel: un clic oculta y otro lo vuelve a añadir al final; arrastra el tirador ⠿ para ordenar. Los pools de acciones y las imágenes sueltas no cambian.',
+  menuSummary: '{n} activos',
+  menuShown: 'Mostrados',
+  menuHidden: 'Ocultos',
+  menuReset: 'Restaurar',
+  menuDesktop: 'Escritorio',
+  menuGrip: 'Arrastrar para ordenar',
   environmentTitle: 'Entorno y ubicación',
   environmentHint: 'Qué ciudad se usa para la meteorología. Los cambios se guardan con «Guardar».',
   environmentCityLabel: 'Ciudad',

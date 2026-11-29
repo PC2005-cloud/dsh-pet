@@ -245,6 +245,8 @@ export function topFieldValid(key: string, value: unknown): boolean {
       return typeof value === 'boolean';
     case 'animations':
       return animationsValid(value);
+    case 'menu':
+      return menuValid(value);
     case 'animationWeights':
       return weightsValid(value);
     case 'eventsRefreshSec':
@@ -268,6 +270,17 @@ export function topFieldValid(key: string, value: unknown): boolean {
     default:
       return true;
   }
+}
+
+/**
+ * 一级菜单选显字段校验：字符串数组，元素非空。
+ *
+ * 只验形状不验键：键是各端拼菜单时才知道的（桌面端有网页端没有的项），
+ * 未知键由消费端静默忽略——写错一个键不该让整份配置回退。
+ */
+function menuValid(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  return value.every((item) => typeof item === 'string' && item.trim() !== '');
 }
 
 /**

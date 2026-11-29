@@ -21,6 +21,7 @@ import { type DialogState, makeDialog } from './settings/dialog.ts';
 import { makeEnvironmentCard } from './settings/environment-card.ts';
 import { makeFontCard } from './settings/font-card.ts';
 import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings/global-card.ts';
+import { makeMenuCard } from './settings/menu-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
 import { makeMemoryCard } from './settings/memory-card.ts';
 import { makeModelCard, type ChatFlagKey, type ChatFlagValues, type ModelFieldKey } from './settings/model-card.ts';
@@ -79,6 +80,7 @@ export function makePetConfigSection(
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
+  const MenuCard = makeMenuCard(rt);
   const EnvironmentCard = makeEnvironmentCard(rt);
   const MemoryCard = makeMemoryCard(rt);
   const VoiceCard = makeVoiceCard(rt, VoicePicker);
@@ -189,6 +191,8 @@ export function makePetConfigSection(
     const [clickSound, setClickSound] = useState(true);
     // 悬浮显示名字（全局）：缺键按显示处理，随「保存」整包写入；初值 true 是内置默认。
     const [nameTooltip, setNameTooltip] = useState(true);
+    // 一级右键菜单的选显与顺序（条目级）：空数组 = 默认，随「保存」整包写入。
+    const [menu, setMenu] = useState<readonly string[]>([]);
     // 表情包配图开关（全局）：切换只改本地状态，随「保存」一起提交。
     const [whisperImage, setWhisperImage] = useState(false);
     const [chatImage, setChatImage] = useState(false);
@@ -253,6 +257,7 @@ export function makePetConfigSection(
         if (patch.notifyWhenFocused !== undefined) setNotifyWhenFocused(patch.notifyWhenFocused);
         if (patch.clickSoundEnabled !== undefined) setClickSound(patch.clickSoundEnabled);
         if (patch.nameTooltipEnabled !== undefined) setNameTooltip(patch.nameTooltipEnabled);
+        if (patch.menu !== undefined) setMenu(patch.menu);
         if (patch.whisperImageEnabled !== undefined) setWhisperImage(patch.whisperImageEnabled);
         if (patch.chatImageEnabled !== undefined) setChatImage(patch.chatImageEnabled);
         if (patch.chatAnimationEnabled !== undefined) setChatAnimation(patch.chatAnimationEnabled);
@@ -381,6 +386,7 @@ export function makePetConfigSection(
         notifyWhenFocused,
         clickSoundEnabled: clickSound,
         nameTooltipEnabled: nameTooltip,
+        menu,
         whisperImageEnabled: whisperImage,
         chatImageEnabled: chatImage,
         chatAnimationEnabled: chatAnimation,
@@ -521,6 +527,7 @@ export function makePetConfigSection(
         h(MotionCard, { busy, weights, onChange: setWeights }),
         h(MobileCard, { busy, physics, onChange: patchPhysics }),
         h(EnvironmentCard, { busy, city: environmentCity, onChange: setEnvironmentCity }),
+        h(MenuCard, { busy, value: menu, onChange: setMenu }),
         h(Actions, {
           busy,
           msg,

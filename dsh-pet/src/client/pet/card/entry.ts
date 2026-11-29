@@ -20,10 +20,12 @@ import type { PetDisplay } from '../../../shared/types.ts';
 import { bindOpenChat } from './open-chat.ts';
 import { registerPetChatHandle } from './registry.ts';
 import {
+  applyMenuConfig,
   buildMemeBranch,
   buildMenuTree,
   buildMoreBranch,
   displayMenuBranch,
+  MENU_LABELS,
   memeThumbUrl,
   mountContextMenu,
   type MenuNode,
@@ -354,25 +356,24 @@ export function createCardEntry(rt: CardEntryRuntime) {
       // 顺序与桌面端同一排法：余额 / 待办 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 回到初始位置。
       // 桌面专属的两项（打开软件、重载配置）在网页端没有对应动作，不出现。
       const tools: MenuNode[] = [
-        { label: '查看余额', action: 'show-balance' },
-        { label: '查询天气', action: 'show-environment' },
-        { label: '待办事项', action: 'todo', hint: TODO_HOTKEY_HINT },
-        { label: '碎碎念', action: 'whisper' },
-        { label: '对话', action: 'chat', hint: CHAT_HOTKEY_HINT },
+        { label: MENU_LABELS['show-balance'], action: 'show-balance' },
+        { label: MENU_LABELS['show-environment'], action: 'show-environment' },
+        { label: MENU_LABELS.todo, action: 'todo', hint: TODO_HOTKEY_HINT },
+        { label: MENU_LABELS.whisper, action: 'whisper' },
+        { label: MENU_LABELS.chat, action: 'chat', hint: CHAT_HOTKEY_HINT },
         ...(memes ? [memes] : []),
         ...(canSleep ? [sleepItem] : []),
       ];
       const tail: MenuNode[] = [
         // 显示位置子菜单与桌面端同一份；改成不含 web 的值后本宠物会从页面消失。
         displayMenuBranch(),
-        { label: '回到初始位置', action: 'home' },
+        { label: MENU_LABELS.home, action: 'home' },
       ];
-      const tree: MenuNode[] = [
-        ...tools,
-        ...buildMenuTree(cfgRef.current.animations),
-        ...tail,
-        ...(more ? [more] : []),
-      ];
+      // 条目级 menu 决定一级显示哪些项、什么顺序；没配（或空数组）时原样返回，默认菜单不变。
+      const tree = applyMenuConfig(
+        [...tools, ...buildMenuTree(cfgRef.current.animations), ...tail, ...(more ? [more] : [])],
+        cfgRef.current.menu,
+      );
       if (!tree.length) return;
       e.preventDefault();
       e.stopPropagation(); // 不触碰 DSH 页面的菜单与右键处理。

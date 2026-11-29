@@ -199,6 +199,15 @@ export const pt: Record<Key, string> = {
   voiceVolumeLabel: 'Volume',
   voiceVolumeHint:
     'Volume de reprodução em decimal 0–1: 1 é o volume máximo (100%) e 0 silencia. Altera apenas a intensidade e não sintetiza o áudio de novo, então ajustá-lo não custa nada extra. Os quatro tipos de fala compartilham este mesmo volume.',
+  menuTitle: 'Menu de contexto',
+  menuHint:
+    'Apenas o primeiro nível: um clique oculta e outro adiciona de volta no fim; arraste a alça ⠿ para ordenar. Pools de ações e imagens soltas não mudam.',
+  menuSummary: '{n} ativos',
+  menuShown: 'Mostrados',
+  menuHidden: 'Ocultos',
+  menuReset: 'Restaurar',
+  menuDesktop: 'Desktop',
+  menuGrip: 'Arrastar para ordenar',
   environmentTitle: 'Ambiente e localização',
   environmentHint: 'Qual cidade é usada para a previsão do tempo. As alterações são gravadas com «Salvar».',
   environmentCityLabel: 'Cidade',
