@@ -1,8 +1,8 @@
 /**
  * 工作状态监听的完成态闸门（src/host/plugin/session-watch.ts）的接线测试。
  *
- * 钉住三件事：会话门拦掉子代理；完成态在同步阶段不落库；还有活时 1.5s 后什么都不写、
- * 也不排终态清理。用假 ctx 直接驱动注册进来的 session/event 处理器。
+ * 钉住三件事：子代理的普通事件照常写入、完成时不写 success 并清条目；完成态在同步阶段不落库；
+ * 还有活时 1.5s 后什么都不写、也不排终态清理。用假 ctx 直接驱动注册进来的 session/event 处理器。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';

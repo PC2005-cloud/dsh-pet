@@ -1,7 +1,7 @@
 /**
  * 活动判据（src/host/plugin/session-activity.ts）的契约测试。
  *
- * 钉住两件事：判据只认 job/subagent/schedule 三族；判据不可用（无 waterfall、抛错）一律放行。
+ * 钉住两件事：判据只认 job/subagent 两族，schedule 绑定不算在跑；判据不可用（无 waterfall、抛错）一律放行。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +15,8 @@ function ctxWith(waterfall: unknown): never {
 }
 
 describe('hasRunningWork —— 活动判据', () => {
-  test('子代理 / 后台任务 / 活跃提醒 → true', async () => {
-    for (const kind of ['subagent', 'job', 'schedule']) {
+  test('子代理 / 后台任务 → true；活跃提醒（schedule）绑定 → false', async () => {
+    for (const kind of ['subagent', 'job']) {
       assert.equal(
         await hasRunningWork(
           ctxWith(async () => [{ kind }]),
@@ -26,6 +26,14 @@ describe('hasRunningWork —— 活动判据', () => {
         kind,
       );
     }
+    assert.equal(
+      await hasRunningWork(
+        ctxWith(async () => [{ kind: 'schedule' }]),
+        's1',
+      ),
+      false,
+      'schedule 是绑定，不是运行中',
+    );
   });
 
   test('只有 turn 或空数组 → false', async () => {
@@ -68,6 +76,7 @@ describe('hasRunningWork —— 活动判据', () => {
 
   test('延迟与活动判据共用同一个 1.5s', () => {
     assert.equal(ACTIVITY_GATE_DELAY_MS, 1500);
-    assert.equal(hasBlockingActivity([{ kind: 'schedule' }]), true);
+    assert.equal(hasBlockingActivity([{ kind: 'job' }]), true);
+    assert.equal(hasBlockingActivity([{ kind: 'schedule' }]), false);
   });
 });

@@ -1,8 +1,5 @@
 /**
- * 活动判据：一条会话还有没有在跑的活（后台任务、子代理、活跃提醒）。
- *
- * 通知与工作状态共用这一份判据与同一个延迟，保证「弹不弹完成」与「写不写完成态」在同一时刻
- * 得出同一个结论。判据不可用（宿主没组合 workspace、伪 ctx 没有 waterfall、抛错）一律 false＝放行。
+ * 活动判据：一条会话还有没有在跑的活（后台任务、子代理）。
  * @module dsh-pet/src/host/plugin/session-activity
  */
 import { hasBlockingActivity } from '../notify-events.ts';

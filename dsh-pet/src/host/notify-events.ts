@@ -72,8 +72,8 @@ export function isCompletionTurnEnd(event: unknown): boolean {
  * 活动门：这条会话还有没有在跑的活——入参是宿主 `workspace/session-activity` waterfall 的答案
  * （各族条目的数组）。
  *
- * 只看 `job`（后台任务）、`subagent`（在跑的子代理与 Agent Teams 团队成员，成员按血缘记在这一族）、
- * `schedule`（活跃的定时提醒）。故意不看 `turn`：触发这一帧的就是该会话回合的结束，而 `turn` 读的是
+ * 只看 `job`（后台任务）与 `subagent`（在跑的子代理与 Agent Teams 团队成员，成员按血缘记在这一族）。
+ * 故意不看 `turn`：触发这一帧的就是该会话回合的结束，而 `turn` 读的是
  * 活 Agent 的 `status`，那时它自己仍是 running，算进来会把每一条「对话完成」都自己挡掉。
  * 形状不对 / 空 / 非数组 / 未知族 → 放行：宿主加一族或改字段不该让通知整体失效。
  */
@@ -81,7 +81,7 @@ export function hasBlockingActivity(activity: unknown): boolean {
   if (!Array.isArray(activity)) return false;
   for (const item of activity) {
     const kind = (item as { kind?: unknown } | null)?.kind;
-    if (kind === 'job' || kind === 'subagent' || kind === 'schedule') return true;
+    if (kind === 'job' || kind === 'subagent') return true;
   }
   return false;
 }

@@ -150,12 +150,12 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     turnFlags,
     workStatus,
   } = deps;
-  // 完成态延迟判定：与通知活动门共用判据与延迟。有活时什么都不写——没有完成事件，就不产生完成态。
+  // 完成态延迟判定：与通知活动门共用判据与延迟。有活时不写完成态。
   const settle = createCompletionSettle({
     hasRunningWork: (sessionId) => hasRunningWork(ctx, sessionId),
   });
 
-  /** 会话收尾但不该产生完成态时，清掉条目与按会话缓存：留着会在父会话清理后作为陈旧档位浮上来。 */
+  /** 会话收尾但不该产生完成态时，清掉条目与按会话缓存：留着会作为陈旧档位一直占着展示。 */
   const resetSession = (sessionId: string): void => {
     turnFlags.delete(sessionId);
     settle.forget(sessionId); // 会话已结束：待判定连同代际一起清掉
@@ -241,7 +241,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
       }
       const seq = Number((event as { seq?: unknown }).seq ?? 0);
       if (type === 'turn/end' && next === 'success') {
-        // 会话门：子代理 / 委派会话的完成不是用户等的那份，不写完成态；条目清掉，免得父会话清理后浮上来。
+        // 会话门：子代理 / 委派会话的完成不写完成态；条目清掉，免得它作为陈旧档位占住展示。
         if (!shouldNotifySession(session)) {
           resetSession(sessionId);
           return;

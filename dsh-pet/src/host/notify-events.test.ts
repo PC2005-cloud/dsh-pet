@@ -247,9 +247,9 @@ describe('hasBlockingActivity —— 活动门判据（issue #114）', () => {
     assert.equal(hasBlockingActivity([{ kind: 'turn' }, { kind: 'subagent', items: [{ id: 'm1' }] }]), true);
   });
 
-  test('后台任务（job）/ 活跃定时提醒（schedule）→ 拦', () => {
+  test('后台任务（job）→ 拦；活跃定时任务（schedule）是绑定不是运行 → 放行', () => {
     assert.equal(hasBlockingActivity([{ kind: 'job', items: [{ id: 'j1', label: 'x' }] }]), true);
-    assert.equal(hasBlockingActivity([{ kind: 'schedule' }]), true);
+    assert.equal(hasBlockingActivity([{ kind: 'schedule' }]), false, 'schedule 是长期绑定，不代表此刻在跑');
   });
 
   test('空 / 非数组 / 形状不对 → 放行（判据不可用绝不把通知打哑）', () => {

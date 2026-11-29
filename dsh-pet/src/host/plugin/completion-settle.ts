@@ -1,8 +1,7 @@
 /**
- * 完成态的延迟判定：回合结束后先查这条会话还有没有活，确认空闲才允许写完成态。
+ * 完成态的延迟判定：回合结束后确认会话已空闲，才调用调用方给的 commit。
  *
- * 与通知的活动门共用同一个延迟；本模块只管定时器与代际，不碰 store——写什么由 commit 决定。
- * 有活时不写、不清理、不补发：没有完成事件，就不产生完成状态。
+ * 本模块只管定时器与代际，不碰 store；写什么由 commit 决定。
  * @module dsh-pet/src/host/plugin/completion-settle
  */
 import { ACTIVITY_GATE_DELAY_MS } from './session-activity.ts';
