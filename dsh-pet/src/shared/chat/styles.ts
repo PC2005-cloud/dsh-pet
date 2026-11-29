@@ -21,6 +21,17 @@ export const CHAT_CSS = [
   "font-family:var(--dsh-pet-font-family,'ShangshouSoftCandy','Yuanti SC','YouYuan','幼圆','Comic Sans MS','PingFang SC','Microsoft YaHei',sans-serif);",
   'box-sizing:border-box;user-select:none;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}',
   '.dsh-pet-chat *{box-sizing:border-box}',
+  // 滚动条：根容器（弹窗位置溢出）与输入框（超过 220px）都会滚。Chromium 系走 ::-webkit-scrollbar，
+  // Firefox 走 scrollbar-width/scrollbar-color；thumb 用 border + background-clip 内缩留白，
+  // 与右键菜单同一套观感，避免桌面端露出原生黑白滚动条。
+  '.dsh-pet-chat,.dsh-pet-chat-input{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.22) transparent}',
+  '.dsh-pet-chat::-webkit-scrollbar,.dsh-pet-chat-input::-webkit-scrollbar{width:8px;height:8px}',
+  '.dsh-pet-chat::-webkit-scrollbar-track,.dsh-pet-chat-input::-webkit-scrollbar-track{background:transparent}',
+  '.dsh-pet-chat::-webkit-scrollbar-thumb,.dsh-pet-chat-input::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border-radius:4px;',
+  'border:2px solid transparent;background-clip:content-box}',
+  '.dsh-pet-chat::-webkit-scrollbar-thumb:hover,.dsh-pet-chat-input::-webkit-scrollbar-thumb:hover{background:rgba(43,99,255,.4);',
+  'border:2px solid transparent;background-clip:content-box}',
+  '.dsh-pet-chat::-webkit-scrollbar-corner,.dsh-pet-chat-input::-webkit-scrollbar-corner{background:transparent}',
   '.dsh-pet-chat-input{display:block;width:100%;border:none;outline:none;background:transparent;',
   'padding:8px 11px 9px;font-size:14px;line-height:1.45;color:#2b2b2b;font-family:inherit;',
   `resize:none;flex:0 1 auto;min-height:${CHAT_INPUT_MIN_H}px;max-height:220px;overflow-x:hidden;overflow-y:auto;`,
