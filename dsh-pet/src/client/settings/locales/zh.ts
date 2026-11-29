@@ -133,6 +133,9 @@ export const zh = {
   notifyWhenFocusedToggle: '前台聚焦时也提醒',
   notifyWhenFocusedToggleHint:
     '开着本页、窗口也在前台时，照样弹系统通知、照样播报工作状态语音。默认关闭——想在前台也不漏掉完成与报错时打开。',
+  nameTooltipToggle: '悬浮显示名字',
+  nameTooltipToggleHint:
+    '鼠标移到宠物身上时弹出名字提示（替代浏览器原生提示）。关掉后只留宠物本体：命中区、拖拽与右键菜单都不受影响，aria-label 等无障碍名称仍然保留。浏览器端与桌面模式同时生效。',
   clickSoundToggle: '点击音效',
   clickSoundToggleHint:
     '点一下宠物播一声内置音效（assets/sound/click-duck.wav，音量 0.5；100ms 内的连续点击只响一次，多开也不会叠音）。关掉即完全静音。随「保存」写入用户配置。',

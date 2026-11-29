@@ -6,6 +6,7 @@
  * @module dsh-pet/src/client/pet/card/state
  */
 import type { Center } from '../motion/geometry.ts';
+import { isNameTooltipEnabled } from '../tooltip-enabled.ts';
 import type { Corner } from '../../../shared/types.ts';
 import type { PetFacing } from '../../../shared/state.ts';
 import type * as ReactNS from 'react';
@@ -129,6 +130,9 @@ export function createCardState(rt: CardStateRuntime) {
     customPosRef.current = customPos;
 
     const bumpSeq = () => setSeq((s) => s + 1);
+    // 悬浮名字的总开关落在这里：悬停（entry）与按下/拖拽（motion/drag）两条来源都经它，
+    // 只在调用点各判一次会漏掉另一条路径——曾经就是这样让关掉开关后拖拽仍能显示名字。
+    const setTipVisible = (on: boolean): void => setTipOn(on && isNameTooltipEnabled());
     const play: CardStateActions['play'] = (next, opts) => {
       setAnim(next);
       setOnce(opts?.once ?? true);
@@ -148,7 +152,7 @@ export function createCardState(rt: CardStateRuntime) {
         setMargin,
         setOnce,
         setSize,
-        setTipOn,
+        setTipOn: setTipVisible,
       },
       animRef,
       customPosRef,

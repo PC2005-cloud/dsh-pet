@@ -444,6 +444,26 @@ describe('saveUserConfig —— 系统托盘开关（trayEnabled）', () => {
   });
 });
 
+describe('saveUserConfig —— 悬浮显示名字开关（nameTooltipEnabled）', () => {
+  test('非法值整包拒绝（与其它全局布尔同口径）', () => {
+    assert.equal(saveUserConfig({ pets: PETS, nameTooltipEnabled: 'false' }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, nameTooltipEnabled: 1 }, undefined), null);
+  });
+
+  test('请求体没带 → 透传磁盘旧值（不得把用户关掉的提示又打开）', () => {
+    const out = saveUserConfig({ pets: PETS }, { nameTooltipEnabled: false }) as Record<string, unknown>;
+    assert.equal(out.nameTooltipEnabled, false);
+  });
+
+  test('请求体带了 → 以请求体为准', () => {
+    const out = saveUserConfig({ pets: PETS, nameTooltipEnabled: false }, { nameTooltipEnabled: true }) as Record<
+      string,
+      unknown
+    >;
+    assert.equal(out.nameTooltipEnabled, false);
+  });
+});
+
 describe('saveUserConfig —— 天气城市覆盖（environmentCity）', () => {
   test('非法值整包拒绝：非字符串与超长都不收', () => {
     assert.equal(saveUserConfig({ pets: PETS, environmentCity: 42 }, undefined), null);

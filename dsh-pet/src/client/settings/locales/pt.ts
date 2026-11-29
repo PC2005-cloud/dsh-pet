@@ -141,6 +141,9 @@ export const pt: Record<Key, string> = {
   notifyWhenFocusedToggle: 'Avisar também em foco',
   notifyWhenFocusedToggleHint:
     'Mostra avisos e lê o status do trabalho também quando esta página está visível e a janela está em foco. Desligado por padrão — ligue se não quiser perder conclusões e erros enquanto olha a janela.',
+  nameTooltipToggle: 'Nome ao passar o mouse',
+  nameTooltipToggleHint:
+    'Mostra o nome quando o ponteiro passa sobre o pet (substitui a dica nativa). Desligado = só o pet: área de clique, arrasto e menu de contexto continuam iguais, e o nome acessível (aria-label) é mantido. Vale para o navegador e para a janela do desktop.',
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint:
     'Toca o som de clique embutido (assets/sound/click-duck.wav, volume 0.5) quando o pet é clicado; cliques repetidos em até 100ms tocam uma vez só, então vários pets não empilham som. Desligue para silêncio total. Gravado na configuração do usuário junto com o "Salvar".',

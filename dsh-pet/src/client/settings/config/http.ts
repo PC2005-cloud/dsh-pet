@@ -34,6 +34,8 @@ export interface SaveFields {
   /** 前台聚焦时也提醒：默认 false，只在 main 顶层生效。 */
   notifyWhenFocused: boolean;
   clickSoundEnabled: boolean;
+  /** 悬浮显示名字：与 clickSoundEnabled 同为全局布尔，只读 main 条目。 */
+  nameTooltipEnabled: boolean;
   whisperImageEnabled: boolean;
   chatImageEnabled: boolean;
   /** 对话动作联动开关。 */
@@ -87,6 +89,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     notificationsEnabled: fields.notificationsEnabled,
     notifyWhenFocused: fields.notifyWhenFocused,
     clickSoundEnabled: fields.clickSoundEnabled,
+    nameTooltipEnabled: fields.nameTooltipEnabled,
     whisperImageEnabled: fields.whisperImageEnabled,
     chatImageEnabled: fields.chatImageEnabled,
     chatAnimationEnabled: fields.chatAnimationEnabled,

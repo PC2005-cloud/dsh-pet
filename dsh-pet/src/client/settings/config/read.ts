@@ -23,6 +23,8 @@ export interface MainConfigPatch {
   /** 前台聚焦时也提醒；缺省表示这次响应里没有可信值。 */
   notifyWhenFocused?: boolean;
   clickSoundEnabled?: boolean;
+  /** 悬浮显示名字；缺省表示这次响应里没有可信值。 */
+  nameTooltipEnabled?: boolean;
   whisperImageEnabled?: boolean;
   chatImageEnabled?: boolean;
   /** 对话动作联动开关；缺省表示这次响应里没有可信值。 */
@@ -107,6 +109,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (typeof main.notificationsEnabled === 'boolean') patch.notificationsEnabled = main.notificationsEnabled;
   if (typeof main.notifyWhenFocused === 'boolean') patch.notifyWhenFocused = main.notifyWhenFocused;
   if (typeof main.clickSoundEnabled === 'boolean') patch.clickSoundEnabled = main.clickSoundEnabled;
+  if (typeof main.nameTooltipEnabled === 'boolean') patch.nameTooltipEnabled = main.nameTooltipEnabled;
   if (typeof main.whisperImageEnabled === 'boolean') patch.whisperImageEnabled = main.whisperImageEnabled;
   if (typeof main.chatImageEnabled === 'boolean') patch.chatImageEnabled = main.chatImageEnabled;
   if (typeof main.chatAnimationEnabled === 'boolean') patch.chatAnimationEnabled = main.chatAnimationEnabled;

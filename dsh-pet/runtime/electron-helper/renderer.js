@@ -48,6 +48,8 @@ async function loadConfig() {
     confineToScreen: (merged && merged.main && merged.main.confineToScreen) === true,
     // 点击音效开关（全局一份，只读 main 条目；合并器已填内置默认 false = 静音）
     clickSoundEnabled: (merged && merged.main && merged.main.clickSoundEnabled) === true,
+    // 悬浮名字提示（全局一份，只读 main 条目；缺键按 true 处理 = 旧配置行为不变）
+    nameTooltipEnabled: (merged && merged.main && merged.main.nameTooltipEnabled) !== false,
     // 字体（全局一份，合并器已填内置默认）：字体族在此注入全局变量，字号由每只宠物按自己的尺寸算
     font: (merged && merged.main && merged.main.font) || S.DEFAULT_FONT,
     // 语音：音色与音量（缺省由共享层按默认音色 / 最大音量处理）

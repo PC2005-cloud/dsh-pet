@@ -139,6 +139,9 @@ export const ja: Record<Key, string> = {
   notifyWhenFocusedToggle: 'フォーカス中も通知',
   notifyWhenFocusedToggleHint:
     'このページが見えていてウィンドウがアクティブでも、通知と作業状態の読み上げを行います。既定はオフ——ウィンドウを見ている間も完了や失敗を見落としたくないときにオンにしてください。',
+  nameTooltipToggle: 'ホバーで名前を表示',
+  nameTooltipToggleHint:
+    'マウスを乗せたときに名前を表示します（ブラウザ標準のヒントの代わり）。オフにするとペット本体だけになり、当たり判定・ドラッグ・右クリックメニューは変わりません。aria-label などのアクセシブル名は残ります。ブラウザとデスクトップの両方に効きます。',
   clickSoundToggle: 'クリック音',
   clickSoundToggleHint:
     'ペットをクリックすると内蔵の効果音（assets/sound/click-duck.wav、音量 0.5）が一度鳴ります。100ms 以内の連続クリックは1回だけ鳴り、複数起動しても重なりません。オフにすると完全に無音になります。「保存」と一緒にユーザー設定へ書き込まれます。',

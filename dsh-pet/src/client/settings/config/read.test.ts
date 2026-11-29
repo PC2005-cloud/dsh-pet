@@ -89,8 +89,11 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     const patch = readMainConfig({ main: { pets: [] } });
     assert.equal('notificationsEnabled' in (patch ?? {}), false);
     assert.equal('trayEnabled' in (patch ?? {}), false);
+    assert.equal('nameTooltipEnabled' in (patch ?? {}), false);
     const withFlag = readMainConfig({ main: { pets: [], trayEnabled: false } });
     assert.equal(withFlag?.trayEnabled, false);
+    const withTooltip = readMainConfig({ main: { pets: [], nameTooltipEnabled: false } });
+    assert.equal(withTooltip?.nameTooltipEnabled, false, 'false 是合法值，不能当作没写');
   });
 
   test('语音细分开关：布尔原样带出，缺失或非布尔不进补丁', () => {

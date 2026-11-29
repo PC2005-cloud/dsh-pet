@@ -9,7 +9,9 @@
 
 Object.assign(PetSprite.prototype, {
   setTip(on) {
-    const next = !!on;
+    // 总开关（main.nameTooltipEnabled）：false 时任何来源都不显示；缺键按显示处理。
+    // 门控放在这里而不是各调用点：它既是 input.js 跟随命中区的入口，也是菜单/弹窗的收起入口。
+    const next = !!on && !(config && config.nameTooltipEnabled === false);
     if (next === this.tipOn) return;
     this.tipOn = next;
     this.renderTip();

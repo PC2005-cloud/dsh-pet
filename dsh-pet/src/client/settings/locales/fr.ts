@@ -142,6 +142,9 @@ export const fr: Record<Key, string> = {
   notifyWhenFocusedToggle: 'Notifier aussi au premier plan',
   notifyWhenFocusedToggleHint:
     "Affiche les notifications et lit les lignes d'état du travail même lorsque cette page est visible et que la fenêtre a le focus. Désactivé par défaut — activez-le pour ne pas manquer les fins et les échecs pendant que vous regardez la fenêtre.",
+  nameTooltipToggle: 'Nom au survol',
+  nameTooltipToggleHint:
+    "Affiche le nom au survol du compagnon (remplace l'info-bulle native). Désactivé = seulement le compagnon : zone de clic, glisser et menu contextuel inchangés, et le nom accessible (aria-label) est conservé. Vaut pour le navigateur et la fenêtre de bureau.",
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint:
     "Joue le son intégré (assets/sound/click-duck.wav, volume 0,5) quand on clique sur un compagnon ; les clics répétés en moins de 100 ms ne sonnent qu'une fois, donc plusieurs compagnons ne se superposent jamais. Désactivez-le pour un silence total. Écrit dans la configuration utilisateur avec « Enregistrer ».",
