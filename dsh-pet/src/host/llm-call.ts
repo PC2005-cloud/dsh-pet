@@ -16,10 +16,10 @@ export const PET_CALL_IDENTITY = 'dsh-pet';
 /**
  * 碎碎念的调用性质（dsh-llm `GenerateOptions.purpose`）：辅助调用，不是对话。
  *
- * 不声明时下游只能按内容猜：billion-context 对 dsh 插件流量按 `system` 指纹分车道，
- * 而碎碎念的 system 带实时时间，于是每条都派生一条 `<身份>|sub:<fp>` 会话记录，
- * 几分钟一条，把正常会话挤出列表。声明后走 side 车道并归并到调用身份（#6880/#6883）。
- * 只为可打印 ASCII、长度 ≤64：该值会被代理原样放进请求头。
+ * 不声明时下游只能按内容猜：代理按 `system` 指纹判断这条调用属于哪个会话，
+ * 而碎碎念的 system 带实时时间，指纹每条都不同，猜出来的归属也就每条都不同。
+ * 声明后代理按声明分类，不再猜。
+ * 只取可打印 ASCII，长度不超过 64：该值会被代理原样放进请求头。
  */
 export const PET_WHISPER_PURPOSE = 'pet-whisper';
 

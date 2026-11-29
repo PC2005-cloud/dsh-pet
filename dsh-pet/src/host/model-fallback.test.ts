@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 
 import { generateWhisper } from './whisper.ts';
 import { generateChat } from './chat.ts';
-import { PET_CALL_IDENTITY } from './llm-call.ts';
+import { PET_CALL_IDENTITY, PET_CHAT_PURPOSE, PET_WHISPER_PURPOSE } from './llm-call.ts';
 import type { ModelRef } from './model-selection.ts';
 
 /** 一次调用的行为：ok = 正常出文本；throw = 流里抛错；empty = 空流且无终止块；fail = 流以 error 终止且无正文 */
@@ -176,6 +176,26 @@ describe('调用形状 —— 调用身份与真实失败原因', () => {
       options.map((o) => o.sessionId),
       [PET_CALL_IDENTITY, PET_CALL_IDENTITY],
       '回落两次也必须用同一个身份',
+    );
+  });
+
+  test('对话调用带调用性质 purpose', async () => {
+    const { ctx, options } = fakeCtx(CURRENT, { current: 'ok' });
+    await generateChat({ ctx, system: '人设', history: [], userText: '在吗', pool: [], preferred: undefined });
+    assert.deepEqual(
+      options.map((o) => o.purpose),
+      [PET_CHAT_PURPOSE],
+      '陪聊必须声明为辅助调用，否则代理只能按内容猜它属于哪个会话',
+    );
+  });
+
+  test('碎碎念调用带调用性质 purpose，回落两次也不换值', async () => {
+    const { ctx, options } = fakeCtx(CURRENT, { configured: 'empty', current: 'ok' });
+    await generateWhisper(ctx, { system: '人设', preferred: CONFIGURED });
+    assert.deepEqual(
+      options.map((o) => o.purpose),
+      [PET_WHISPER_PURPOSE, PET_WHISPER_PURPOSE],
+      '回落重试也必须带同一个调用性质',
     );
   });
 
