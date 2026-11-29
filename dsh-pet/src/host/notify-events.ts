@@ -86,12 +86,13 @@ export function hasBlockingActivity(activity: unknown): boolean {
   return false;
 }
 
-/** 回复开头在会话状态里的缓存上限：只用于一条 toast，留太长没有意义。 */
-const MAX_REPLY_TEXT = 200;
+/** 回复开头在会话状态里的缓存上限：要盖住 Markdown 代码块之后的正文，200 字会在去掉围栏后只剩空白。 */
+const MAX_REPLY_TEXT = 4000;
 
 /**
- * 从一条 `assistant/message` 事件里取最后一段文本，压平空白并截断。
+ * 从一条 `assistant/message` 事件里取最后一段文本，去掉首尾空白并截断。
  *
+ * 保留换行：浏览器半侧按行去 Markdown（代码围栏、表格），在这里压平会让那些规则全部失效。
  * 只认 `data.message.content[]` 里最后一个 `{ type: 'text' }` 块：reasoning 块与工具块不是给用户看的，
  * 混进来只会把内部过程推上锁屏。取不到、形状不对一律返回 null（放行而不是报错）。
  */
@@ -102,7 +103,7 @@ export function lastAssistantText(event: { type?: string; data?: Record<string, 
   for (let i = content.length - 1; i >= 0; i -= 1) {
     const block = content[i] as { type?: unknown; text?: unknown } | null;
     if (block?.type !== 'text' || typeof block.text !== 'string') continue;
-    const text = block.text.replace(/\s+/g, ' ').trim();
+    const text = block.text.trim();
     if (text === '') continue;
     return text.length > MAX_REPLY_TEXT ? text.slice(0, MAX_REPLY_TEXT) : text;
   }
@@ -135,8 +136,8 @@ export function parseToolQuestions(args: unknown): Array<{ question?: string }> 
 
 /**
  * 把一条 session/event 子事件压缩成通知帧；不关心或被过滤的事件返回 null。
- * 帧形状与 shared/notify.ts 的 frameToToast 期望完全一致（浏览器侧映射零改动）。
- * data 按宽松 Record 接收（approval/asked 的 reason 是字符串、turn/end 的是对象），内部各自安全取值。
+ * 帧形状与 shared/notify.ts 的 frameToToast 期望一致。
+ * data 按宽松 Record 接收（turn/end 的 reason 是对象、tool/call 的 arguments 是 JSON 字符串），内部各自安全取值。
  *
  * @param event - 会话子事件。
  * @param replyText - 本回合最后一段回复的开头；只在 completed 时挂进帧，缺省则不写该字段。
