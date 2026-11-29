@@ -116,7 +116,8 @@ Object.assign(PetSprite.prototype, {
       if (Math.hypot(dx, dy) < S.DRAG_THRESHOLD) return;
       d.dragging = true;
       // 睡觉：位置照常跟手，但不换拖拽动画——睡姿循环整段归睡觉状态机，顶掉就回不来了。
-      if (this.animations.drag.length && !this.sleeping) {
+      // 拖拽只移动位置（dragMoveOnly）：用户关掉了拖拽表现，动画也不该换。
+      if (this.animations.drag.length && !this.sleeping && this.physics.dragMoveOnly !== true) {
         this.playOnce(S.pick(this.animations.drag));
       }
       this.syncInputBusy(); // 拖拽成立：主进程兜底通道闭嘴（见 inputBusy）
@@ -177,7 +178,9 @@ Object.assign(PetSprite.prototype, {
       // 释放位置 = 弹簧跟随后的实际包围盒左上角（不是指针目标：滞后时落点应跟随宠物实际位置）
       const px = this.pos.x;
       const py = this.pos.y;
-      if (d.sling) {
+      // 拖拽只移动位置（dragMoveOnly）：弹弓与甩抛都关掉，松手一律原地放下——位置算完即止。
+      const moveOnly = this.physics.dragMoveOnly === true;
+      if (d.sling && !moveOnly) {
         // 弹弓：力度 = 拉距（与手速无关），方向 = 拉的反方向；拉向量用宠物实际中心算
         // （弹簧有滞后，用户看到的是宠物被拉出去多远）。之后与甩抛走同一条 startThrow。
         const pullX = px + this.halfW - d.anchorX;
@@ -202,8 +205,9 @@ Object.assign(PetSprite.prototype, {
         );
         this.startThrow(px, py, v.vx, v.vy);
       } else {
-        // 初速估算：够快就抛掷，否则原地放下
-        const vel = S.estimateReleaseVelocity(this.dragTrail, performance.now(), this.physics);
+        // 初速估算：够快就抛掷，否则原地放下。dragMoveOnly 时不估算，直接走放下分支
+        // （弹弓已被 moveOnly 挡在外面，这里的 vel 才是甩抛的唯一来源）。
+        const vel = moveOnly ? null : S.estimateReleaseVelocity(this.dragTrail, performance.now(), this.physics);
         this.dragTrail = [];
         if (vel) {
           console.log(
