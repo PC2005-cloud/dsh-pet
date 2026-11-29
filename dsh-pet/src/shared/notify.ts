@@ -2,8 +2,8 @@
  * 系统通知：DSH 事件帧 → toast 文案的映射，只随浏览器半侧走。
  * 帧由宿主半侧监听 DSH 宿主事件生成（见 host/notify-events.ts），浏览器轮询 /notify 的增量队列消费本映射。
  * 桌面模式是宠物本体，不重复实现通知（宠物不等于通知，「两端一致」只约束宠物行为）。
- * 文案规则：标题只留会话名（超 30 字截断），正文去 Markdown、压成一行、最多 80 字；
- * 完成通知只留第一句（太短就顺延），审批写工具名和理由。
+ * 文案规则：标题优先会话名（超 30 字截断），取不到回落事件名（完成回落应用名）；
+ * 正文去 Markdown、压成一行、最多 80 字；完成只留第一句，审批/提问以「需要批准：」「待回答：」开头。
  * 纯函数无副作用：帧形状不匹配或不认识的类型一律返回 null，不弹也不报错。
  * @module dsh-pet/src/shared/notify
  */
@@ -20,7 +20,7 @@ export const NOTIFY_ICONS = {
 /** 正文长度上限（码点，含省略号）；系统横幅只给一行注意力。 */
 export const MAX_BODY = 80;
 
-/** 会话标题取不到时的回落：用应用名，界面上本来就叫这个。 */
+/** 完成通知取不到会话名时的回落：用应用名，界面上本来就叫这个。 */
 const APP_NAME = 'DeepSeek Harness';
 
 /** 压平空白：native 通知只渲染一行，换行与连续空格都要收掉。 */
@@ -33,11 +33,10 @@ function collapse(text: unknown): string {
 /** 英文单词被截断时，最多回退这么多字符找断点——再远就不值当，硬切。 */
 const WORD_BREAK_LOOKBACK = 20;
 
-/** 切点落在英文单词中间时，回退到最近的分隔符；找不到返回 -1。 */
-function wordBreakIn(chars: string[]): number {
-  const last = chars[chars.length - 1] ?? '';
-  if (!/[A-Za-z0-9]/u.test(last)) return -1;
-  for (let i = chars.length - 1; i >= 0 && i >= chars.length - WORD_BREAK_LOOKBACK; i -= 1) {
+/** 切点（第 `cut` 个码点）落在英文单词中间时，回退到最近的分隔符；找不到返回 -1。 */
+function wordBreakIn(chars: string[], cut: number): number {
+  if (!/[A-Za-z0-9]/u.test(chars[cut] ?? '')) return -1;
+  for (let i = cut - 1; i >= 0 && i >= cut - WORD_BREAK_LOOKBACK; i -= 1) {
     if (/[\s,.;:!?，。、；：！？]/u.test(chars[i])) return i;
   }
   return -1;
@@ -48,8 +47,8 @@ export function clip(text: string): string {
   const flat = Array.from(collapse(text));
   if (flat.length <= MAX_BODY) return flat.join('');
   const head = flat.slice(0, MAX_BODY - 1);
-  const boundary = /[A-Za-z0-9]/u.test(flat[MAX_BODY - 1]) ? wordBreakIn(head) : -1;
-  const cut = boundary < 0 ? head.join('') : head.slice(0, boundary + 1).join('');
+  const boundary = wordBreakIn(flat, MAX_BODY - 1);
+  const cut = boundary < 0 ? head.join('') : head.slice(0, boundary).join('');
   return cut.trimEnd() + '…';
 }
 
@@ -63,9 +62,9 @@ function sessionNameOf(sessionTitle: string | undefined): string | undefined {
   return name.length > MAX_SESSION_NAME ? `${name.slice(0, MAX_SESSION_NAME)}…` : name;
 }
 
-/** 标题：会话名本身；取不到名字时回落应用名。不再缀事件类型。 */
-function titleOf(sessionTitle: string | undefined): string {
-  return sessionNameOf(sessionTitle) ?? APP_NAME;
+/** 标题：会话名优先；取不到时用调用方给的事件名，避免五类通知长得一模一样。 */
+function titleOf(sessionTitle: string | undefined, fallback: string): string {
+  return sessionNameOf(sessionTitle) ?? fallback;
 }
 
 /** 行内 Markdown 标记 → 纯文本；顺序有依赖：图片先于链接，粗体先于斜体。 */
@@ -103,6 +102,16 @@ function stripMarks(line: string): string {
 const DELIMITER_ROW = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/u;
 
 /**
+ * 表格行：以竖线开头或结尾，或至少两个竖线把整行切成非空单元格（`a | b | c`）。
+ * 只有一个竖线的普通句子（`用 a | b 表示`）不算，否则表格后面的段落会被一起吞掉。
+ */
+function isTableRow(line: string): boolean {
+  if (line.startsWith('|') || line.endsWith('|')) return true;
+  const cells = line.split('|');
+  return cells.length >= 3 && cells.every((cell) => cell.trim() !== '');
+}
+
+/**
  * Markdown → 通知里的纯文本：去代码块、表格、水平线与行首标记，保留文字。
  * 段落之间用空格连接，通知只显示一行。
  */
@@ -123,8 +132,8 @@ function plainText(text: unknown): string {
     }
     if (DELIMITER_ROW.test(line)) {
       // 表头在上一行、数据行在下面；Markdown 不要求前导竖线，只能靠分隔行认表格。
-      if (kept[kept.length - 1]?.includes('|')) kept.pop();
-      while (index + 1 < lines.length && lines[index + 1].includes('|')) index += 1;
+      if (isTableRow(kept[kept.length - 1] ?? '')) kept.pop();
+      while (index + 1 < lines.length && isTableRow(lines[index + 1])) index += 1;
       continue;
     }
     if (line.startsWith('|')) continue;
@@ -261,7 +270,7 @@ interface TurnEndEvent {
  *
  * @param frame - 宿主半侧转发的通知帧。
  * @param sessionTitle - 这条帧所属会话的显示名；有它时标题就是会话名，用户同时开着多个会话也能认出是哪一条。
- *   取不到就传 undefined，标题回落 DeepSeek Harness，不影响弹窗。
+ *   取不到就传 undefined，标题回落事件名（完成回落 DeepSeek Harness），不影响弹窗。
  */
 export function frameToToast(
   frame: NotifyFrame,
@@ -275,7 +284,7 @@ export function frameToToast(
       if (kind === 'completed') {
         const text = typeof ev.data?.text === 'string' ? ev.data.text : '';
         return {
-          title: titleOf(sessionTitle),
+          title: titleOf(sessionTitle, APP_NAME),
           body: bodyOfReply(text),
           icon: NOTIFY_ICONS.done,
         };
@@ -283,14 +292,14 @@ export function frameToToast(
       if (kind === 'error') {
         const message = collapse(ev.data?.reason?.error?.message ?? '');
         return {
-          title: titleOf(sessionTitle),
+          title: titleOf(sessionTitle, '生成失败'),
           body: message ? clip(`生成失败：${message}`) : '生成失败',
           icon: NOTIFY_ICONS.error,
         };
       }
       if (kind === 'max-tokens')
         return {
-          title: titleOf(sessionTitle),
+          title: titleOf(sessionTitle, '输出被截断'),
           body: '已达到输出 token 上限',
           icon: NOTIFY_ICONS.truncated,
         };
@@ -302,17 +311,18 @@ export function frameToToast(
       const reason = collapse(frame.reason);
       const detail = toolName ? `工具「${toolName}」${reason ? `：${reason}` : ''}` : reason;
       return {
-        title: titleOf(sessionTitle),
-        body: clip(detail) || '需要你批准',
+        title: titleOf(sessionTitle, '正在申请权限'),
+        body: detail ? clip(`需要批准：${detail}`) : '需要你批准',
         icon: NOTIFY_ICONS.approval,
       };
     }
     case 'question/requested': {
       const question =
         (Array.isArray(frame.questions) && (frame.questions as Array<{ question?: string }>)[0]?.question) || '';
+      const plain = plainText(question);
       return {
-        title: titleOf(sessionTitle),
-        body: clip(plainText(question)) || '需要你回答',
+        title: titleOf(sessionTitle, '模型在等你回答'),
+        body: plain ? clip(`待回答：${plain}`) : '需要你回答',
         icon: NOTIFY_ICONS.question,
       };
     }

@@ -1,7 +1,8 @@
 /**
  * 通知文案的单元测试 —— 钉住文案规则：
- *   标题是会话名（超 30 字截断；取不到回落 DeepSeek Harness），不再缀事件类型；
- *   正文是去 Markdown 的纯文本，最多 80 字（含省略号），完成通知只留第一句（首句太短就顺延）。
+ *   标题优先会话名（超 30 字截断；取不到回落事件名，完成回落 DeepSeek Harness）；
+ *   正文是去 Markdown 的纯文本，最多 80 字（含省略号），完成通知只留第一句（首句太短就顺延）；
+ *   审批 / 提问以「需要批准：」「待回答：」开头。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,9 +44,13 @@ describe('frameToToast：标题只留会话名', () => {
     assert.equal(frameToToast(questionFrame, '修复通知标题')?.title, '修复通知标题');
   });
 
-  test('没有会话名（缺省 / 空串 / 纯空白）回落 DeepSeek Harness', () => {
+  test('没有会话名（缺省 / 空串 / 纯空白）时回落事件名，五类各不相同', () => {
     for (const title of [undefined, '', '   ']) {
-      assert.equal(frameToToast(approvalFrame, title)?.title, 'DeepSeek Harness');
+      assert.equal(frameToToast(done('改完了'), title)?.title, 'DeepSeek Harness');
+      assert.equal(frameToToast(errorFrame, title)?.title, '生成失败');
+      assert.equal(frameToToast(maxTokensFrame, title)?.title, '输出被截断');
+      assert.equal(frameToToast(approvalFrame, title)?.title, '正在申请权限');
+      assert.equal(frameToToast(questionFrame, title)?.title, '模型在等你回答');
     }
   });
 
@@ -102,6 +107,20 @@ describe('frameToToast：完成通知正文', () => {
     assert.equal(frameToToast(done(text), '会话')?.body, '结果在这。');
   });
 
+  test('表格后面的普通段落里带一个竖线也保留', () => {
+    const text = '| a | b |\n| --- | --- |\n| 1 | 2 |\n用 a | b 表示。';
+    assert.equal(frameToToast(done(text), '会话')?.body, '用 a | b 表示。');
+  });
+
+  test('回复以代码块开头时正文取自围栏之后', () => {
+    const text = '```js\nconst a = 1\n```\n改完了，正文来自代码块之后。';
+    assert.equal(frameToToast(done(text), '会话')?.body, '改完了，正文来自代码块之后。');
+  });
+
+  test('没闭合的代码块延伸到结尾，正文只留围栏之前', () => {
+    assert.equal(frameToToast(done('先说明一下。\n```js\nconst a = 1'), '会话')?.body, '先说明一下。');
+  });
+
   test('正文为空时回落「回合已完成」', () => {
     for (const text of [undefined, '', '   \n ']) {
       assert.equal(frameToToast(done(text), '会话')?.body, '回合已完成');
@@ -116,9 +135,9 @@ describe('frameToToast：完成通知正文', () => {
 });
 
 describe('frameToToast：提问与审批正文', () => {
-  test('提问保留多句，只去 Markdown', () => {
+  test('提问以「待回答：」开头，保留多句，只去 Markdown', () => {
     const frame = { type: 'question/requested', questions: [{ question: '**要改哪里**？顺便说下。' }] };
-    assert.equal(frameToToast(frame, '会话')?.body, '要改哪里？顺便说下。');
+    assert.equal(frameToToast(frame, '会话')?.body, '待回答：要改哪里？顺便说下。');
   });
 
   test('问题正文为空时回落「需要你回答」', () => {
@@ -128,12 +147,26 @@ describe('frameToToast：提问与审批正文', () => {
     );
   });
 
-  test('审批正文是工具名加理由', () => {
-    assert.equal(frameToToast(approvalFrame, '会话')?.body, '工具「bash」：要写 /tmp');
-    assert.equal(frameToToast({ type: 'approval/requested', toolName: 'bash' }, '会话')?.body, '工具「bash」');
-    assert.equal(frameToToast({ type: 'approval/requested', reason: '要写 /tmp' }, '会话')?.body, '要写 /tmp');
+  test('审批以「需要批准：」开头，写工具名加理由', () => {
+    assert.equal(frameToToast(approvalFrame, '会话')?.body, '需要批准：工具「bash」：要写 /tmp');
+    assert.equal(
+      frameToToast({ type: 'approval/requested', toolName: 'bash' }, '会话')?.body,
+      '需要批准：工具「bash」',
+    );
+    assert.equal(
+      frameToToast({ type: 'approval/requested', reason: '要写 /tmp' }, '会话')?.body,
+      '需要批准：要写 /tmp',
+    );
     assert.equal(frameToToast({ type: 'approval/requested' }, '会话')?.body, '需要你批准');
     assert.equal(frameToToast({ type: 'approval/requested', toolName: '  ' }, '会话')?.body, '需要你批准');
+  });
+
+  test('加动作前缀后仍截到 80 字，前缀不丢', () => {
+    const frame = { type: 'question/requested', questions: [{ question: '问'.repeat(MAX_BODY * 3) }] };
+    const body = frameToToast(frame, '会话')?.body ?? '';
+    assert.equal(Array.from(body).length, MAX_BODY);
+    assert.equal(body.startsWith('待回答：'), true);
+    assert.equal(body.endsWith('…'), true);
   });
 });
 

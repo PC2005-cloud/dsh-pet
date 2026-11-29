@@ -264,13 +264,14 @@ describe('hasBlockingActivity —— 活动门判据（issue #114）', () => {
 });
 
 describe('lastAssistantText —— 从 assistant/message 里取最后一段正文', () => {
-  test('取最后一个 text 块，压平空白', () => {
+  test('取最后一个 text 块，保留换行（只去首尾空白）', () => {
+    // 换行必须活到浏览器半侧：shared/notify.ts 按行去代码围栏与表格，这里压平会让那些规则全失效。
     assert.equal(
       lastAssistantText({
         type: 'assistant/message',
         data: { message: { content: [{ type: 'text', text: '  改了  三处\n并跑了测试  ' }] } },
       }),
-      '改了 三处 并跑了测试',
+      '改了  三处\n并跑了测试',
     );
   });
 
