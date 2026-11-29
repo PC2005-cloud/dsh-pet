@@ -15,6 +15,13 @@ const COMPLETED = { type: 'turn/end', seq: 3, data: { reason: { kind: 'completed
 /** 一条工具结果事件：先把档位压到 result，模拟完成前的最后一个真实事件。 */
 const TOOL_RESULT = { type: 'tool/result', seq: 2, data: {} };
 
+/** 一条 user/message；kind 即消息来源。 */
+const userMessage = (kind: string, seq = 1): Record<string, unknown> => ({
+  type: 'user/message',
+  seq,
+  data: { source: { kind } },
+});
+
 /** 等异步那一拍跑完（定时器是假时钟，microtask 仍是真的）。 */
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
@@ -22,9 +29,10 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
  * 造一个最小装配：假 ctx + 假 store，记录写入、发布与清理。
  *
  * @param activity - 活动门返回的活跃族；缺省表示「没有在跑的活」。
+ * @param silentEnabled - 自动化任务静默开关的当前值。
  * @returns 记录与驱动入口。
  */
-function make(activity: unknown[] = []) {
+function make(activity: unknown[] = [], silentEnabled = false) {
   const states = new Map<string, string>();
   const cleaned: string[] = [];
   let published = 0;
@@ -54,6 +62,7 @@ function make(activity: unknown[] = []) {
   };
   registerSessionWatch({
     ctx,
+    isAutomationSilent: () => silentEnabled,
     cancelTerminalCleanup: () => {},
     lastTodoText: new Map(),
     lastReplyText: new Map(),
@@ -160,10 +169,63 @@ describe('工作状态监听的完成态闸门', () => {
     h.emit(session, TOOL_RESULT);
     h.emit(session, COMPLETED);
     h.emit(session, { type: 'turn/start', seq: 4 });
+    h.emit(session, userMessage('user', 4));
     t.mock.timers.tick(1500);
     await settle();
 
     assert.equal(h.states.get('s1'), 'thinking', '新回合已经接管，旧判定不能补写 success');
     assert.deepEqual(h.cleaned, []);
+  });
+
+  test('开关开启：定时投递开启的轮次完全静默', () => {
+    const h = make([], true);
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, { type: 'turn/start', seq: 1 });
+    assert.equal(h.states.has('s1'), false, 'turn/start 不再写档位');
+
+    h.emit(session, userMessage('schedule'));
+    assert.equal(h.states.has('s1'), false, '静默轮不写任何档位');
+
+    h.emit(session, TOOL_RESULT);
+    assert.equal(h.states.has('s1'), false, '静默轮内不写任何档位');
+
+    h.emit(session, COMPLETED);
+    assert.equal(h.states.has('s1'), false);
+    assert.deepEqual(h.cleaned, [], '不排终态清理');
+  });
+
+  test('开关关闭：定时投递轮按普通轮处理', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const h = make([], false);
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, { type: 'turn/start', seq: 1 });
+    h.emit(session, userMessage('schedule'));
+    h.emit(session, COMPLETED);
+    t.mock.timers.tick(1500);
+    await settle();
+
+    assert.equal(h.states.get('s1'), 'success');
+  });
+
+  test('手动轮不受影响：轮内后到的定时通知不触发静默', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const h = make([], true);
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, { type: 'turn/start', seq: 1 });
+    h.emit(session, userMessage('user'));
+    h.emit(session, TOOL_RESULT);
+    assert.equal(h.states.get('s1'), 'result');
+
+    h.emit(session, userMessage('schedule'));
+    assert.equal(h.states.get('s1'), 'result', '并入已有轮次的通知不应清掉档位');
+
+    h.emit(session, COMPLETED);
+    t.mock.timers.tick(1500);
+    await settle();
+
+    assert.equal(h.states.get('s1'), 'success');
   });
 });

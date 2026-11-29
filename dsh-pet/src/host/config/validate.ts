@@ -203,6 +203,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'nameTooltipEnabled':
       // 悬浮名字提示开关（全局布尔，只读 main 条目）：与 clickSoundEnabled 同一套校验
       return typeof value === 'boolean';
+    case 'automationSilent':
+      // 自动化任务静默开关（全局布尔）：只作用于定时任务投递开启的轮次
+      return typeof value === 'boolean';
     case 'whisperImageEnabled':
       return typeof value === 'boolean';
     case 'voiceEnabled':

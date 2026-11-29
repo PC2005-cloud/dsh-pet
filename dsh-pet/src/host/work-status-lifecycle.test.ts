@@ -89,6 +89,13 @@ function setup(): Harness {
     emit: (sessionId, event) => {
       // 同时喂给 work-status 与 notify 两个监听者，与宿主行为一致
       for (const l of listeners) l({ header: { id: sessionId } }, event);
+      // 真实回合里 turn/start 之后紧接着本轮用户消息；补上，避免每个用例手写。
+      if ((event as { type?: string }).type === 'turn/start') {
+        const seq = Number((event as { seq?: number }).seq ?? 0);
+        for (const l of listeners) {
+          l({ header: { id: sessionId } }, { type: 'user/message', seq, data: { source: { kind: 'user' } } });
+        }
+      }
     },
     snapshot: () =>
       new Promise<Snapshot>((done) => {

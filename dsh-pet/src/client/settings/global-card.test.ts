@@ -31,25 +31,26 @@ const allOff: GlobalFlags = {
   notifyWhenFocused: false,
   clickSoundEnabled: false,
   nameTooltipEnabled: false,
+  automationSilent: false,
   confineToScreen: false,
   trayEnabled: false,
 };
 
-/** 六个开关的框，顺序即展示顺序。 */
+/** 各开关的框，顺序即展示顺序。 */
 const boxes = (tree: unknown): Node[] => flatten(tree).filter((node) => node.tag === 'input');
 
 describe('GlobalCard —— 全局开关卡', () => {
-  test('六个开关都在，勾选态来自 values', () => {
+  test('全部开关都在，勾选态来自 values', () => {
     const tree = GlobalCard({
       busy: false,
       values: { ...allOff, notificationsEnabled: true, trayEnabled: true },
       onChange: () => {},
     } as never);
     const found = boxes(tree);
-    assert.equal(found.length, 6);
+    assert.equal(found.length, 7);
     assert.deepEqual(
       found.map((box) => box.props.checked),
-      [true, false, false, false, false, true],
+      [true, false, false, false, false, false, true],
     );
   });
 
@@ -70,6 +71,7 @@ describe('GlobalCard —— 全局开关卡', () => {
         'notifyWhenFocused',
         'clickSoundEnabled',
         'nameTooltipEnabled',
+        'automationSilent',
         'confineToScreen',
         'trayEnabled',
       ],

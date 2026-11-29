@@ -464,6 +464,26 @@ describe('saveUserConfig —— 悬浮显示名字开关（nameTooltipEnabled）
   });
 });
 
+describe('saveUserConfig —— 自动化任务静默开关（automationSilent）', () => {
+  test('非法值整包拒绝（与其它全局布尔同口径）', () => {
+    assert.equal(saveUserConfig({ pets: PETS, automationSilent: 'false' }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, automationSilent: 1 }, undefined), null);
+  });
+
+  test('请求体没带 → 透传磁盘旧值', () => {
+    const out = saveUserConfig({ pets: PETS }, { automationSilent: true }) as Record<string, unknown>;
+    assert.equal(out.automationSilent, true);
+  });
+
+  test('请求体带了 → 以请求体为准', () => {
+    const out = saveUserConfig({ pets: PETS, automationSilent: true }, { automationSilent: false }) as Record<
+      string,
+      unknown
+    >;
+    assert.equal(out.automationSilent, true);
+  });
+});
+
 describe('saveUserConfig —— 一级菜单（menu）', () => {
   test('非法值整包拒绝：不是字符串数组、或元素为空串，都当没写', () => {
     assert.equal(saveUserConfig({ pets: PETS, menu: 'chat' }, undefined), null);

@@ -191,6 +191,8 @@ export function makePetConfigSection(
     const [clickSound, setClickSound] = useState(true);
     // 悬浮显示名字（全局）：缺键按显示处理，随「保存」整包写入；初值 true 是内置默认。
     const [nameTooltip, setNameTooltip] = useState(true);
+    // 自动化任务静默（全局）：定时任务投递开启的轮次不写状态、不弹通知；手动轮不受影响。
+    const [automationSilent, setAutomationSilent] = useState(false);
     // 一级右键菜单的选显与顺序（条目级）：空数组 = 默认，随「保存」整包写入。
     const [menu, setMenu] = useState<readonly string[]>([]);
     // 表情包配图开关（全局）：切换只改本地状态，随「保存」一起提交。
@@ -257,6 +259,7 @@ export function makePetConfigSection(
         if (patch.notifyWhenFocused !== undefined) setNotifyWhenFocused(patch.notifyWhenFocused);
         if (patch.clickSoundEnabled !== undefined) setClickSound(patch.clickSoundEnabled);
         if (patch.nameTooltipEnabled !== undefined) setNameTooltip(patch.nameTooltipEnabled);
+        if (patch.automationSilent !== undefined) setAutomationSilent(patch.automationSilent);
         if (patch.menu !== undefined) setMenu(patch.menu);
         if (patch.whisperImageEnabled !== undefined) setWhisperImage(patch.whisperImageEnabled);
         if (patch.chatImageEnabled !== undefined) setChatImage(patch.chatImageEnabled);
@@ -329,12 +332,13 @@ export function makePetConfigSection(
     // 文件宠物条目数：只用于标题提示「另 n 只来自 pet/ 目录」。
     const packCount = kinds.filter((item) => item.kind === 'pack').length;
 
-    // 八个顶层开关的当前值：卡片各认自己那几项，键名与成品配置字段同名。
+    // 全局开关的当前值：卡片各认自己那几项，键名与成品配置字段同名。
     const globalFlags: GlobalFlags = {
       notificationsEnabled: notifyEnabled,
       notifyWhenFocused,
       clickSoundEnabled: clickSound,
       nameTooltipEnabled: nameTooltip,
+      automationSilent,
       confineToScreen: confineScreen,
       trayEnabled,
     };
@@ -351,6 +355,7 @@ export function makePetConfigSection(
       notifyWhenFocused: setNotifyWhenFocused,
       clickSoundEnabled: setClickSound,
       nameTooltipEnabled: setNameTooltip,
+      automationSilent: setAutomationSilent,
       confineToScreen: setConfineScreen,
       trayEnabled: setTrayEnabled,
       whisperImageEnabled: setWhisperImage,
@@ -386,6 +391,7 @@ export function makePetConfigSection(
         notifyWhenFocused,
         clickSoundEnabled: clickSound,
         nameTooltipEnabled: nameTooltip,
+        automationSilent,
         menu,
         whisperImageEnabled: whisperImage,
         chatImageEnabled: chatImage,

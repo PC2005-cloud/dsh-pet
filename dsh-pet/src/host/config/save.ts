@@ -100,6 +100,9 @@ export function saveUserConfig(
   // 悬浮名字提示开关（全局布尔，与 clickSoundEnabled 同语义）：传了必须是布尔，没传走透传保留
   const nte = o.nameTooltipEnabled;
   if (nte !== undefined && typeof nte !== 'boolean') return null;
+  // 自动化任务静默开关（全局布尔，与 nameTooltipEnabled 同语义）：传了必须是布尔，没传走透传保留
+  const aus = o.automationSilent;
+  if (aus !== undefined && typeof aus !== 'boolean') return null;
   // 一级菜单选显与顺序（条目级字符串数组）：传了就整段校验后进白名单，没传走透传保留
   const mn = o.menu;
   if (mn !== undefined && !topFieldValid('menu', mn)) return null;
@@ -201,6 +204,7 @@ export function saveUserConfig(
   if (nwf !== undefined) outConfig.notifyWhenFocused = nwf;
   if (cse !== undefined) outConfig.clickSoundEnabled = cse;
   if (nte !== undefined) outConfig.nameTooltipEnabled = nte;
+  if (aus !== undefined) outConfig.automationSilent = aus;
   if (mn !== undefined) outConfig.menu = mn;
   if (wie !== undefined) outConfig.whisperImageEnabled = wie;
   if (cie !== undefined) outConfig.chatImageEnabled = cie;
@@ -233,6 +237,7 @@ export function saveUserConfig(
   if (nwf !== undefined) bodyOwned.add('notifyWhenFocused');
   if (cse !== undefined) bodyOwned.add('clickSoundEnabled');
   if (nte !== undefined) bodyOwned.add('nameTooltipEnabled');
+  if (aus !== undefined) bodyOwned.add('automationSilent');
   if (mn !== undefined) bodyOwned.add('menu');
   if (wie !== undefined) bodyOwned.add('whisperImageEnabled');
   if (cie !== undefined) bodyOwned.add('chatImageEnabled');

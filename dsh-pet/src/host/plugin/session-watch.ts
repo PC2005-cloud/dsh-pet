@@ -17,6 +17,7 @@ import {
 } from '../notify-events.ts';
 import type { SessionNotify, ToolCallKey, ToolCallLedger } from './session-notify.ts';
 import { createCompletionSettle } from './completion-settle.ts';
+import { createScheduleRounds } from './schedule-rounds.ts';
 import { hasRunningWork } from './session-activity.ts';
 import type { WorkStatusBridge } from './work-status-bridge.ts';
 import type { HostSetup } from './setup.ts';
@@ -26,6 +27,8 @@ import type { HostContext } from './context.ts';
 export type SessionWatchInput = {
   /** 宿主上下文（apply 收到的那一个）。 */
   ctx: HostContext;
+  /** 全局开关：定时任务投递开启的轮次是否完全静默。 */
+  isAutomationSilent: () => boolean;
 } & Pick<SessionNotify, 'cancelTerminalCleanup'> &
   Pick<SessionNotify, 'lastTodoText'> &
   Pick<SessionNotify, 'lastReplyText'> &
@@ -154,9 +157,15 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
   const settle = createCompletionSettle({
     hasRunningWork: (sessionId) => hasRunningWork(ctx, sessionId),
   });
+  // 自动化轮：工作状态与通知各持一个判定器，清理时机互不依赖。
+  const workSilentRounds = createScheduleRounds(deps.isAutomationSilent);
+  const notifySilentRounds = createScheduleRounds(deps.isAutomationSilent);
+  /** 已有 turn/start、但本轮首条用户消息还没到：拿到消息后才知道该不该写 thinking。 */
+  const awaitingFirstUser = new Set<string>();
 
   /** 会话收尾但不该产生完成态时，清掉条目与按会话缓存：留着会作为陈旧档位一直占着展示。 */
   const resetSession = (sessionId: string): void => {
+    awaitingFirstUser.delete(sessionId);
     turnFlags.delete(sessionId);
     settle.forget(sessionId); // 会话已结束：待判定连同代际一起清掉
     cancelTerminalCleanup(sessionId); // 条目都要清了，别留一个到点后无事可做的定时器
@@ -177,8 +186,14 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
           (session as { id?: unknown } | null)?.id ??
           'unknown',
       );
+      // 自动化轮完全静默：整轮不写任何档位，轮末清条目。
+      if (workSilentRounds.observe(sessionId, event)) {
+        if (type === 'user/message' || type === 'turn/end') resetSession(sessionId);
+        return;
+      }
       // 任何后续事件都让该会话上一次待判定的完成态作废（1.5s 窗口里状态已经变了）。
       settle.invalidate(sessionId);
+      const seq = Number((event as { seq?: unknown }).seq ?? 0);
       if (type === 'todo/write') {
         // 任务详情文案只写该会话的条目（state/task 同源，不可能串会话）。会话没有活动条目
         // （已空闲/已清理）→ 不动：不会被展示，写进去只会成为一条幽灵文案。
@@ -203,10 +218,17 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
           flags.goalRound = true;
           turnFlags.set(sessionId, flags);
         }
-        return; // user/message 不驱动档位动画
+        // 本轮首条用户消息：确认不是静默轮后才写 thinking，避免自动化轮闪现思考动画。
+        if (awaitingFirstUser.delete(sessionId) && workStatus.setState(sessionId, 'thinking', seq)) {
+          publishWorkStatus();
+        }
+        return;
       }
       if (type === 'turn/start') {
         turnFlags.set(sessionId, { goalRound: false, closing: null }); // 新一轮：清 turn 级标志
+        // 不在 turn/start 写 thinking：此刻还不知道本轮是否由定时任务投递开启，写了会在静默轮里
+        // 先闪一下思考动画再被回撤。等本轮首条用户消息到了、确认不是静默轮再写。
+        awaitingFirstUser.add(sessionId);
         // 新一轮也开始新的任务上下文：清掉上一轮留下的任务详情文案（issue #59），否则它会一直挂着。
         // 代价：goal 续跑这类多轮任务，每轮开头会回落一瞬档位文案，直到本轮（通常在开头几步内）
         // 再写一次 todo 清单。
@@ -214,6 +236,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         lastTodoText.delete(sessionId); // 上一轮的清单文案，不该被下一轮的工具跑完时「恢复」回来
         toolsInFlight.delete(sessionId); // 上一轮若有工具没等到 tool/result（被打断），别拖累这一轮
         publishWorkStatus(); // 清掉上一轮任务文案也要写 S
+        return;
       }
       if (
         type === 'tool/call' &&
@@ -239,7 +262,6 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         }
         return;
       }
-      const seq = Number((event as { seq?: unknown }).seq ?? 0);
       if (type === 'turn/end' && next === 'success') {
         // 会话门：子代理 / 委派会话的完成不写完成态；条目清掉，免得它作为陈旧档位占住展示。
         if (!shouldNotifySession(session)) {
@@ -300,6 +322,8 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         // 判据用 header.origin（不是 parentSession，那会把普通 fork 的主对话一起静音），
         // 判据不可用时放行，绝不把通知整体打哑。详见 notify-events.ts 的 shouldNotifySession。
         if (!shouldNotifySession(session)) return;
+        // 自动化轮完全静默：完成、失败、等待一律不推帧。
+        if (notifySilentRounds.observe(sessionIdOf(session), event)) return;
         // 回复正文来源：只记最近一段 assistant 文本，供完成通知的正文使用。取不到就不记，
         // 下游回落空正文（宁可少一行字，也不能让通知整体失效）。
         if (event?.type === 'assistant/message') {

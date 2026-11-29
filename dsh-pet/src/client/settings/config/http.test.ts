@@ -226,6 +226,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       notificationsEnabled: true,
       clickSoundEnabled: false,
       nameTooltipEnabled: false,
+      automationSilent: false,
       menu: [],
       whisperImageEnabled: false,
       chatImageEnabled: false,
@@ -245,6 +246,7 @@ describe('buildSaveBody —— 请求体字段', () => {
     } as unknown as SaveFields;
     assert.deepEqual(Object.keys(buildSaveBody(fields)).sort(), [
       'animationWeights',
+      'automationSilent',
       'chatAnimationEnabled',
       'chatImageEnabled',
       'chatImageLimit',

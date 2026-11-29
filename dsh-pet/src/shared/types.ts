@@ -226,6 +226,9 @@ export interface ClientConfig {
    *  缺省 true（缺键按显示处理，旧配置行为不变）。只读 main 条目这一份，pet pack 不单独覆盖；
    *  浏览器端与桌面模式共用这一个值。 */
   nameTooltipEnabled: boolean;
+  /** 自动化任务静默：true = 定时任务投递开启的轮次不显示工作状态、不播报、不弹通知；
+   *  用户手动发的消息不受影响。缺省 false。只读 main 条目这一份。 */
+  automationSilent: boolean;
   /** 桌面模式系统托盘开关：true = 桌面端启动后在通知区域（macOS 为菜单栏）建托盘，列出配置里全部宠物
    *  （含 display 为 web/none 的），勾选即可切回桌面；false = 不建。
    *  缺失默认 true。关掉后「把不在桌面的宠物叫回桌面」在桌面侧没有入口，只能走设置页或网页端右键菜单。 */

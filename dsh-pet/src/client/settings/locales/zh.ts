@@ -136,6 +136,9 @@ export const zh = {
   nameTooltipToggle: '悬浮显示名字',
   nameTooltipToggleHint:
     '鼠标移到宠物身上时弹出名字提示（替代浏览器原生提示）。关掉后只留宠物本体：命中区、拖拽与右键菜单都不受影响，aria-label 等无障碍名称仍然保留。浏览器端与桌面模式同时生效。',
+  automationSilentToggle: '自动化任务静默',
+  automationSilentToggleHint:
+    '定时任务触发的轮次完全静默：不显示工作状态、不播报、不弹系统通知。你手动发的消息不受影响。默认关闭。',
   clickSoundToggle: '点击音效',
   clickSoundToggleHint:
     '点一下宠物播一声内置音效（assets/sound/click-duck.wav，音量 0.5；100ms 内的连续点击只响一次，多开也不会叠音）。关掉即完全静音。随「保存」写入用户配置。',
