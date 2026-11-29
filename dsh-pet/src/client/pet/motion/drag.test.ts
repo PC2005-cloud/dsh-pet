@@ -253,6 +253,17 @@ describe('createDrag —— 按下与阈值', () => {
       frames.restore();
     }
   });
+  test('只移动模式下超过阈值：进入拖拽但不播拖拽动画', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness({ physics: { ...DEFAULT_PHYSICS, dragMoveOnly: true } });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      assert.deepEqual(calls.plays, []);
+    } finally {
+      frames.restore();
+    }
+  });
 });
 
 describe('createDrag —— 松手去向', () => {
@@ -303,6 +314,25 @@ describe('createDrag —— 松手去向', () => {
       assert.equal(calls.places.length, 0);
       assert.equal(calls.flights.length, 1);
       assert.ok(calls.flights[0]!.vx > 0, `应向右飞：${calls.flights[0]!.vx}`);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('只移动模式：快速甩动也只原地放下，不起飞', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness({ physics: { ...DEFAULT_PHYSICS, dragMoveOnly: true } });
+      drag.onPointerDown(pointer(el, 500, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 600, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 700, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 800, 350));
+      drag.onPointerUp(pointer(el, 800, 350));
+      assert.equal(calls.flights.length, 0);
+      assert.equal(calls.places.length, 1);
     } finally {
       frames.restore();
     }

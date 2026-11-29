@@ -244,6 +244,9 @@ export const pt: Record<Key, string> = {
   physicsDragSpring: 'Seguir com mola',
   physicsDragSpringHint:
     'Ligado (padrão): uma mola sobreamortecida segue o ponteiro, o pet fica um pouco atrás e o toque é suave. Desligado: seguir rígido em tempo real, o pet gruda no cursor. A força de arremesso não muda.',
+  physicsDragMoveOnly: 'Apenas mover',
+  physicsDragMoveOnlyHint:
+    'Ligado = arrastar só move o pet: ao soltar ele fica no lugar, sem arremesso, estilingue ou animação de arrasto. Desligado (padrão) = mantém arremesso, estilingue e animação.',
   physicsHaptic: 'Vibração ao colidir',
   physicsHapticHint:
     'Uma vibração por impacto (paredes, chão, teto, outros pets). Funciona no Chrome/Edge; não no iOS nem em navegadores WebView como o Via. O modo Não perturbe bloqueia o vibrador.',

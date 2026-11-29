@@ -228,6 +228,9 @@ export const zh = {
   physicsDragSpring: '弹簧跟手',
   physicsDragSpringHint:
     '开（默认）= 拖拽时用过阻尼弹簧追指针，会有一点跟手延迟、手感柔和；关 = 刚性实时跟随，宠物直接贴住鼠标。不影响甩出力度。',
+  physicsDragMoveOnly: '拖拽只移动位置',
+  physicsDragMoveOnlyHint:
+    '开 = 拖拽只移动位置：松手原地放下，不甩出、不弹弓，拖拽中也不播拖拽动画。关（默认）= 保留甩出 / 弹弓与拖拽动画。',
   physicsHaptic: '碰撞震动',
   physicsHapticHint:
     '撞墙、落地、撞顶、互撞各震一下。Chrome / Edge 可用；iOS 与 Via 等 WebView 壳不生效；勿扰模式会挡住振动。',

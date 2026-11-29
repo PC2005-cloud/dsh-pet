@@ -194,6 +194,10 @@ export interface PhysicsParams {
    *  false = 刚性实时跟随，每帧直接把盒子贴到指针目标。
    *  只改跟随，不改甩出初速（初速取指针轨迹）与 throwPower 的抛掷增益。缺键按 true。 */
   dragSpring?: boolean;
+  /** 拖拽只移动位置：true = 拖拽时不播拖拽动画，松手一律原地放下——不甩抛、不弹弓，
+   *  甩动速度与双击弹弓都不再让宠物起飞。false（默认）= 保留甩抛 / 弹弓 / 拖拽动画。
+   *  只影响拖拽松手，摇一摇抛出（shakeThrow）与右键点播不受影响。缺键按 false。 */
+  dragMoveOnly?: boolean;
 }
 
 /** 字体种类预设 id（font.family 白名单；清单与对应字体栈见 shared/fonts.ts）。 */

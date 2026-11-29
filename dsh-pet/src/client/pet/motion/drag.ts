@@ -316,11 +316,14 @@ export function createDrag(card: () => DragCard): Drag {
     if (!press.dragging) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       press.dragging = true;
-      c.setOnce(true);
-      if (c.dragAnims.length) {
-        const name = pick(c.dragAnims);
-        log(c.petId, '-> [DRAG] ' + name);
-        c.playAnim(name);
+      // 只移动模式：不切换拖拽动画，宠物保持当前动作跟着指针走。
+      if (c.physics.dragMoveOnly !== true) {
+        c.setOnce(true);
+        if (c.dragAnims.length) {
+          const name = pick(c.dragAnims);
+          log(c.petId, '-> [DRAG] ' + name);
+          c.playAnim(name);
+        }
       }
     }
     // 记录指针轨迹，供初速估算。

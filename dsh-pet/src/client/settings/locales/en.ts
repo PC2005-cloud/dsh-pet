@@ -244,6 +244,9 @@ export const en: Record<Key, string> = {
   physicsDragSpring: 'Spring follow',
   physicsDragSpringHint:
     'On (default): an overdamped spring chases the pointer, so the pet trails slightly and feels soft. Off: rigid real-time follow — the pet sticks to the cursor. Throw strength is unaffected.',
+  physicsDragMoveOnly: 'Move only',
+  physicsDragMoveOnlyHint:
+    'On = dragging only moves the pet: releasing drops it in place with no throw, slingshot, or drag animation. Off (default) keeps throws, slingshots, and drag animations.',
   physicsHaptic: 'Collision haptics',
   physicsHapticHint:
     'One buzz per hit (walls, floor, ceiling, other pets). Works in Chrome/Edge; not on iOS or WebView shells like Via. Do Not Disturb blocks it.',

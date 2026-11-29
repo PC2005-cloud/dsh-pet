@@ -238,6 +238,9 @@ export const ja: Record<Key, string> = {
   physicsDragSpring: 'バネ追従',
   physicsDragSpringHint:
     'オン（既定）＝過減衰バネでポインタを追うため、少し遅れて柔らかく付いてきます。オフ＝剛体追従で、ペットがマウスに直接張り付きます。投げる強さには影響しません。',
+  physicsDragMoveOnly: '位置移動のみ',
+  physicsDragMoveOnlyHint:
+    'オン＝ドラッグは位置移動だけになり、離すとその場に留まります（投げ・パチンコ・ドラッグ中のアニメなし）。オフ（既定）＝投げ・パチンコ・ドラッグ中のアニメを維持します。',
   physicsHaptic: '衝突時の振動',
   physicsHapticHint:
     '壁・床・天井・ペット同士の衝突ごとに 1 回振動します。Chrome / Edge で動作。iOS と Via のような WebView ブラウザでは無効。サイレント/集中モードは振動を止めます。',

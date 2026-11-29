@@ -244,6 +244,9 @@ export const de: Record<Key, string> = {
   physicsDragSpring: 'Feder-Folgen',
   physicsDragSpringHint:
     'An (Standard): Eine überdämpfte Feder folgt dem Zeiger, das Pet hängt leicht zurück und wirkt weich. Aus: starres Echtzeit-Folgen, das Pet klebt am Cursor. Die Wurfkraft bleibt unverändert.',
+  physicsDragMoveOnly: 'Nur verschieben',
+  physicsDragMoveOnlyHint:
+    'An = Ziehen bewegt das Pet nur: Beim Loslassen bleibt es an Ort und Stelle, ohne Wurf, Schleuder oder Zieh-Animation. Aus (Standard) = Wurf, Schleuder und Zieh-Animation bleiben erhalten.',
   physicsHaptic: 'Kollisions-Vibration',
   physicsHapticHint:
     'Ein Impuls pro Treffer (Wand, Boden, Decke, andere Pets). Funktioniert in Chrome/Edge; nicht auf iOS oder in WebView-Hüllen wie Via. „Nicht stören“ blockiert die Vibration.',

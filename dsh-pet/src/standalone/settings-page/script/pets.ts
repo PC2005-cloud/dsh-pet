@@ -135,7 +135,7 @@ function renderPetsPanel() {
 /** 提交用的 physics 段：原配置没写过的可选键不带出去，避免保存时凭空补键。 */
 function physicsBody() {
   const out = Object.assign({}, state.globals.physics);
-  for (const key of ['tiltGravity', 'shakeThrow', 'hapticEnabled']) {
+  for (const key of ['tiltGravity', 'shakeThrow', 'hapticEnabled', 'dragMoveOnly']) {
     if (!physicsSource || !(key in physicsSource)) delete out[key];
   }
   return out;

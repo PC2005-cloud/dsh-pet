@@ -3,6 +3,7 @@
  * 不写 DOM、不读时钟：包围盒、轨迹与时刻都由调用方传入，便于单测与两端共用同一口径。
  * 依赖 shared/physics 的初速估算与弹弓换算。
  * 不变量：弹弓只看拉距（与手速无关）；非弹弓时轨迹估算不出速度就是原地放下。
+ * dragMoveOnly 为 true 时跳过弹弓与甩抛，松手一律原地放下。
  * @module dsh-pet/src/client/pet/motion/drag-release
  */
 import {
@@ -48,6 +49,8 @@ export type ReleaseDecision =
  * @returns 弹弓（含拉距与力度，便于日志）、甩抛或原地放下。
  */
 export function decideRelease(input: ReleaseInput): ReleaseDecision {
+  // 只移动模式：不论手速与弹弓，松手一律原地放下，宠物停在指针离开的位置。
+  if (input.physics.dragMoveOnly === true) return { kind: 'place' };
   if (input.sling) {
     // 力度取拉距（与手速无关），方向与拉向相反；拉向量用宠物实际中心算。
     const pullX = input.box.x + input.half.w - input.anchor.x;

@@ -45,6 +45,25 @@ describe('decideRelease —— 原地放下', () => {
   });
 });
 
+describe('decideRelease —— 只移动模式', () => {
+  const moveOnly = { ...DEFAULT_PHYSICS, dragMoveOnly: true };
+
+  test('快速甩动也原地放下，不甩抛', () => {
+    const trail = [
+      { t: 950, x: 500, y: 356 },
+      { t: 970, x: 600, y: 356 },
+      { t: 990, x: 700, y: 356 },
+    ];
+    assert.deepEqual(decideRelease(input({ trail, physics: moveOnly })), { kind: 'place' });
+  });
+
+  test('弹弓拉远也原地放下，不弹飞', () => {
+    assert.deepEqual(decideRelease(input({ sling: true, box: { x: 300, y: 250 }, physics: moveOnly })), {
+      kind: 'place',
+    });
+  });
+});
+
 describe('decideRelease —— 甩抛', () => {
   test('向右快速划动：按位移方向起飞', () => {
     const trail = [
