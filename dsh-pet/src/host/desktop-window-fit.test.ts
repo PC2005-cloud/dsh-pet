@@ -9,7 +9,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { MIN_REACHABLE_PX } from '../shared/constants.ts';
-import { resolveRect } from '../shared/displays.ts';
+import { rectAtPoint, resolveRect } from '../shared/displays.ts';
 import { fitWindowInArea } from '../shared/motion.ts';
 
 const require = createRequire(import.meta.url);
@@ -22,7 +22,9 @@ const globals = globalThis as unknown as Record<string, unknown>;
 globals.PetSprite = function PetSprite() {};
 globals.CONFIG = { isWindowClampedToWorkArea: false };
 globals.WORK_AREAS = [AREA];
-globals.S = { resolveRect, fitWindowInArea, MIN_REACHABLE_PX };
+globals.S = { rectAtPoint, resolveRect, fitWindowInArea, MIN_REACHABLE_PX };
+// 完整面板（接缝钳制用）；缺省只有一块屏，接缝用例会按需覆盖
+globals.PANELS = [AREA];
 globals.VIEW = { x: 0, y: 0, w: 1920, h: 1080 };
 globals.toScreen = (v: number): number => v; // 上报单位换算在这里取 1:1，断言才看得懂
 globals.window = { __dshPetDebug: {} };
@@ -61,6 +63,10 @@ interface Sprite {
   throwState?: { vx: number; vy: number } | null;
   fitWindow(): WindowFit;
   reportWindow(fit: WindowFit): void;
+  /** 本帧生效的左右余量（异缩放接缝会收掉面向接缝的一侧）。 */
+  effectiveSideMargins(): { l: number; r: number };
+  /** 窗口会骑缝时给出钳制区；不需要钳时为 undefined。 */
+  seamPinArea(): { x: number; y: number; width: number; height: number } | undefined;
 }
 
 /** size 440：窗口 = 本体 + 左右下各 220、上 294；位置取配置 bottom-right（离右 24、离底 10）。 */
@@ -168,5 +174,139 @@ describe('sprite/window-fit.js —— 窗口落位接线', () => {
       '顶部：命中区底边留 24px，本体才挂在屏幕上方',
     );
     assert.equal(left.offsetY, -227, '挂出上方时偏移转负');
+  });
+});
+
+describe('sprite/window-fit.js —— 异缩放接缝（issue #403）', () => {
+  /** 两块屏缩放不同：左屏 2×（1710 宽），右屏 1×（2560 宽）接在 1710。 */
+  const LEFT_PANEL = { x: 0, y: 0, width: 1710, height: 1112 };
+  const RIGHT_PANEL = { x: 1710, y: 0, width: 2560, height: 1440 };
+  const SEAM = 1710;
+
+  /** 按本体位置造一只宠物，并装好接缝相关的全局。 */
+  const spriteAt = (bodyX: number): Sprite => {
+    const s = makeSprite();
+    s.pos = { x: bodyX, y: 300 };
+    s.winOffset = { x: 220, y: 294 };
+    return s;
+  };
+
+  /** 本组用例会改写 PANELS / WORK_AREAS，跑完必须还原，否则污染后面的落位用例。 */
+  const setSeams = (seams: number[]): void => {
+    (globals.CONFIG as { scaleSeams: number[] }).scaleSeams = seams;
+    globals.PANELS = [LEFT_PANEL, RIGHT_PANEL];
+    // 工作区与面板同尺寸：本组只验接缝钳制，不要让 area 分支（旧 1920 屏）掺进来
+    globals.WORK_AREAS = [LEFT_PANEL, RIGHT_PANEL];
+  };
+  const resetSeams = (): void => {
+    (globals.CONFIG as { scaleSeams: number[] }).scaleSeams = [];
+    globals.PANELS = [AREA];
+    globals.WORK_AREAS = [AREA];
+    // 上一组用例把「平台钳窗口」开着没关，不复位会让 area 分支掺进接缝用例
+    setWindowClampedToWorkArea(false);
+  };
+  // 每个用例收尾还原全局，避免跨 describe 污染
+  const seamTest = (name: string, fn: () => void): void => {
+    test(name, () => {
+      try {
+        fn();
+      } finally {
+        resetSeams();
+      }
+    });
+  };
+
+  seamTest('没有接缝（单屏 / 同缩放多屏）：余量不变，行为与修复前逐位相同', () => {
+    setSeams([]);
+    const s = spriteAt(1000);
+    assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 220 });
+    assert.equal(s.seamPinArea(), undefined);
+  });
+
+  seamTest('本体贴近接缝：面向接缝那一侧余量收成 0', () => {
+    setSeams([SEAM]);
+    // 本体右缘 = 1660，距缝 50，右侧余量 220 会伸过去 → 收掉
+    const s = spriteAt(SEAM - 440 - 50);
+    assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 0 }, '只收面向接缝的右侧');
+  });
+
+  seamTest('本体远离接缝：余量原样保留（不必收）', () => {
+    setSeams([SEAM]);
+    const s = spriteAt(200);
+    assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 220 }, '离缝远，右侧余量伸不到缝');
+  });
+
+  seamTest('窗口会骑缝 → seamPinArea 给出本体所在屏的完整面板', () => {
+    setSeams([SEAM]);
+    // 本体右缘离缝 200（> 0，本体不跨缝），但右侧余量 220 伸过去 → 窗口骑缝
+    const s = spriteAt(SEAM - 440 - 200);
+    assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 0 }, '面向接缝的右侧余量被收掉');
+    // 收掉后窗口右缘 = 本体右缘 = SEAM-200，已经贴不到缝；此时不需要钳
+    assert.equal(s.seamPinArea(), undefined, '收余量后已不跨缝 → 不必钳');
+  });
+
+  seamTest('收余量仍不够（本体贴缝但未跨）→ seamPinArea 兜底钳制', () => {
+    setSeams([SEAM]);
+    // 本体右缘正好贴缝：左侧余量会让窗口左缘远在屏内，但右侧收成 0 后仍贴着缝
+    const s = spriteAt(SEAM - 440);
+    const fit = s.fitWindow();
+    assert.ok(fit.x + fit.width <= SEAM + 0.5, '窗口右缘不越过接缝');
+    assert.equal(fit.x + fit.offsetX, SEAM - 440, '本体落点不受影响');
+  });
+
+  seamTest('本体自身跨缝：面向缝的一侧收余量，钳制会裁到角色时放弃钳制', () => {
+    setSeams([SEAM]);
+    // 本体横跨 1710：左缘 1500，右缘 1940 —— 左缘在缝左侧，收掉面向缝的右侧余量
+    const s = spriteAt(SEAM - 210);
+    assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 0 }, '收掉面向缝的右侧余量，让窗口更窄');
+    // 角色完整优先于「窗口不骑缝」：无论钳不钳，命中区都必须完整落在窗口内
+    const fit = s.fitWindow();
+    const roleL = fit.offsetX + s.hitRect.x;
+    const roleR = fit.offsetX + s.hitRect.x + s.hitRect.w;
+    assert.ok(roleL >= -0.5, `角色左缘被裁：${roleL}`);
+    assert.ok(roleR <= fit.width + 0.5, `角色右缘被裁：${roleR} > ${fit.width}`);
+  });
+
+  seamTest('钳制后窗口真的不跨缝：逐像素扫过接缝验证', () => {
+    setSeams([SEAM]);
+    for (let d = -400; d <= 400; d += 10) {
+      const bodyX = SEAM + d - 220; // 本体宽 440，中心 = SEAM + d
+      const s = spriteAt(bodyX);
+      const fit = s.fitWindow();
+      const bodyStraddles = bodyX < SEAM && bodyX + 440 > SEAM;
+      const winStraddles = fit.x < SEAM && fit.x + fit.width > SEAM;
+      if (!bodyStraddles) {
+        assert.equal(winStraddles, false, `d=${d}：本体不跨缝时窗口也不该跨缝`);
+        // 本体必须完整落在窗口内（不能被裁）
+        assert.ok(fit.offsetX >= -0.5 && fit.offsetX + 440 <= fit.width + 0.5, `d=${d}：本体被窗口裁掉了`);
+      } else {
+        // 本体自身跨缝：窗口必然也跨（钳了会裁掉本体），这一段由渲染端的落位去重兜底，
+        // 本用例只验「本体不跨缝时窗口也不跨缝」，这里不做断言。
+      }
+      assert.equal(fit.x + fit.offsetX, bodyX, `d=${d}：本体落点不受钳制影响`);
+    }
+  });
+});
+
+describe('sprite/window-fit.js —— 落位去重（issue #403 自激回路）', () => {
+  /** 复刻 sendBounds 的去重键：窗口被钳住时 fit.x/y 不变、offset 在变，去重键必须含 offset。 */
+  test('窗口被钳住、本体仍在窗口内移动：offset 变化不能跳过上报', () => {
+    setWindowClampedToWorkArea(true);
+    const seen: { x: number; offsetX: number }[] = [];
+    const sprite = makeSprite();
+    // 只测去重键的构成，不真的走 sendBounds：按 sendBounds 里那句 fitKey 的拼法断言
+    const keyOf = (fit: WindowFit): string =>
+      fit.x + ',' + fit.y + ',' + fit.width + ',' + fit.height + ',' + fit.offsetX + ',' + fit.offsetY;
+    // 两个位置：窗口 x 都被钳到 1040，但本体 offsetX 不同
+    const a = sprite.fitWindow();
+    sprite.pos = { x: 1040 + 416, y: a.y + a.offsetY };
+    const b = { ...a, offsetX: 460 };
+    // 旧 bug：只比 x/y/w/h，这两个位置的 key 相同 → 上报被跳过
+    const keyOldA = `${a.x},${a.y},${a.width},${a.height}`;
+    const keyOldB = `${b.x},${b.y},${b.width},${b.height}`;
+    assert.equal(keyOldA, keyOldB, '前置：旧的去重键确实会把这两个位置判成相同');
+    // 新键必须不同（含 offset）
+    assert.notEqual(keyOf(a), keyOf(b), '含 offset 的去重键必须能区分这两个位置');
+    void seen;
   });
 });

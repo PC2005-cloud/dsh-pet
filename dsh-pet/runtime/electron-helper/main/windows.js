@@ -300,6 +300,9 @@ function createWindows({
       topInsetRatio: String(geo.topInsetRatio),
       panels: JSON.stringify(geo.panels),
       primaryIndex: String(geo.primaryIndex),
+      // 异缩放相邻屏之间的竖直接缝（屏幕坐标）：渲染端收掉面向接缝的余量，避免窗口骑缝
+      // 导致 macOS/Windows 逐次翻转 backing scale（整窗瞬移，issue #403）
+      scaleSeams: JSON.stringify(geo.scaleSeams || []),
       // X11 的窗口管理器把普通窗口钳在工作区内，窗口探不出屏幕；Windows / macOS 没这个限制。
       // 渲染端据此决定要不要把钳掉的量转成本体在窗口内的偏移（见 fitWindow）。
       isWindowClampedToWorkArea: process.platform === 'linux' ? '1' : '0',
