@@ -55,3 +55,74 @@ test('physical top alignment includes bottomPad and matches the actual clickable
   assert.equal(pointerZone(bounds, { x: centerX, y: hit.top - 1 }), 'margin');
   assert.equal(pointerZone(bounds, { x: centerX, y: hit.top + 1 }), 'body');
 });
+
+test('scaleSeams —— 只把「左右相邻且缩放不同」的屏算成接缝', () => {
+  // 主屏 2×，副屏 1× 接在右侧：接缝就是副屏左缘
+  const left = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1710, height: 1112 },
+    workArea: { x: 0, y: 38, width: 1710, height: 1074 },
+    scaleFactor: 2,
+  };
+  const right = {
+    id: 3,
+    bounds: { x: 1710, y: 0, width: 2560, height: 1440 },
+    workArea: { x: 1710, y: 30, width: 2560, height: 1329 },
+    scaleFactor: 1,
+  };
+  assert.deepEqual(buildDeskGeometry([left, right], 1, 'darwin').scaleSeams, [1710]);
+
+  // 两屏缩放相同：窗口跨过去不会翻转 backing scale，不算接缝
+  assert.deepEqual(
+    buildDeskGeometry(
+      [
+        { ...left, scaleFactor: 2 },
+        { ...right, scaleFactor: 2 },
+      ],
+      1,
+      'darwin',
+    ).scaleSeams,
+    [],
+  );
+
+  // 上下叠放：左右边界不构成竖直缝
+  const above = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    scaleFactor: 2,
+  };
+  const below = {
+    id: 2,
+    bounds: { x: 0, y: 1080, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 1080, width: 1920, height: 1040 },
+    scaleFactor: 1,
+  };
+  assert.deepEqual(buildDeskGeometry([above, below], 1, 'darwin').scaleSeams, []);
+
+  // 单屏：没有接缝
+  assert.deepEqual(buildDeskGeometry([left], 1, 'darwin').scaleSeams, []);
+});
+
+test('scaleSeams —— 三屏里只有异缩放那一侧是接缝', () => {
+  const a = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1710, height: 1112 },
+    workArea: { x: 0, y: 38, width: 1710, height: 1074 },
+    scaleFactor: 2,
+  };
+  const b = {
+    id: 2,
+    bounds: { x: 1710, y: 0, width: 2560, height: 1440 },
+    workArea: { x: 1710, y: 30, width: 2560, height: 1329 },
+    scaleFactor: 1,
+  };
+  const c = {
+    id: 3,
+    bounds: { x: 4270, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 4270, y: 0, width: 1920, height: 1040 },
+    scaleFactor: 1,
+  };
+  // 2×|1×|1×：只有 1710 是异缩放缝，4270 两侧同为 1× 不是
+  assert.deepEqual(buildDeskGeometry([a, b, c], 1, 'darwin').scaleSeams, [1710]);
+});

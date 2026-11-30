@@ -18,7 +18,31 @@ const CONFIG = {
   // 窗口是否被系统钳在工作区内：X11 的窗口管理器如此（Windows / macOS 允许窗口探出屏幕），
   // 由主进程按平台注入。开启时窗口探不出屏幕，本体靠窗口内偏移贴边（见 fitWindow）。
   isWindowClampedToWorkArea: params.get('isWindowClampedToWorkArea') === '1',
+  // 异缩放相邻屏之间的竖直接缝（视口相对坐标，升序）：窗口横跨它时 Chromium 会逐次翻转
+  // backing scale，整窗瞬移（issue #403）。渲染端据此收掉面向接缝那一侧的透明余量。
+  // 首帧先留空，applyDeskGeometry 里与 VIEW 一起换算（那里才是几何导入的唯一收口）。
+  scaleSeams: [],
 };
+
+/**
+ * 解析接缝列表：既接受 URL query 里的 JSON 字符串，也接受 pet:displays 推送的原生数组。
+ *
+ * 只做形状校验与数值化，不做坐标换算：屏幕坐标 → 视口相对的换算统一在 applyDeskGeometry 里
+ * 与 VIEW 一起做（那里是几何导入的唯一收口），避免两处换算时机不一致导致接缝错位。
+ *
+ * @param raw - JSON 字符串或数字数组（屏幕坐标，物理像素）。
+ * @returns 屏幕坐标的接缝 x 数组；解析失败或形状不对时返回空数组（= 不收余量，退回旧行为）。
+ */
+function parseScaleSeams(raw) {
+  if (raw === null || raw === undefined || raw === '') return [];
+  try {
+    const list = Array.isArray(raw) ? raw : JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list.map(Number).filter((v) => Number.isFinite(v));
+  } catch {
+    return [];
+  }
+}
 
 // 坐标系约定：主进程对窗口 setZoomFactor(CONFIG.scale) 后，DOM 度量、事件坐标、桌面几何与全部
 // shared 组件同在 CSS 像素里；与主进程交换的物理像素只在 toScreen/toLocal 两处换算，
@@ -98,6 +122,11 @@ function applyDeskGeometry(geo) {
   );
   const pi = Number(geo.primaryIndex);
   PRIMARY_AREA = AREAS[Number.isInteger(pi) && pi >= 0 && pi < AREAS.length ? pi : 0];
+  // 接缝随几何一起进视口相对坐标（÷scale 再减 VIEW 原点）：与 AREAS 同一套换算，
+  // 否则热插拔后接缝会整体错位一个视口原点。
+  CONFIG.scaleSeams = parseScaleSeams(geo && geo.scaleSeams !== undefined ? geo.scaleSeams : null)
+    .map((sx) => toLocal(sx) - VIEW.x)
+    .sort((p, q) => p - q);
   return true;
 }
 
@@ -124,6 +153,8 @@ applyDeskGeometry({
     return null;
   })(),
   primaryIndex: Number(params.get('primaryIndex') || 0),
+  // 异缩放相邻屏的竖直接缝（屏幕坐标）：首帧就要有，否则开屏第一帧窗口还会骑一次缝
+  scaleSeams: params.get('scaleSeams') || null,
   workAreas: (() => {
     try {
       return JSON.parse(params.get('workAreas') || 'null');

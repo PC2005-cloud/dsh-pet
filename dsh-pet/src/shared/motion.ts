@@ -123,7 +123,11 @@ const clampAxis = (want: number, min: number, max: number): number => Math.min(M
  * 钳窗口的平台允许的窗口位置不含工作区外，探不出去的那一截转成本体在窗口内的偏移，本体落脚点因此
  * 不受钳制影响；`area` 缺省表示该平台不钳窗口，此时偏移恒等于余量。越界那截由窗口裁掉，与网页端
  * 的可见下限同一条规则：宠物能挂出去，但命中区永远留一角可点。
- * @param o - 几何输入：本体位置、窗口与本体尺寸、期望余量、越界允许量、所在屏工作区。
+ *
+ * `pin` 用于「窗口不能跨异缩放接缝」的场景：窗口被整块钳进该矩形，本体靠偏移在窗口内挪。
+ * 与 `area` 的区别是它保证窗口落位本身受限，而不只是本体落点受限——跨屏缝会让 Chromium 在
+ * 带内翻转 backing scale（整窗瞬移），必须让窗口整块待在同一块屏里才能根治。
+ * @param o - 几何输入：本体位置、窗口与本体尺寸、期望余量、越界允许量、所在屏工作区、接缝钳制区。
  * @returns 窗口落位与本体偏移；调用方按 { x, y, width, height } 摆窗口，按偏移摆本体。
  */
 export const fitWindowInArea = (o: {
@@ -144,9 +148,21 @@ export const fitWindowInArea = (o: {
   reach?: ReachInset;
   /** 窗口所在屏的工作区；缺省表示该平台不钳窗口，窗口原样探出屏幕。 */
   area?: Rect;
+  /**
+   * 接缝钳制区（该屏的完整面板）：给定时窗口被整块钳进它，本体在窗口内偏移补偿。
+   * 与 `area` 同时给时，先按 pin 钳窗口、再按 area 夹本体落点，两条规则叠加。
+   */
+  pin?: Rect;
 }): WindowFit => {
   const wantX = o.bodyX - o.insetX;
   const wantY = o.bodyY - o.insetY;
+  // pin 优先：窗口整块落在该矩形内，本体位置由偏移兜住（可能超出工作区，但不会被窗口裁）
+  if (o.pin) {
+    const pin = o.pin;
+    const x = clampAxis(wantX, pin.x, rectRight(pin) - o.width);
+    const y = clampAxis(wantY, pin.y, rectBottom(pin) - o.height);
+    return { x, y, offsetX: o.bodyX - x, offsetY: o.bodyY - y };
+  }
   if (!o.area) return { x: wantX, y: wantY, offsetX: o.insetX, offsetY: o.insetY };
   const area = o.area;
   const reach = o.reach ?? { left: 0, right: 0, top: 0, bottom: 0 };
