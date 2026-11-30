@@ -6,7 +6,13 @@
  * @module dsh-pet/src/host/plugin/chat-memory
  */
 import { join } from 'node:path';
-import { generateChat, type ChatMemoryMessage } from '../chat.ts';
+import {
+  CHAT_TIMEOUT_MS,
+  generateChat,
+  type ChatGenerateInput,
+  type ChatGenerateResult,
+  type ChatMemoryMessage,
+} from '../chat.ts';
 import { chatActionNames } from '../chat-action.ts';
 import { currentEnvironment, type EnvironmentFacts } from '../environment.ts';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -52,6 +58,14 @@ function isChatRequest(value: unknown): value is ChatRequest {
     Array.isArray(body.history) &&
     body.history.every(isChatTurn)
   );
+}
+
+/** 校验生成结果：成功要有文本，失败要给核心认得的 reason；形状不对整份丢弃。 */
+function isChatGenerateResult(value: unknown): value is ChatGenerateResult {
+  const result = value as { ok?: unknown; text?: unknown; reason?: unknown } | null;
+  if (!result || typeof result !== 'object') return false;
+  if (result.ok === true) return typeof result.text === 'string';
+  return result.ok === false && (result.reason === 'provider-missing' || result.reason === 'generate-error');
 }
 
 /** 生成成功后的这一轮回复。 */
@@ -404,6 +418,40 @@ export function createChatMemory(deps: ChatMemoryInput) {
       return true;
     });
 
+  /**
+   * 本轮回复由谁生成：实现声明了 `generate` 就用它，否则用内置。
+   *
+   * 第三方那一步失败即整轮失败，不回落到内置——选了哪个实现就只用哪个。
+   *
+   * @param provider - 本轮生效的实现。
+   * @param input - 与内置生成同形的输入。
+   * @returns 回复文本与可选的配图名 / 动作名；失败时是结构化原因。
+   */
+  const generateReply = async (provider: ChatMemoryProvider, input: ChatGenerateInput): Promise<ChatGenerateResult> => {
+    const generate = provider.generate;
+    if (!generate) return generateChat(input);
+    const signal = AbortSignal.timeout(CHAT_TIMEOUT_MS);
+    // 竞速而不是只传 signal：实现忽略 signal 时，核心不能跟着挂住。
+    const expired: ChatGenerateResult = {
+      ok: false,
+      reason: 'generate-error',
+      message: `生成超时（${CHAT_TIMEOUT_MS}ms）`,
+    };
+    const deadline = new Promise<ChatGenerateResult>((resolve) => {
+      signal.addEventListener('abort', () => resolve(expired), { once: true });
+    });
+    try {
+      const result = await Promise.race([Promise.resolve(generate.call(provider, input, signal)), deadline]);
+      if (isChatGenerateResult(result)) return result;
+      log.warn('[dsh-pet] 生成实现返回非法结果 id=' + provider.id);
+      return { ok: false, reason: 'generate-error', message: '生成实现返回了非法结果' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      log.warn('[dsh-pet] 生成实现失败 id=' + provider.id + '：' + message);
+      return { ok: false, reason: 'generate-error', message };
+    }
+  };
+
   /** 与某只宠物对话：读上下文 → 召回 → 生成 → 写回 → 通知；生成期间历史被删则丢弃本轮写回。 */
   const chatWithPet = async (
     petId: string,
@@ -464,7 +512,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
         },
       })) ?? prepared;
     // 模型：条目配置的 chatModel 优先（留空 = 不指定）；生成侧失败会回落到当前对话的模型重试一次
-    const generated = await generateChat({
+    const generated = await generateReply(provider, {
       ctx,
       system: body.system,
       history: body.history,

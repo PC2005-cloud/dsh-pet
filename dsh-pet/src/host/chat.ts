@@ -38,8 +38,8 @@ export interface ChatMemoryMessage {
   action?: string;
 }
 
-/** 单次生成超时（ms）：对话等 LLM 回复，60s 足够。 */
-const TIMEOUT_MS = 60_000;
+/** 单次生成超时（ms）：对话等 LLM 回复，60s 足够；第三方接管生成时也用这个上限。 */
+export const CHAT_TIMEOUT_MS = 60_000;
 
 /** 历史消息打时间前缀的阈值（ms）：30 分钟内的连续对话不加，避免每句都多几个 token。 */
 const HISTORY_STAMP_GAP_MS = 30 * 60 * 1000;
@@ -185,7 +185,7 @@ async function generateWith(ctx: { llm?: unknown }, once: GenerateOnce): Promise
         }),
   );
 
-  const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const deadline = AbortSignal.timeout(CHAT_TIMEOUT_MS);
   // 仅当模型声明支持 reasoning effort（含 "off"）时才传，否则省略：
   // 无 reasoning 元数据的模型显式传 off 会被 dsh-llm 判为 UNSUPPORTED_REASONING_EFFORT，
   // 折叠成空流（表现为「模型未返回文本」）。

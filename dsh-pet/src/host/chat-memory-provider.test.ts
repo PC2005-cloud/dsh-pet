@@ -45,7 +45,14 @@ describe('registerChatMemoryProvider', () => {
     assert.equal(resolveChatMemoryProvider('a').id, NATIVE_MEMORY_ID);
   });
 
-  test('拒绝占用内置标识、非法 id、空 name、两个方法都缺失与非法超时', () => {
+  test('只有 generate 也是合法实现；disposer 清掉自己那条', () => {
+    const dispose = registerChatMemoryProvider({ id: 'gen', name: 'GEN', generate: () => ({ ok: true, text: 'x' }) });
+    assert.equal(resolveChatMemoryProvider('gen').id, 'gen');
+    dispose();
+    assert.equal(resolveChatMemoryProvider('gen').id, NATIVE_MEMORY_ID);
+  });
+
+  test('拒绝占用内置标识、非法 id、空 name、三个方法都缺失与非法超时', () => {
     assert.throws(() => registerChatMemoryProvider(provider(NATIVE_MEMORY_ID)), TypeError);
     assert.throws(() => registerChatMemoryProvider(null as never), TypeError);
     assert.throws(() => registerChatMemoryProvider({ id: '', name: 'x' } as never), TypeError);

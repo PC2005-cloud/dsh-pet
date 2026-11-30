@@ -1,11 +1,13 @@
 /**
- * 第三方长期记忆实现的注册表：多槽，每个 provider id 一份，互不覆盖。
+ * 第三方对话实现的注册表：多槽，每个 provider id 一份，互不覆盖。
  *
+ * 一个实现可分别提供召回、生成、接收三个环节；缺哪个，那一步就退回核心的内置行为。
  * 插入顺序即注册顺序，目录按它输出；注销只删自己那条，迟到的注销不影响后来者。
- * 只登记与查找：不召回、不算超时、不落盘（那些归 ./plugin/chat-memory）。
+ * 只登记与查找：不召回、不生成、不落盘（那些归 ./plugin/chat-memory）。
  * 内置实现 `native` 常驻注册表，任何时刻都解析得到。
  * @module dsh-pet/src/host/chat-memory-provider
  */
+import type { ChatGenerateInput, ChatGenerateResult } from './chat.ts';
 import type { MemeEntry } from './memes.ts';
 import type { WeatherFacts } from './time-context.ts';
 
@@ -98,6 +100,15 @@ export interface ChatMemoryProvider {
   recall?(req: RecallRequest, signal: AbortSignal): Promise<ChatRequest | undefined> | ChatRequest | undefined;
   /** 落盘后接收这一轮；核心不等待，抛错只记日志。 */
   capture?(turn: CaptureTurn): void | Promise<void>;
+  /**
+   * 接管回复生成：给了就用它，没给就用内置生成。
+   *
+   * 返回形状不可信，核心会校验；校验不过、抛错或超时都按生成失败处理，不回落到内置。
+   *
+   * @param input - 与内置生成同形的一份输入。
+   * @param signal - 核心在超时到点后 abort；可忽略，忽略只会白占上游连接。
+   */
+  generate?(input: ChatGenerateInput, signal: AbortSignal): Promise<ChatGenerateResult> | ChatGenerateResult;
 }
 
 /** 可选实现目录；Cordis `list()` 与 `GET /memory/providers` 返回同一份。 */
@@ -134,8 +145,12 @@ function validateMemoryProvider(def: unknown): asserts def is ChatMemoryProvider
   if (typeof provider.name !== 'string' || provider.name.trim() === '') {
     throw new TypeError(`provider ${provider.id} 的 name 必须是非空字符串`);
   }
-  if (typeof provider.recall !== 'function' && typeof provider.capture !== 'function') {
-    throw new TypeError(`provider ${provider.id} 的 recall 与 capture 至少要有一个是函数`);
+  if (
+    typeof provider.recall !== 'function' &&
+    typeof provider.capture !== 'function' &&
+    typeof provider.generate !== 'function'
+  ) {
+    throw new TypeError(`provider ${provider.id} 的 recall / capture / generate 至少要有一个是函数`);
   }
   const timeoutMs = provider.timeoutMs;
   if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
