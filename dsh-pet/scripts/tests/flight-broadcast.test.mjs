@@ -101,8 +101,15 @@ test('飞行逐帧更新窗口并捎带速度', () => {
   const context = {
     PetSprite: Sprite,
     S: {
-      throwSubsteps: () => 1,
-      throwStepRegion: (s) => ({ ...s, x: s.x + 10, atRest: false, bounced: false, screen: 0 }),
+      throwFrameRegion: (s) => ({
+        ...s,
+        x: s.x + 10,
+        atRest: false,
+        bounced: false,
+        hit: null,
+        contacts: [],
+        screen: 0,
+      }),
     },
     performance: { now: () => now },
     requestAnimationFrame: (fn) => ((callback = fn), 1),

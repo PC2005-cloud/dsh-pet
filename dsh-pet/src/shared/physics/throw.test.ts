@@ -9,7 +9,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { throwBounds, throwStep } from './throw.ts';
+import { throwBounds, throwFrame, throwFrameRegion, throwSpace, throwStep, throwStepRegion } from './throw.ts';
 import { DEFAULT_PHYSICS } from './constants.ts';
 
 /** 800×600 视口、100px 宽的宠物：maxX = 700，maxY = 600 - 56.25。 */
@@ -98,5 +98,74 @@ describe('throwStep —— 四向摩擦与贴面静止', () => {
     const res = throwStep({ x: 300, y: 543.75, vx: 10, vy: 0 }, 1 / 60, BOUNDS, DEFAULT_PHYSICS);
     assert.deepEqual(res.contacts, ['floor']);
     assert.equal(res.atRest, true);
+  });
+});
+
+describe('throwFrame / throwFrameRegion —— 多子步归约', () => {
+  const AREA = { x: 0, y: 0, width: 800, height: 600 };
+  const SPACE = throwSpace({ areas: [AREA], size: 100, sideAllow: 0 });
+
+  test('单子步（位移 ≤ SUBSTEP_PX）与原 throwStep / throwStepRegion 逐位等价', () => {
+    const state = { x: 200, y: 300, vx: 300, vy: -200 };
+    assert.deepEqual(
+      throwFrame(state, 1 / 60, BOUNDS, DEFAULT_PHYSICS),
+      throwStep(state, 1 / 60, BOUNDS, DEFAULT_PHYSICS),
+    );
+    assert.deepEqual(
+      throwFrameRegion(state, 1 / 60, SPACE, DEFAULT_PHYSICS),
+      throwStepRegion(state, 1 / 60, SPACE, DEFAULT_PHYSICS),
+    );
+  });
+
+  test('前序子步撞墙且末子步已反弹退回边界内：保留 bounced、hit 与 contacts', () => {
+    const res = throwFrame({ x: 2, y: 200, vx: -2400, vy: 0 }, 1 / 60, BOUNDS, DEFAULT_PHYSICS, NO_GRAVITY);
+    assert.ok(res.x > BOUNDS.minX + 15, '末子步应已反弹离开左墙');
+    assert.equal(res.bounced, true);
+    assert.deepEqual(res.hit, { edge: 'left', speed: 2400 });
+    assert.deepEqual(res.contacts, ['left']);
+    assert.equal(res.atRest, false);
+  });
+
+  test('多子步先后撞墙与撞地且末子步已离地：hit 取最重一次，contacts 去重合并', () => {
+    const res = throwFrame(
+      { x: 2, y: BOUNDS.maxY - 6, vx: -1800, vy: 3000 },
+      1 / 60,
+      BOUNDS,
+      DEFAULT_PHYSICS,
+      NO_GRAVITY,
+    );
+    assert.ok(res.y < BOUNDS.maxY - 1, '末子步应已弹离地面');
+    assert.equal(res.bounced, true);
+    assert.equal(res.hit?.edge, 'floor');
+    assert.ok((res.hit?.speed ?? 0) > 1800);
+    assert.deepEqual(res.contacts, ['left', 'floor']);
+
+    // 连续子步重复贴地滑行时 contacts 不重复入表
+    const slide = throwFrame({ x: 100, y: BOUNDS.maxY, vx: 1800, vy: 0 }, 1 / 60, BOUNDS, DEFAULT_PHYSICS);
+    assert.deepEqual(slide.contacts, ['floor']);
+  });
+
+  test('throwFrameRegion：前序子步触外屏底边保留碰撞与 floor，跨上下屏缝不记 floor', () => {
+    const hitFloor = throwFrameRegion({ x: 200, y: BOUNDS.maxY - 2, vx: 0, vy: 2400 }, 1 / 60, SPACE, DEFAULT_PHYSICS);
+    assert.ok(hitFloor.y < BOUNDS.maxY - 10, '末子步应已弹离底边');
+    assert.equal(hitFloor.bounced, true);
+    assert.equal(hitFloor.hit?.edge, 'floor');
+    assert.ok((hitFloor.hit?.speed ?? 0) >= 2400);
+    assert.deepEqual(hitFloor.contacts, ['floor']);
+
+    const stacked = throwSpace({
+      areas: [AREA, { x: 0, y: 600, width: 800, height: 600 }],
+      size: 100,
+      sideAllow: 0,
+    });
+    const crossSeam = throwFrameRegion(
+      { x: 200, y: BOUNDS.maxY - 2, vx: 0, vy: 2400 },
+      1 / 60,
+      stacked,
+      DEFAULT_PHYSICS,
+    );
+    assert.equal(crossSeam.bounced, false);
+    assert.equal(crossSeam.hit, null);
+    assert.deepEqual(crossSeam.contacts, []);
   });
 });
