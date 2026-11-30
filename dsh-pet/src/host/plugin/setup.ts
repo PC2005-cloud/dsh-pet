@@ -12,7 +12,11 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths';
 import { listBalanceProviders, registerBalanceProvider } from '../balance/index.ts';
 import { listCatalog, registerVoiceProvider } from '../voice/registry.ts';
 import { listSpeechCatalog, registerSpeechProvider } from '../voice/speech-registry.ts';
-import { listChatMemoryProviders, registerChatMemoryProvider } from '../chat-memory-provider.ts';
+import {
+  listChatMemoryProviders,
+  registerChatMemoryProvider,
+  resolveChatMemoryProvider,
+} from '../chat-memory-provider.ts';
 import { migrateUserConfig, type ConfigPaths } from '../config.ts';
 import { createFileLogger, isFileLogger, setDefaultLogger, type FileLogger, type LoggerLike } from '../log-file.ts';
 import { MenuRegistry } from '../menu.ts';
@@ -216,10 +220,12 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
       register: registerSpeechProvider,
       list: listSpeechCatalog,
     },
-    // 记忆：第三方注册自己的长期记忆后端（单槽）；只给 register 与 list，注销走返回值。
+    // 记忆：第三方注册自己的对话实现（多槽）；register 交实现进来，resolve 把已注册的实现取出去
+    // ——一个实现据此能复用内置 powercontext 的召回；注销走 register 的返回值。
     memory: {
       register: registerChatMemoryProvider,
       list: listChatMemoryProviders,
+      resolve: resolveChatMemoryProvider,
     },
   });
 

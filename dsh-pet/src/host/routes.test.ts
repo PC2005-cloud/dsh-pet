@@ -893,6 +893,7 @@ describe('对外 Cordis 服务 —— 第三方注册记忆', () => {
   interface MemoryApi {
     register: (def: { id: string; name: string; recall?: () => undefined }) => () => void;
     list: () => { providers: Array<{ id: string; name: string }> };
+    resolve: (id: string) => { id: string };
   }
   const api = (): MemoryApi => {
     const value = provided.get('petApi7340') as { memory?: MemoryApi } | undefined;
@@ -900,11 +901,23 @@ describe('对外 Cordis 服务 —— 第三方注册记忆', () => {
     return value.memory;
   };
 
-  test('挂出的是 register + list（没有 unregister：注销走 register 的返回值）', () => {
+  test('挂出的是 register + list + resolve（没有 unregister：注销走 register 的返回值）', () => {
     const memory = api() as unknown as Record<string, unknown>;
     assert.equal(typeof memory.register, 'function');
     assert.equal(typeof memory.list, 'function');
+    assert.equal(typeof memory.resolve, 'function');
     assert.equal('unregister' in memory, false);
+  });
+
+  test('resolve：已注册的给出那一份实例，未注册的回落内置', () => {
+    const def = { id: 'route-test-resolve', name: '解析测试', recall: () => undefined };
+    const dispose = api().register(def);
+    try {
+      assert.equal(api().resolve('route-test-resolve'), def, '拿到的必须是注册时那一份，不是副本');
+    } finally {
+      dispose();
+    }
+    assert.equal(api().resolve('route-test-resolve').id, NATIVE_MEMORY_ID);
   });
 
   test('通过服务注册后 list 与解析都看得到，disposer 后回落内置', () => {

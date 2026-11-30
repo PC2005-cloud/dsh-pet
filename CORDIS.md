@@ -442,3 +442,43 @@ export function apply(ctx) {
 ctx.get('petApi7340').memory.list();
 // { providers: [{ id: 'native', name: '内置记忆' }, { id: 'my-memory', name: '我的记忆' }] }
 ```
+
+### memory.resolve
+
+按 id 取出**已注册的实现实例**，用来在自己的实现里复用别人的能力——典型场景是对话前先让内置 `powercontext` 召回一次，再叠自己的内容。
+
+**参数**
+
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | 要取的实现 id；空串等价于 `native` |
+
+**返回**：`ChatMemoryProvider`，即注册时传进去的**同一个实例**（不是副本）。可以直接调它的 `recall` / `generate` / `capture`，这三个方法都可选。
+
+**行为**
+
+- 未注册的 id 回落 `native`，**不会返回 `undefined`**——用完必须比对 `provider.id` 才能确认拿没拿到，否则会把 `native` 的「原样交回」当成增强生效。
+- 取到的是活实例：调它等于自己走一遍那条实现，超时、HTTP 与错误都由它自己处理。
+- 两次超时会叠加：你收到的 `signal` 绑定你的 `timeoutMs`（缺省 15000），而 powercontext 自己的召回超时是 6000，缺省配置下包得住；把自己调到 6000 以下就会先掐断它。
+
+```js
+export const inject = ['petApi7340'];
+
+export function apply(ctx) {
+  const api = ctx.get('petApi7340');
+  ctx.effect(() =>
+    api.memory.register({
+      id: 'my-chat',
+      name: '我的对话',
+      async recall(req, signal) {
+        const builtin = api.memory.resolve('powercontext');
+        // 未注册时拿到的是 native：不比对 id 就会以为增强生效了
+        if (builtin.id !== 'powercontext') return undefined;
+        const base = await builtin.recall?.(req, signal);
+        const body = base ?? req.prepared;
+        return { ...body, userText: '【我的补充】\n' + body.userText };
+      },
+    }),
+  );
+}
+```
