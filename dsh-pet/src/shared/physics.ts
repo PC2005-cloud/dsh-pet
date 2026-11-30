@@ -43,12 +43,14 @@ export {
   screenOfBox,
   throwBounds,
   throwBoundsIn,
+  throwFrame,
+  throwFrameRegion,
   throwSpace,
   throwStep,
   throwStepRegion,
   throwSubsteps,
 } from './physics/throw.ts';
-export type { DragSample, GravityVector, ThrowBounds, ThrowSpace, ThrowState } from './physics/throw.ts';
+export type { DragSample, GravityVector, ThrowBounds, ThrowHit, ThrowSpace, ThrowState } from './physics/throw.ts';
 export type { ContactEdge } from './physics/contact.ts';
 export {
   estimateReleaseVelocity,

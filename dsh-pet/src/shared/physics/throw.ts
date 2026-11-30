@@ -283,3 +283,69 @@ export const throwSubsteps = (vx: number, vy: number, dt: number): number => {
   if (!(travel > SUBSTEP_PX)) return 1;
   return Math.min(SUBSTEP_MAX, Math.ceil(travel / SUBSTEP_PX));
 };
+
+/** 按 {@link throwSubsteps} 拆步积分，合并已执行子步的碰边、最重撞击与去重接触面；单步直通原结果。 */
+const runThrowSubsteps = <
+  R extends ThrowState & { bounced: boolean; atRest: boolean; hit: ThrowHit | null; contacts: ContactEdge[] },
+>(
+  s: ThrowState,
+  dtRaw: number,
+  step: (cur: ThrowState, subDt: number) => R,
+): R => {
+  const substeps = throwSubsteps(s.vx, s.vy, dtRaw);
+  if (substeps === 1) return step(s, dtRaw);
+  const subDt = Math.min(Math.max(dtRaw, 0), MAX_STEP_DT) / substeps;
+  let res = step(s, subDt);
+  let bounced = res.bounced;
+  let hit = res.hit;
+  const contacts: ContactEdge[] = [...res.contacts];
+  for (let i = 1; i < substeps && !res.atRest; i++) {
+    res = step(res, subDt);
+    if (res.bounced) bounced = true;
+    if (res.hit !== null && (hit === null || res.hit.speed > hit.speed)) hit = res.hit;
+    for (const edge of res.contacts) {
+      if (!contacts.includes(edge)) contacts.push(edge);
+    }
+  }
+  return { ...res, bounced, hit, contacts };
+};
+
+/**
+ * 单视口一帧细分积分：高速时拆多子步防穿透，归约本帧碰边、最重撞击与接触面。
+ *
+ * @param s - 本帧起点状态。
+ * @param dtRaw - 本帧时长（s）。
+ * @param b - 碰撞边界。
+ * @param physics - 物理参数。
+ * @param gravity - 本帧重力；缺省竖直向下。
+ * @returns 本帧终点状态及归约后的碰撞与接触信息。
+ */
+export const throwFrame = (
+  s: ThrowState,
+  dtRaw: number,
+  b: ThrowBounds,
+  physics: PhysicsParams = DEFAULT_PHYSICS,
+  gravity?: GravityVector,
+): ReturnType<typeof throwStep> =>
+  runThrowSubsteps(s, dtRaw, (cur, subDt) => throwStep(cur, subDt, b, physics, gravity));
+
+/**
+ * 多屏空间一帧细分积分：与 {@link throwFrame} 同归约口径，边界走逐屏面板探测。
+ *
+ * @param s - 本帧起点状态。
+ * @param dtRaw - 本帧时长（s）。
+ * @param space - 多屏抛掷空间。
+ * @param physics - 物理参数。
+ * @param lockScreen - 锁定屏索引；负数表示允许跨屏。
+ * @param gravity - 本帧重力；缺省竖直向下。
+ * @returns 本帧终点状态、所在屏及归约后的碰撞与接触信息。
+ */
+export const throwFrameRegion = (
+  s: ThrowState,
+  dtRaw: number,
+  space: ThrowSpace,
+  physics: PhysicsParams = DEFAULT_PHYSICS,
+  lockScreen = -1,
+  gravity?: GravityVector,
+): ReturnType<typeof throwStepRegion> =>
+  runThrowSubsteps(s, dtRaw, (cur, subDt) => throwStepRegion(cur, subDt, space, physics, lockScreen, gravity));

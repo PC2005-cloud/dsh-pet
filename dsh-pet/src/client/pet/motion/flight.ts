@@ -233,10 +233,11 @@ export function createFlight(deps: FlightDeps): Flight {
       }
       state = current;
       const center = commitPose(current);
-      // 落地挤压：只在空中到地面的转换帧触发，力度随冲击速度。
-      const grounded = current.y >= bounds.maxY - 1;
-      if (res.bounced && grounded && !prevGrounded) deps.onLanding(fallingVy);
-      prevGrounded = grounded;
+      // 落地挤压：本帧触底且未锁定时触发一次；帧末离开地面容差才解锁，贴地滑行与微跳不重发。
+      const hitFloor = res.contacts.includes('floor');
+      const nearFloor = current.y >= bounds.maxY - 1;
+      if (hitFloor && !prevGrounded) deps.onLanding(fallingVy);
+      prevGrounded = (hitFloor || prevGrounded) && nearFloor;
       if (held) {
         // 常驻模式没有固定地面：重力为零且速度低就累计静默，到点停帧。
         const g = gravity ?? { gx: 0, gy: physics.gravity };
