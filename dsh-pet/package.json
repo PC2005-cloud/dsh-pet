@@ -96,7 +96,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:ui": "node --test scripts/tests/*.test.mjs",
-    "check:runtime": "eslint --config eslint.runtime.config.js runtime/electron-helper"
+    "test:scripts": "node --test scripts/tests/flight-broadcast.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs",
+    "check:runtime": "eslint --config eslint.runtime.config.js runtime"
   },
   "license": "MIT",
   "engines": {

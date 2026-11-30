@@ -98,6 +98,11 @@ jobs:
       - name: 类型检查
         run: pnpm run typecheck
 
+      # 纯 Node 的脚本测试（不需要 Playwright）：覆盖打包入口分叉这类只在产物里才暴露的行为。
+      # 设置页那条链要 Chromium，留给 test:ui，不放进发版流水线。
+      - name: 脚本测试
+        run: npm run test:scripts
+
       - name: 打包解包目录（CI 无本机 Electron，允许下载）
         env:
           DSH_PET_ALLOW_ELECTRON_DOWNLOAD: "1"

@@ -4,6 +4,7 @@
  * lib/ 是构建产物，新鲜克隆里没有。应用臂用 module.register 把 `../lib/app.js`
  * 短路成空模块；helper 是 CommonJS，探测臂经 createRequire 加载，再用 Module._load 短路。
  * 只记录解析到的说明符。不执行 Electron，也不要求已经构建出 lib/app.js。
+ * 打包配置按 YAML 解析后断言字段，不匹配文本：缩进或字段顺序变化不该让测试红。
  * 跑法：node --test scripts/tests/packaged-dpi-probe-entry.test.mjs
  */
 import { after, describe, test } from 'node:test';
@@ -11,6 +12,7 @@ import assert from 'node:assert/strict';
 import Module, { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { load as loadYaml } from 'js-yaml';
 
 const APP_SPECIFIER = '../lib/app.js';
 const HELPER_SPECIFIER = './electron-helper/main.js';
@@ -64,11 +66,8 @@ async function loadEntry(probe) {
 }
 
 function packagedMain() {
-  const yaml = readFileSync(new URL('../../electron-builder.yml', import.meta.url), 'utf8');
-  const lines = yaml.split(/\r?\n/);
-  const index = lines.indexOf('extraMetadata:');
-  const match = /^  main: (\S+)$/.exec(lines[index + 1] ?? '');
-  return match?.[1];
+  const yaml = loadYaml(readFileSync(new URL('../../electron-builder.yml', import.meta.url), 'utf8'));
+  return yaml?.extraMetadata?.main;
 }
 
 describe('打包入口在 DPI 探测重新进入前分叉', { concurrency: false }, () => {

@@ -1,4 +1,15 @@
-# 设置页浏览器回归
+# 脚本测试
+
+`scripts/tests/` 下分两类，跑法不同：
+
+| 类型                  | 文件                                                                                         | 跑法                   |
+| --------------------- | -------------------------------------------------------------------------------------------- | ---------------------- |
+| 纯 Node，不需要浏览器 | `flight-broadcast`、`packaged-dpi-probe-entry`、`range`、`user-data`、`x11-pointer`          | `npm run test:scripts` |
+| 需要 Playwright       | `settings`（真实 React + Chromium）、`desktop-macos`（Playwright Electron，仅 macOS 有意义） | `npm run test:ui`      |
+
+`test:ui` 跑整个目录，没装浏览器时会**失败**而不是跳过，所以日常改代码优先跑 `test:scripts`。新增纯 Node 测试后要同步加进 `package.json` 的 `test:scripts` 文件列表。
+
+## 设置页浏览器回归
 
 在 `dsh-pet/` 包目录运行：
 

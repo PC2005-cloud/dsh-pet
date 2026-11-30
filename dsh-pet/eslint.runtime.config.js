@@ -113,4 +113,11 @@ export default defineConfig([
     languageOptions: { globals: { ...nodeGlobals, ...browserGlobals, ...scriptGlobals } },
     rules: { 'no-undef': 'error' },
   },
+  {
+    // 打包入口是真正的 ESM（.mjs），既不是经典脚本也不是 TS：没有共享全局，只需要 Node 的 process。
+    // 不能复用上面的 scriptGlobals —— 那批名字在这里一个都不存在，声明了反而掩盖拼写错误。
+    files: ['runtime/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly' } },
+    rules: { 'no-undef': 'error' },
+  },
 ]);

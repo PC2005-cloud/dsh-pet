@@ -102,7 +102,8 @@ test('飞行逐帧更新窗口并捎带速度', () => {
     PetSprite: Sprite,
     S: {
       throwSubsteps: () => 1,
-      throwStepRegion: (s) => ({ ...s, x: s.x + 10, atRest: false, bounced: false, screen: 0 }),
+      // hit 必须显式为 null：motion.js 以 `res.hit !== null` 判断撞边界，缺字段时 undefined 会进分支。
+      throwStepRegion: (s) => ({ ...s, x: s.x + 10, atRest: false, bounced: false, screen: 0, hit: null }),
     },
     performance: { now: () => now },
     requestAnimationFrame: (fn) => ((callback = fn), 1),
