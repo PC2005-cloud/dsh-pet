@@ -175,6 +175,8 @@ export function createCardMotion(rt: CardMotionRuntime) {
       },
       onImpact: (impact) => {
         haptics.hit(impact.kind, impact.speed);
+        // 撞边界：动画与震动各走各的门（震动看硬件，动画看开关、速度门槛与是否正在播）。
+        live.current.drag?.playImpact(impact.speed);
       },
       // 只在常驻（倾斜）模式被读：倾斜没开或还没有采样时退回竖直重力，行为与关掉体感一致。
       gravity: () => {
@@ -309,7 +311,12 @@ export function createCardMotion(rt: CardMotionRuntime) {
           return r ? { x: r.left, y: r.top } : null;
         },
         getVel: () => flight.velocity(),
-        applyVelocity: (vx, vy) => applyVelocityRef.current(vx, vy, 'set'),
+        // 只有碰撞结算会调这里（pet-collision.ts）：被撞方也算「发生撞击」，与飞行方各播各的。
+        // 速度取新初速的模长——被撞方拿不到法向相对速度，量级上等价。
+        applyVelocity: (vx, vy) => {
+          applyVelocityRef.current(vx, vy, 'set');
+          live.current.drag?.playImpact(Math.hypot(vx, vy));
+        },
       };
       return () => {
         delete arenaSlots[petId];

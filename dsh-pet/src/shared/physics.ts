@@ -61,4 +61,5 @@ export {
 } from './physics/release.ts';
 export { softClampSpeed, springStep } from './physics/spring.ts';
 export { bodyPixelBox, collidePet, overlapPush, rectsOverlap } from './physics/collide.ts';
+export { IMPACT_ANIM_MIN_SPEED, impactAnimReady } from './physics/impact.ts';
 export type { PetCollider, PetCollisionSlot } from './physics/collide.ts';

@@ -225,6 +225,9 @@ export const zh = {
   physicsCeilingBounceHint: '关掉后抛掷可飞出屏幕顶部（重力仍会把它拉回来）',
   physicsPetCollision: '宠物互撞',
   physicsPetCollisionHint: '飞行中的宠物撞到别的宠物按动量守恒弹开（质量 ∝ 尺寸²）',
+  physicsImpactAnim: '撞击动画',
+  physicsImpactAnimHint:
+    '拖拽甩出撞到屏幕 / 窗口边界、或撞到别的宠物时，随机播一段 animations.impacts 里的动画；低于内置速度门槛的轻碰不播，上一段没播完也不会重播，睡着时不播',
   physicsDragSpring: '弹簧跟手',
   physicsDragSpringHint:
     '开（默认）= 拖拽时用过阻尼弹簧追指针，会有一点跟手延迟、手感柔和；关 = 刚性实时跟随，宠物直接贴住鼠标。不影响甩出力度。',

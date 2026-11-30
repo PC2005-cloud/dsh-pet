@@ -7,6 +7,7 @@
  * @module dsh-pet/src/client/pet/motion/drag
  */
 import { trimTrail, type DragSample } from '../../../shared/physics.ts';
+import { impactAnimReady } from '../../../shared/physics/impact.ts';
 import { pick } from '../../../shared/pickers.ts';
 import { clickScore, mountScorePopup, SCORE_MIN_SPEED, spawnScoreBurst } from '../../../shared/score-popup.ts';
 import { DRAG_THRESHOLD, SLINGSHOT_DOUBLE_MS } from '../../../shared/constants.ts';
@@ -65,6 +66,10 @@ export interface DragCard {
   dragAnims: string[];
   /** 点击动画池。 */
   clickAnims: string[];
+  /** 撞击动画池（`animations.impacts`）；空 = 没有撞击动画。 */
+  impactAnims: readonly string[];
+  /** 撞击动画开关（`physics.impactAnimEnabled`，缺键按开）。 */
+  impactEnabled: boolean;
   /** 待机动画池。 */
   idleAnims: string[];
   /** 当前动画名，抽待机时用来避开自己。 */
@@ -119,6 +124,8 @@ export interface Drag {
   onPointerUp(e: ReactNS.PointerEvent<HTMLDivElement>): void;
   /** 点击：播放点击动画并触发 Q 弹。 */
   onClick(): void;
+  /** 撞击：开关、速度门槛与「正在播就不打断」都通过时随机播一段撞击动画（撞边界与宠物互撞共用）。 */
+  playImpact(speed: number): void;
   /** 停弹簧跟随，不碰指针捕获状态。 */
   stopFollow(): void;
   /** 摘掉鼠标松开兜底监听；卸载时调用，之后这个驱动不可再用。 */
@@ -451,10 +458,28 @@ export function createDrag(card: () => DragCard): Drag {
     c.playAnim(name);
   };
 
+  /**
+   * 撞击：撞到边界或被别的宠物撞到时调用。
+   *
+   * 与点击同一套播放方式（once + 强制过一遍 switchTo）；速度不到门槛、或正在播撞击动画时直接返回，
+   * 连着撞墙又撞地时后一下不会把前一段从头打断，播完即可再次触发。
+   */
+  const playImpact = (speed: number): void => {
+    const c = card();
+    if (!impactAnimReady(c.impactAnims, c.impactEnabled, c.currentAnim, speed)) return;
+    const name = pick([...c.impactAnims]);
+    log(c.petId, '-> [IMPACT] ' + name);
+    c.setOnce(true);
+    c.markSquash();
+    c.bumpSeq();
+    c.playAnim(name);
+  };
+
   return {
     isActive: () => press.active,
     justDragged: () => performance.now() < justDraggedUntil,
     onClick,
+    playImpact,
     onPointerDown,
     onPointerMove,
     onPointerUp,

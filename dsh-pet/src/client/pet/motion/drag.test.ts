@@ -7,6 +7,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEFAULT_PHYSICS } from '../../../shared/physics/constants.ts';
+import { IMPACT_ANIM_MIN_SPEED } from '../../../shared/physics/impact.ts';
 import { createDrag, type DragCard } from './drag.ts';
 
 /** 假根元素：只留拖拽用到的几个方法。 */
@@ -143,6 +144,8 @@ function harness(extra: Partial<DragCard> = {}) {
     physics: DEFAULT_PHYSICS,
     dragAnims: ['drag1'],
     clickAnims: ['click1'],
+    impactAnims: ['impact1'],
+    impactEnabled: true,
     idleAnims: ['idle1'],
     currentAnim: 'idle1',
     setOnce: () => {},
@@ -478,6 +481,55 @@ describe('createDrag —— 点击', () => {
       drag.onClick();
       assert.equal(calls.clicks, 1);
       assert.deepEqual(calls.plays, []);
+    } finally {
+      frames.restore();
+    }
+  });
+});
+
+describe('createDrag —— 撞击', () => {
+  test('正在播撞击动画：新撞击直接返回，不打断上一段', () => {
+    const frames = withFakeFrames();
+    try {
+      const playing = harness({ currentAnim: 'impact1' });
+      playing.drag.playImpact(IMPACT_ANIM_MIN_SPEED + 500);
+      assert.deepEqual(playing.calls.plays, [], '上一段还在播时不应重播');
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('当前不在播撞击动画：可以起新的一段', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, calls } = harness();
+      drag.playImpact(IMPACT_ANIM_MIN_SPEED + 500);
+      assert.deepEqual(calls.plays, ['impact1']);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('速度低于门槛：不播', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, calls } = harness();
+      drag.playImpact(IMPACT_ANIM_MIN_SPEED - 1);
+      assert.deepEqual(calls.plays, [], '轻碰不应触发撞击动画');
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('开关关或池子为空：一次都不播', () => {
+    const frames = withFakeFrames();
+    try {
+      const off = harness({ impactEnabled: false });
+      off.drag.playImpact(IMPACT_ANIM_MIN_SPEED + 500);
+      assert.deepEqual(off.calls.plays, [], '开关关掉时不应播');
+      const empty = harness({ impactAnims: [] });
+      empty.drag.playImpact(IMPACT_ANIM_MIN_SPEED + 500);
+      assert.deepEqual(empty.calls.plays, [], '池子为空时不应播');
     } finally {
       frames.restore();
     }

@@ -148,6 +148,7 @@ PINYIN = {
     "睡觉-开始": "shuijiao-kaishi",
     "睡觉-循环": "shuijiao-xunhuan",
     "睡觉-起来": "shuijiao-qilai",
+    "碰撞回应-眩晕扶额": "pengzhuang-huiying-xuanyun-fue",
 }
 
 

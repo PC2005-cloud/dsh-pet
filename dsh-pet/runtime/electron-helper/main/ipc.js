@@ -77,7 +77,8 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     if (!targetId || !Number.isFinite(vx) || !Number.isFinite(vy)) return;
     const targetWin = petWindows.state.windows.get(targetId);
     if (targetWin && !targetWin.isDestroyed()) {
-      targetWin.webContents.send('pet:hit', { vx, vy });
+      // impact：被撞方也要演撞击动画（与飞行方各演各的，冷却独立）
+      targetWin.webContents.send('pet:hit', { vx, vy, impact: payload.impact === true });
     }
   });
 

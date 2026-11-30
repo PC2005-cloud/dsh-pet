@@ -67,8 +67,8 @@ contextBridge.exposeInMainWorld('petBridge', {
   onFlightStates(cb) {
     ipcRenderer.on('pet:flight-states', (e, states) => cb(states));
   },
-  reportCollide(targetId, vx, vy) {
-    ipcRenderer.send('pet:collide-result', { targetId, vx, vy });
+  reportCollide(targetId, vx, vy, impact) {
+    ipcRenderer.send('pet:collide-result', { targetId, vx, vy, impact: impact === true });
   },
   onPetHit(cb) {
     ipcRenderer.on('pet:hit', (e, payload) => cb(payload));

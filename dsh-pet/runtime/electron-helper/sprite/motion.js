@@ -107,6 +107,20 @@ Object.assign(PetSprite.prototype, {
     this.throwState = null;
   },
 
+  /**
+   * 撞击动画：开关与池子就绪、速度过门槛、且当前没在播撞击动画时随机播一段。
+   *
+   * 正在播时直接返回：连着撞墙又撞地时后一下不会把前一段从头打断；
+   * 判定与浏览器端同源（S.impactAnimReady）。
+   */
+  playImpactAnim(speed) {
+    if (!this.animations) return;
+    // 睡着时不播：与拖拽/待机动画同一口径，否则睡姿会被换掉，睡眠状态机也不会自己恢复。
+    const enabled = !this.sleeping && !(this.physics && this.physics.impactAnimEnabled === false);
+    if (!S.impactAnimReady(this.animations.impacts, enabled, this.anim, Number(speed) || 0)) return;
+    this.playOnce(S.pick(this.animations.impacts));
+  },
+
   /** 抛掷驱动：重力 + 边缘反弹 + 落地摩擦，落定后写入 customPos */
   startThrow(px, py, vx, vy) {
     this.stopDragFollow();
@@ -152,15 +166,19 @@ Object.assign(PetSprite.prototype, {
             state.vx = hit.fvx;
             state.vy = hit.fvy;
             this.throwState = state;
+            // 互撞成立：两边都演撞击动画（各自按自己的速度门槛与播放态判断）
+            this.playImpactAnim(hit.impactSpeed);
             if (window.petBridge && window.petBridge.reportCollide) {
-              // 被撞方初速同为 broker 物理像素协议：×scale
-              window.petBridge.reportCollide(pid, toScreen(hit.hvx), toScreen(hit.hvy));
+              // 被撞方初速同为 broker 物理像素协议：×scale；impact 让目标窗也播撞击动画
+              window.petBridge.reportCollide(pid, toScreen(hit.hvx), toScreen(hit.hvy), true);
             }
             break; // 一帧只处理一次碰撞（避免连锁触发抖动）
           }
         }
       }
       this.sendBounds(res.x, res.y);
+      // 撞边界：速度过门槛、开关开、且没在播撞击动画才播（与浏览器端同一个判定函数）
+      if (res.hit !== null) this.playImpactAnim(res.hit.speed);
       // 落地 Q 弹：只在空中→地面转换帧触发一次，力度随冲击速度；「地面」是当前所在屏的底边。
       const curBounds = sp.bounds[res.screen] || sp.bounds[0];
       const grounded = curBounds ? res.y >= curBounds.maxY - 1 : false;

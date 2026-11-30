@@ -307,6 +307,10 @@ Object.assign(PetSprite.prototype, {
         const vx = Number(payload && payload.vx);
         const vy = Number(payload && payload.vy);
         if (Number.isFinite(vx) && Number.isFinite(vy)) this.onDeskHit(toLocal(vx), toLocal(vy));
+        // 被撞方按同一套开关、速度门槛与播放态判断演撞击动画；飞行方已在自己那边播过，互不影响。
+        if (payload && payload.impact === true) {
+          this.playImpactAnim(Math.hypot(toLocal(vx), toLocal(vy)));
+        }
       });
     }
   },

@@ -72,6 +72,10 @@ export function createCardDrag(rt: CardDragRuntime) {
         // 睡着时不给拖拽动画：可以拖、位置跟手，但保持睡姿（空池 = 驱动退化为只拖不换源）
         dragAnims: (live.current.flow?.sleeping() ?? false) ? [] : cfgRef.current.animations.drag,
         clickAnims: cfgRef.current.animations.clicks,
+        // 撞击动画：睡着时整段不播（与 dragAnims / idleAnims 同口径），否则会把睡姿换掉，
+        // 而睡眠状态机播完不会自己恢复。
+        impactAnims: cfgRef.current.animations.impacts ?? [],
+        impactEnabled: cfgRef.current.physics?.impactAnimEnabled !== false && !(live.current.flow?.sleeping() ?? false),
         // 松手同理：睡着时不给回 idle 的动画，否则拖一下就把睡姿换掉了
         idleAnims: (live.current.flow?.sleeping() ?? false) ? [] : cfgRef.current.animations.idle,
         currentAnim: card.animRef.current,

@@ -247,6 +247,10 @@
   //   两个体感开关都只在 HTTPS / localhost 下有效（传感器 API 只在安全上下文存在）。
   // dragSpring：拖拽跟手方式。true（默认）= 过阻尼弹簧追指针，有跟手延迟、手感柔和；
   //   false = 刚性实时跟随，宠物直接贴住鼠标。只改拖拽跟随，甩出力度仍按指针轨迹算。
+  // impactAnimEnabled：撞击动画开关。true（默认）= 撞到屏幕/窗口边界或撞到别的宠物时，
+  //   从 animations.impacts 里随机播一段；false = 不播（动画池保留）。池子不写就没有撞击动画。
+  //   撞击速度低于内置门槛的轻碰不播；正在播的撞击动画不会被新的撞击打断，播完即可再次触发。
+  //   睡着时整段不播（与拖拽 / 待机动画同口径，避免把睡姿换掉）。
   "physics": {
     "gravity": 1400,
     "restitution": 0.78,
@@ -255,6 +259,7 @@
     "throwPower": 1.0,
     "petCollision": true,
     "hapticEnabled": true,
+    "impactAnimEnabled": true,
     "tiltGravity": true,
     "shakeThrow": true,
     "dragSpring": true
@@ -357,6 +362,10 @@
       "点击回应-挠痒咯咯笑",
       "点击回应-元气挥手"
     ],
+    // 撞击动画池（可选）：拖拽甩出撞到屏幕 / 窗口边界、或与其他宠物相撞时，随机抽 1 个播一次。
+    // 不写或空数组 = 没有撞击动画；开关在 physics.impactAnimEnabled。
+    // 正在播的撞击动画不会被新的撞击打断，播完即可再次触发。
+    "impacts": ["碰撞回应-眩晕扶额"],
     // 移动动画池：default 是每个动作都用的默认参数；actions 里每项可覆盖部分参数，
     // 未写的字段取 default。minDist/maxDist=单次行进距离(px)——以「基准宠物宽 462px」为准，
     //   运行时按 实际size/462 等比缩放（小宠物挪小步、大宠物挪大步，与人物大小匹配）；

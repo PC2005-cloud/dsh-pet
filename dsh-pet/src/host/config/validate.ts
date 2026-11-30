@@ -15,6 +15,11 @@ const ACTIVITY_SLOTS = 5;
 /** 天气城市覆盖的最大长度：再长不可能是个地名。 */
 const ENVIRONMENT_CITY_MAX_LENGTH = 32;
 
+/** 动画名池校验：数组里每项都得是非空字符串；空数组合法（= 该功能关闭）。 */
+function animNamePoolValid(value: unknown): boolean {
+  return Array.isArray(value) && value.every((name) => typeof name === 'string' && name.length > 0);
+}
+
 /** animations 段完整性校验（与旧 assertAnimationsHost 同一套规则；不 throw，非法返回 false） */
 function animationsValid(a: unknown): boolean {
   if (!a || typeof a !== 'object') return false;
@@ -58,6 +63,8 @@ function animationsValid(a: unknown): boolean {
   // baifan 可选：没写 = 该条目没有这个玩法。写了才校验形状——槽位数不对会让玩法
   // 按位置取到 undefined，表现成「点了没反应」，比不配更难解释。
   if (anims.baifan !== undefined && !activitySlotsValid(anims.baifan)) return false;
+  // impacts 可选：撞击动画池，不写或空数组 = 没有撞击动画。写了就必须是动画名数组。
+  if (anims.impacts !== undefined && !animNamePoolValid(anims.impacts)) return false;
   // sleep 可选：pet pack 不写也合法（不同角色的睡觉素材不一样，不能强求）。
   // 写了才校验形状——一个空套或空段会让状态机「进去了但没动画播」，比不配更难解释。
   return anims.sleep === undefined || sleepValid(anims.sleep);
@@ -101,7 +108,7 @@ function weightsValid(w: unknown): boolean {
 
 /** physics 段校验：gravity ≥ 0（0 = 无重力，合法）、restitution ∈ [0,1]、groundFriction ≥ 0（均为有限数字）、
  *  ceilingBounce / petCollision 为布尔、throwPower > 0（有限数字）。
- *  hapticEnabled / tiltGravity / shakeThrow / dragSpring 为可选布尔（旧配置没有这几个键）。 */
+ *  hapticEnabled / tiltGravity / shakeThrow / dragSpring / impactAnimEnabled 为可选布尔（旧配置没有这几个键）。 */
 export function physicsValid(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
@@ -126,7 +133,8 @@ export function physicsValid(value: unknown): boolean {
     (p.hapticEnabled === undefined || typeof p.hapticEnabled === 'boolean') &&
     (p.tiltGravity === undefined || typeof p.tiltGravity === 'boolean') &&
     (p.shakeThrow === undefined || typeof p.shakeThrow === 'boolean') &&
-    (p.dragSpring === undefined || typeof p.dragSpring === 'boolean')
+    (p.dragSpring === undefined || typeof p.dragSpring === 'boolean') &&
+    (p.impactAnimEnabled === undefined || typeof p.impactAnimEnabled === 'boolean')
   );
 }
 

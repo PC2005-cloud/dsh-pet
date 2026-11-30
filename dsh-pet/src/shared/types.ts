@@ -67,6 +67,9 @@ export interface Animations {
   turn: string[];
   drag: string[];
   clicks: string[];
+  /** 撞击动画池（可选）：拖拽甩出撞到屏幕 / 窗口边界、或与其他宠物相撞时随机抽 1 个。
+   *  不写或空数组 = 没有撞击动画；是否触发还看 `physics.impactAnimEnabled`。 */
+  impacts?: string[];
   moves: MovesConfig;
   categories: Category[];
   events: Events;
@@ -190,6 +193,9 @@ export interface PhysicsParams {
    *  仅浏览器半侧生效，且要求环境有 Vibration API——iOS 与桌面端没有，静默跳过。
    *  缺省按 true；旧配置里没有这个键也算开。 */
   hapticEnabled?: boolean;
+  /** 撞击动画开关：true（默认）时撞击会随机播一段 `animations.impacts` 里的动画；false = 不播。
+   *  缺键按 true；池子为空时无论开关都不播。两端都读这一条（桌面端在窗口配置里取）。 */
+  impactAnimEnabled?: boolean;
   /** 拖拽跟手方式：true（默认）= 过阻尼弹簧追指针，追的过程就是那点跟手延迟；
    *  false = 刚性实时跟随，每帧直接把盒子贴到指针目标。
    *  只改跟随，不改甩出初速（初速取指针轨迹）与 throwPower 的抛掷增益。缺键按 true。 */

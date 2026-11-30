@@ -244,6 +244,9 @@ export const fr: Record<Key, string> = {
   physicsPetCollision: 'Collisions entre compagnons',
   physicsPetCollisionHint:
     'Un compagnon en vol rebondit sur les autres en conservant la quantité de mouvement (masse ∝ taille²)',
+  physicsImpactAnim: "Animation d'impact",
+  physicsImpactAnimHint:
+    "Au choc contre le bord de l'écran ou de la fenêtre, ou contre un autre pet, joue une animation aléatoire d'animations.impacts (celle en cours n'est jamais interrompue)",
   physicsDragSpring: 'Suivi à ressort',
   physicsDragSpringHint:
     "Activé (par défaut) : un ressort sur-amorti suit le pointeur, le compagnon accuse un léger retard et le rendu est souple. Désactivé : suivi rigide en temps réel, le compagnon colle au curseur. La force de lancer n'est pas modifiée.",

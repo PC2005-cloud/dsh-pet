@@ -15,6 +15,7 @@ const animations = {
   turn: ['turn1'],
   drag: ['drag1'],
   clicks: ['click1'],
+  impacts: ['impact1'],
   moves: { default: {}, actions: [] },
   categories: [],
   events: {
@@ -38,6 +39,12 @@ describe('decideEndedCue —— 播完之后进哪条分支', () => {
       kind: 'interaction-done',
     });
     assert.deepEqual(decideEndedCue({ animations, current: 'click1', workState: null }), {
+      kind: 'interaction-done',
+    });
+  });
+
+  test('撞击动画播完：回互动结束分支，不进随机链', () => {
+    assert.deepEqual(decideEndedCue({ animations, current: 'impact1', workState: null }), {
       kind: 'interaction-done',
     });
   });
