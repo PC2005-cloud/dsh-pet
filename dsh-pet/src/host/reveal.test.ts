@@ -1,39 +1,23 @@
 /**
- * 桌面窗口唤起的契约测试。
+ * 桌面窗口唤起的契约测试：按平台选 opener、spawn 选项、失败归一化与路由语义。
  *
- * 这里守的是三条**经验结论**，不是实现细节：win32 只能经 explorer 转交（cmd / PowerShell 拿不到
- * 前台权限）、opener 必须 detached 起（explorer 在继承控制台时不转发）、宿主自己的
- * `ELECTRON_RUN_AS_NODE` 不能透传（协议会以 node 模式空转）。
- * @module dsh-pet/src/host/reveal.test
+ * 这里守的是行为，不是源码文本：detached 与剥离 ELECTRON_RUN_AS_NODE 都是「起进程时用的选项」，
+ * 直接断言选项对象就够，不必去读文件的字符。
  */
-import { test, describe } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { basename, isAbsolute } from 'node:path';
 import {
-  isDesktopHost,
   openerEnv,
+  openerSpawnOptions,
+  REVEAL_URL,
   revealCommand,
   revealDesktopWindow,
-  REVEAL_URL,
   spawnOpener,
   type RevealLogger,
 } from './reveal.ts';
 import { handleRevealRoutes } from './routes/reveal.ts';
 import type { PetRouteDeps, RouteInput } from './routes/types.ts';
-
-/** 包内源码（守卫用；相对 src/host/ 解析）。 */
-const readSource = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-
-/** 把 `process.versions.electron` 临时装上去，跑完还原（等价于「这一进程是桌面宿主」）。 */
-function withDesktopHost<T>(fn: () => T): T {
-  Object.defineProperty(process.versions, 'electron', { value: '44.7.0', configurable: true, writable: true });
-  try {
-    return fn();
-  } finally {
-    delete (process.versions as unknown as Record<string, unknown>).electron;
-  }
-}
 
 /** 记日志的替身：只收集，不输出。 */
 function recordingLogger(): { logger: RevealLogger; info: string[]; warn: string[] } {
@@ -53,8 +37,17 @@ function input(rest: string, method: string): RouteInput {
 }
 
 describe('revealCommand —— 按平台选 opener', () => {
-  test('win32 走 explorer.exe（宿主的子进程拿不到前台权限）', () => {
-    assert.deepEqual(revealCommand('win32'), { command: 'explorer.exe', args: [REVEAL_URL] });
+  test('win32 用 Windows 目录下的绝对路径（宿主 PATH 未必含 C:\\Windows）', () => {
+    assert.deepEqual(revealCommand('win32', 'C:\\Windows'), {
+      command: 'C:\\Windows\\explorer.exe',
+      args: [REVEAL_URL],
+    });
+  });
+
+  test('win32 缺省回落 SystemRoot，且必须是绝对路径（按名字起会 ENOENT）', () => {
+    const { command } = revealCommand('win32');
+    assert.ok(isAbsolute(command), `必须给绝对路径，否则 spawn 直接 ENOENT：${command}`);
+    assert.equal(basename(command), 'explorer.exe');
   });
 
   test('darwin 走 open、其余平台走 xdg-open', () => {
@@ -64,6 +57,14 @@ describe('revealCommand —— 按平台选 opener', () => {
 
   test('协议 URL 就是桌面端的 focusPrimaryWindow 入口', () => {
     assert.equal(REVEAL_URL, 'dsh://open');
+  });
+
+  test('任何平台都不会去起 cmd 或 PowerShell：它们继承不到前台权限', () => {
+    const allowed = ['explorer.exe', 'open', 'xdg-open'];
+    for (const platform of ['win32', 'darwin', 'linux', 'freebsd'] as NodeJS.Platform[]) {
+      const { command } = revealCommand(platform);
+      assert.ok(allowed.includes(basename(command)), `${platform} 给出了非白名单 opener：${command}`);
+    }
   });
 });
 
@@ -82,16 +83,18 @@ describe('openerEnv —— 不能把宿主的纯 Node 模式透传下去', () =>
   });
 });
 
-describe('isDesktopHost —— 形态判定', () => {
-  test('纯 Node（dsh web / 独立模式）不是桌面宿主', () => {
-    assert.equal(isDesktopHost(), false);
+describe('openerSpawnOptions —— 起 opener 的 spawn 选项', () => {
+  test('必须 detached 起：继承控制台时 explorer 不转发协议', () => {
+    const options = openerSpawnOptions({ PATH: 'x' });
+    assert.equal(options.detached, true);
+    assert.equal(options.stdio, 'ignore');
+    assert.equal(options.windowsHide, true);
   });
 
-  test('带 process.versions.electron 就是桌面宿主（ELECTRON_RUN_AS_NODE 下该字段仍在）', () => {
-    assert.equal(
-      withDesktopHost(() => isDesktopHost()),
-      true,
-    );
+  test('选项里的环境同样已剔除 ELECTRON_RUN_AS_NODE', () => {
+    const options = openerSpawnOptions({ ELECTRON_RUN_AS_NODE: '1', PATH: 'x' });
+    assert.equal('ELECTRON_RUN_AS_NODE' in options.env, false);
+    assert.equal(options.env.PATH, 'x');
   });
 });
 
@@ -137,30 +140,5 @@ describe('POST /reveal —— 路由契约', () => {
       assert.equal(result.status, 200);
       assert.deepEqual(result.obj, { revealed: false, reason: 'not-desktop' });
     }
-  });
-});
-
-describe('源码守卫 —— 防止退回绕后台锁的老路', () => {
-  /** 去掉注释后的码面：注释里会解释这些名字，不能被当成实现。 */
-  const codeOf = (rel: string): string =>
-    readSource(rel)
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/^\s*\/\/.*$/gm, '');
-
-  test('host 侧不再自己调窗口 API / 起 cmd、PowerShell', () => {
-    const code = codeOf('./reveal.ts') + codeOf('./routes/reveal.ts');
-    assert.ok(
-      !/cmd\.exe|powershell|SetForegroundWindow|SetWindowPos|SwitchToThisWindow|ShowWindow|Add-Type/i.test(code),
-    );
-  });
-
-  test('opener 必须 detached 起（继承控制台时 explorer 不转发协议）', () => {
-    assert.ok(/detached:\s*true/.test(codeOf('./reveal.ts')));
-  });
-
-  test('浏览器半侧点击走 /reveal，深链只作兜底', () => {
-    const code = codeOf('../client/notify.ts');
-    assert.ok(/ROUTE_PATH \+ '\/reveal'/.test(code));
-    assert.ok(/\.catch\(\(\) => openProtocolFrame\(\)\)/.test(code));
   });
 });

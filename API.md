@@ -68,6 +68,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `POST /dsh-pet-7340/sleep?pet=`           | **让它睡下**：从 `animations.sleep` 里挑一整套（开始/循环/起来）写进 `pets.<id>.sleep`；睡着期间自动来源与手动触发一律拒绝（持锁时让路）；没配睡觉动画回 `no-sleep-animations` |
 | `POST /dsh-pet-7340/wake?pet=`            | **叫醒**：播「起来」后回随机链；本来没睡也回 ok（幂等）                                                                                                                        |
 | `POST /dsh-pet-7340/focus-session`        | **跳会话**：让页面切到指定会话；桌面端点会话气泡走这条                                                                                                                          |
+| `POST /dsh-pet-7340/reveal`               | **把 DSH 窗口叫回前台**（**内部通道**，第三方不用调）：点系统通知时由浏览器半侧调用，Windows 经 `explorer` 转发 `dsh://open`；回 `revealed`，非桌面宿主与 spawn 失败都是结论不是错误 |
 
 ## 五、改配置与重载
 

@@ -2,12 +2,13 @@
  * Helper 进程的拉起与停止：定位 Electron、注入环境、退避重试与熔断。
  *
  * 不算宠物列表（归 ./pets），不决定何时重启（归 ./sync 的调用方）。
- * 依赖显式传入（见输入类型），模块内只读两个进程级环境事实：`DSH_PET_IN_PROCESS` 与 `process.versions.electron`。
+ * 依赖显式传入（见输入类型），模块内只读 `DSH_PET_IN_PROCESS` 一个进程级环境事实；宿主形态判定归 ../../host-shape.ts。
  * @module dsh-pet/src/host/plugin/desktop/spawn
  */
 import { join } from 'node:path';
 import { ROUTE_SEGMENT } from '../../../shared/constants.ts';
 import { PACKAGE_ROOT } from '../../paths.ts';
+import { isDesktopHost } from '../../host-shape.ts';
 import type { DesktopHelperDeps } from './types.ts';
 import type { DesktopPets } from './pets.ts';
 import { toBridgeResponse } from './bridge-response.ts';
@@ -27,9 +28,6 @@ export type DesktopSpawnInput = Pick<
   'ctx' | 'getHandlePetRoute' | 'log' | 'reportDownload' | 'thumbUserRoot'
 > &
   Pick<DesktopPets, 'getHasDesktopPet' | 'desktopPetList' | 'getTrayOn'>;
-
-/** 宿主是不是 DSH 桌面应用（Electron 宿主）。 */
-const isDesktopHost = (): boolean => Boolean(process.versions.electron);
 
 /** 菜单首项去向：desktop 唤起桌面应用，standalone 打开本机 AI 设置页，web 打开 DSH 站点。 */
 export type OpenTarget = 'desktop' | 'standalone' | 'web';

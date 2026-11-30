@@ -4,7 +4,8 @@
  * 需求：三种形态下同一个工具项要有三种去向与文案——桌面应用「打开软件」（把主窗口叫回前台）、
  * 独立模式「打开 AI 设置」（本机设置页）、dsh web「打开网站」（DSH 站点）。
  * 判定逻辑已抽成纯函数 {@link resolveOpenTarget}，直接断言行为；两侧装配（宿主注入与 helper 解析）
- * 各自构建、无法互相 import，仍用源码断言守住接线。
+ * 各自构建、无法互相 import，仍用源码断言守住接线。宿主形态判定归 ./host-shape.ts，那里有行为单测，
+ * 这里只守「三态注入」这一条接线。
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,11 +66,7 @@ describe('resolveOpenTarget：形态判定', () => {
 });
 
 describe('装配接线：宿主注入 → helper 解析 → 渲染端文案', () => {
-  test('宿主：桌面应用判定 + 三态注入', () => {
-    assert.ok(
-      /const isDesktopHost = \(\): boolean => Boolean\(process\.versions\.electron\)/.test(host),
-      '宿主必须用 process.versions.electron 判定形态（桌面应用以 ELECTRON_RUN_AS_NODE 跑，该字段仍在；dsh web 是纯 Node）',
-    );
+  test('宿主：三态注入', () => {
     assert.ok(
       /DSH_PET_OPEN_TARGET: resolveOpenTarget\(siteUrl, isDesktopHost\(\)\)/.test(host),
       'launchHelper 必须注入三态（只注入 desktop/site 会让 web 与独立模式共用一档）',

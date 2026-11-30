@@ -133,11 +133,27 @@ export function jumpToSession(sessionId?: string): void {
   // 叫窗口走宿主侧 `/reveal`：宿主用 explorer 转发 dsh://open，前台权限由系统 shell 转交，
   // 被别的窗口盖住时也带得起来（页内直连 `dsh://` 只有最小化场景有效）。
   void fetch(ROUTE_PATH + '/reveal', { method: 'POST' })
-    .then((r) => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+    .then(async (response) => {
+      const body: unknown = await response.json().catch(() => undefined);
+      if (!revealSucceeded(response.status, body)) openProtocolFrame();
     })
-    // 旧版宿主没有这个路由：退回页内深链，至少把最小化的窗口叫回来。
+    // 网络层失败或旧版宿主没有这个路由：一样退回页内深链，至少把最小化的窗口叫回来。
     .catch(() => openProtocolFrame());
+}
+
+/**
+ * `/reveal` 的应答是否算「窗口已（被）唤起」。
+ *
+ * 宿主把「本该做但没做成」也回 200（`revealed:false`，例如 spawn 失败），所以不能只看 `ok`：
+ * 只看状态码会把失败当成成功，连页内深链兜底都不走。
+ *
+ * @param status - HTTP 状态码。
+ * @param body - 已解析的 JSON；解析失败时传 `undefined`。
+ * @returns 仅当 2xx 且 `revealed === true` 时为 true。
+ */
+export function revealSucceeded(status: number, body: unknown): boolean {
+  if (status < 200 || status >= 300) return false;
+  return typeof body === 'object' && body !== null && (body as { revealed?: unknown }).revealed === true;
 }
 
 /** 页内深链兜底：隐藏 iframe 导航 `dsh://open`，由协议拉起宿主第二实例（只对最小化有效）。 */

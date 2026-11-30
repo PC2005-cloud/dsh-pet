@@ -7,7 +7,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
+import { revealSucceeded, sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
 
 /** 只实现命名能力的替身；跳转不参与本测试。 */
 const namedBy = (title: string): SessionNavigator => ({ openSession: () => {}, sessionTitle: () => title });
@@ -55,5 +55,27 @@ describe('shouldRemind —— 前台聚焦时要不要提醒', () => {
 
   test('开关打开 + 页面不活跃 → 照常提醒', () => {
     assert.equal(shouldRemind(true, false), true);
+  });
+});
+
+describe('revealSucceeded —— /reveal 的应答算不算唤起成功', () => {
+  test('2xx + revealed:true 才算成功', () => {
+    assert.equal(revealSucceeded(200, { revealed: true }), true);
+  });
+
+  test('2xx + revealed:false（spawn 失败）不算成功，必须回落页内深链', () => {
+    assert.equal(revealSucceeded(200, { revealed: false, reason: 'spawn-failed' }), false);
+    assert.equal(revealSucceeded(200, { revealed: false, reason: 'not-desktop' }), false);
+  });
+
+  test('非 2xx 一律不算成功', () => {
+    assert.equal(revealSucceeded(405, {}), false);
+    assert.equal(revealSucceeded(502, { revealed: true }), false);
+  });
+
+  test('响应体缺失或不是对象时不算成功', () => {
+    assert.equal(revealSucceeded(200, undefined), false);
+    assert.equal(revealSucceeded(200, null), false);
+    assert.equal(revealSucceeded(200, 'ok'), false);
   });
 });
