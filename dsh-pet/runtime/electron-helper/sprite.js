@@ -166,14 +166,10 @@ class PetSprite {
     // 否则「想要」与「渲染」越差越远——往回拖要先走完这段虚位，宠物才会动，看着像拖不回来。
     this.pos = { x: Math.round(fit.x + fit.offsetX), y: Math.round(fit.y + fit.offsetY) };
     window.__dshPetDebug.dragPos = { x: this.pos.x, y: this.pos.y };
-    // 落位与上一次完全相同就跳过上报（issue #403）：窗口骑在两块缩放不同的屏上时，系统会反复
-    // 翻转 backing scale 并发 resize；resize 处理器调 position() 原样重发同一矩形，又把翻转
-    // 触发回来，一次翻转被放大成持续抖动。这里比对的是「要发给主进程的落位」而不是 pos——
-    // pos 可能因钳制被拉回，落位没变就不必再搬窗口。
-    // offsetX/offsetY 必须一并进 key：窗口被钳住时 fit.x/y 不变、本体仍在窗口内移动（offsetX
-    // 在变），主进程拿 offsetX 算命中区，漏报会让命中区停在旧位置、点击穿透判定错位。
-    const fitKey =
-      fit.x + ',' + fit.y + ',' + fit.width + ',' + fit.height + ',' + fit.offsetX + ',' + fit.offsetY;
+    // 落位与上一次完全相同就跳过上报（issue #403）：系统翻转 backing scale 会发 resize，
+    // resize 处理器调 position() 原样重发同一矩形，又把翻转触发回来，一次翻转被放大成持续抖动。
+    // 键里必须含本体偏移：窗口被钳住时位置不变、本体仍在窗口内移动，漏报会让命中区停在旧位置。
+    const fitKey = S.windowFitKey(fit);
     if (this._lastFitKey !== fitKey) {
       this._lastFitKey = fitKey;
       this.reportWindow(fit);

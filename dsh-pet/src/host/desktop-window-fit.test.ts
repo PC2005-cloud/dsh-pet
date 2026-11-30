@@ -65,8 +65,8 @@ interface Sprite {
   reportWindow(fit: WindowFit): void;
   /** 本帧生效的左右余量（异缩放接缝会收掉面向接缝的一侧）。 */
   effectiveSideMargins(): { l: number; r: number };
-  /** 窗口会骑缝时给出钳制区；不需要钳时为 undefined。 */
-  seamPinArea(): { x: number; y: number; width: number; height: number } | undefined;
+  /** 窗口会骑缝时给出钳制区（入参是本帧已算好的左右余量）。 */
+  seamPinArea(side: { l: number; r: number }): { x: number; y: number; width: number; height: number } | undefined;
 }
 
 /** size 440：窗口 = 本体 + 左右下各 220、上 294；位置取配置 bottom-right（离右 24、离底 10）。 */
@@ -220,7 +220,7 @@ describe('sprite/window-fit.js —— 异缩放接缝（issue #403）', () => {
     setSeams([]);
     const s = spriteAt(1000);
     assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 220 });
-    assert.equal(s.seamPinArea(), undefined);
+    assert.equal(s.seamPinArea(s.effectiveSideMargins()), undefined);
   });
 
   seamTest('本体贴近接缝：面向接缝那一侧余量收成 0', () => {
@@ -242,7 +242,7 @@ describe('sprite/window-fit.js —— 异缩放接缝（issue #403）', () => {
     const s = spriteAt(SEAM - 440 - 200);
     assert.deepEqual(s.effectiveSideMargins(), { l: 220, r: 0 }, '面向接缝的右侧余量被收掉');
     // 收掉后窗口右缘 = 本体右缘 = SEAM-200，已经贴不到缝；此时不需要钳
-    assert.equal(s.seamPinArea(), undefined, '收余量后已不跨缝 → 不必钳');
+    assert.equal(s.seamPinArea(s.effectiveSideMargins()), undefined, '收余量后已不跨缝 → 不必钳');
   });
 
   seamTest('收余量仍不够（本体贴缝但未跨）→ seamPinArea 兜底钳制', () => {
@@ -285,28 +285,5 @@ describe('sprite/window-fit.js —— 异缩放接缝（issue #403）', () => {
       }
       assert.equal(fit.x + fit.offsetX, bodyX, `d=${d}：本体落点不受钳制影响`);
     }
-  });
-});
-
-describe('sprite/window-fit.js —— 落位去重（issue #403 自激回路）', () => {
-  /** 复刻 sendBounds 的去重键：窗口被钳住时 fit.x/y 不变、offset 在变，去重键必须含 offset。 */
-  test('窗口被钳住、本体仍在窗口内移动：offset 变化不能跳过上报', () => {
-    setWindowClampedToWorkArea(true);
-    const seen: { x: number; offsetX: number }[] = [];
-    const sprite = makeSprite();
-    // 只测去重键的构成，不真的走 sendBounds：按 sendBounds 里那句 fitKey 的拼法断言
-    const keyOf = (fit: WindowFit): string =>
-      fit.x + ',' + fit.y + ',' + fit.width + ',' + fit.height + ',' + fit.offsetX + ',' + fit.offsetY;
-    // 两个位置：窗口 x 都被钳到 1040，但本体 offsetX 不同
-    const a = sprite.fitWindow();
-    sprite.pos = { x: 1040 + 416, y: a.y + a.offsetY };
-    const b = { ...a, offsetX: 460 };
-    // 旧 bug：只比 x/y/w/h，这两个位置的 key 相同 → 上报被跳过
-    const keyOldA = `${a.x},${a.y},${a.width},${a.height}`;
-    const keyOldB = `${b.x},${b.y},${b.width},${b.height}`;
-    assert.equal(keyOldA, keyOldB, '前置：旧的去重键确实会把这两个位置判成相同');
-    // 新键必须不同（含 offset）
-    assert.notEqual(keyOf(a), keyOf(b), '含 offset 的去重键必须能区分这两个位置');
-    void seen;
   });
 });

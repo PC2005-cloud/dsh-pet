@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorPixel, fitWindowInArea } from './motion.ts';
+import { anchorPixel, fitWindowInArea, windowFitKey } from './motion.ts';
 
 /** 实测窗口尺寸：左右余量 0.5×size，上余量取气泡/待办面板高度的最大值。 */
 const WINDOW = { width: 880, height: 782 };
@@ -167,5 +167,24 @@ describe('fitWindowInArea —— pin（窗口不许跨异缩放接缝）', () =>
     const fit = fitOf(bodyX, 300, { pin: LEFT });
     assert.equal(fit.x + fit.offsetX, bodyX, '本体右缘 = 1710，正好贴缝');
     assert.ok(fit.x + WINDOW.width <= 1710, '窗口仍不跨缝');
+  });
+});
+
+describe('windowFitKey —— 落位去重键（issue #403 自激回路）', () => {
+  const FIT = { x: 100, y: 200, width: 924, height: 743, offsetX: 231, offsetY: 294 };
+
+  test('落位完全相同 → 键相同（窗口不必再搬）', () => {
+    assert.equal(windowFitKey({ ...FIT }), windowFitKey({ ...FIT }));
+  });
+
+  test('只有本体偏移变化（窗口被钳住、本体在窗口内移动）→ 键必须不同', () => {
+    assert.notEqual(windowFitKey(FIT), windowFitKey({ ...FIT, offsetX: FIT.offsetX + 1 }), 'offsetX 变化必须换键');
+    assert.notEqual(windowFitKey(FIT), windowFitKey({ ...FIT, offsetY: FIT.offsetY + 1 }), 'offsetY 变化必须换键');
+  });
+
+  test('窗口位置或尺寸变化 → 键必须不同', () => {
+    for (const patch of [{ x: FIT.x + 1 }, { y: FIT.y + 1 }, { width: FIT.width + 1 }, { height: FIT.height + 1 }]) {
+      assert.notEqual(windowFitKey(FIT), windowFitKey({ ...FIT, ...patch }), JSON.stringify(patch));
+    }
   });
 });

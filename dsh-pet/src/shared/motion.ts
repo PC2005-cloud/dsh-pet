@@ -150,7 +150,7 @@ export const fitWindowInArea = (o: {
   area?: Rect;
   /**
    * 接缝钳制区（该屏的完整面板）：给定时窗口被整块钳进它，本体在窗口内偏移补偿。
-   * 与 `area` 同时给时，先按 pin 钳窗口、再按 area 夹本体落点，两条规则叠加。
+   * 给了它就只走这一条分支，`area` 与 `reach` 都不再参与（调用方负责只在真会骑缝时给）。
    */
   pin?: Rect;
 }): WindowFit => {
@@ -174,3 +174,20 @@ export const fitWindowInArea = (o: {
   const y = clampAxis(bodyY - o.insetY, area.y, rectBottom(area) - o.height);
   return { x, y, offsetX: bodyX - x, offsetY: bodyY - y };
 };
+
+/**
+ * 窗口落位的去重键：位置、尺寸与本体偏移全部入键。
+ *
+ * 只比位置会漏掉「窗口被钳住、本体在窗口内移动」这一档，命中区与点击穿透就停在旧位置，
+ * 所以偏移必须一起进键。
+ * @param fit - 一次落位（fitWindow 的返回值）。
+ * @returns 上报前用于比对的字符串键。
+ */
+export const windowFitKey = (fit: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+}): string => fit.x + ',' + fit.y + ',' + fit.width + ',' + fit.height + ',' + fit.offsetX + ',' + fit.offsetY;

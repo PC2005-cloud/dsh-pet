@@ -57,7 +57,7 @@ Object.assign(PetSprite.prototype, {
     this.moveToken = 0;
     this.pendingMove = null;
     this.customPos = null; // 拖拽后的会话内位置（{rx, ry} 比例）；restart 回角落
-    // 上一次上报给主进程的窗口落位（"x,y,w,h"）：落位没变就不必再搬窗口，
+    // 上一次上报给主进程的窗口落位键（见 shared 的 windowFitKey）：落位没变就不必再搬窗口，
     // 否则系统翻转 backing scale 引发的 resize 会与原样重发形成自激回路（issue #403）
     this._lastFitKey = null;
   },
