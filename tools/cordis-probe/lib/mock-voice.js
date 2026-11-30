@@ -1,9 +1,8 @@
 /**
- * Mock 语音实现：把一段内置提示音当作"合成结果"返回。
+ * Mock 语音实现：把一段内置提示音当作合成结果，验证 `petApi7340.voice.register` 这条入口。
  *
- * 存在意义是验证 `petApi7340.voice.register` 这条第三方注册入口——不联网、不依赖系统语音引擎，
- * 开关打开后 `POST /voice/speak` 会改走这里，点一下就听见一声「嘀」，说明链路通了。
- * 默认不注册：开关由本仓库的 `/cordis-probe-voice` 路由控制（见 ./toggle-route.js）。
+ * 不联网、不依赖系统语音引擎：插件装上即注册，设置页选中「Mock 提示音」后，
+ * 让桌宠说一句会听到一声「嘀」，说明合成真的走了第三方实现。契约见 CORDIS.md 的 voice.register。
  * @module dsh-cordis-probe/mock-voice
  */
 
@@ -17,13 +16,15 @@ export function testTone() {
 }
 
 /**
- * 造一个 provider：不论文本与语速，一律回同一段提示音。
- * @returns 可直接交给 `voice.register` 的定义。
+ * 造一个 provider：不论文本、音色与语速，一律回同一段提示音。
+ *
+ * @returns 可直接交给 `voice.register` 的定义；`voices` 必须至少一项，否则注册被拒。
  */
 export function createMockVoiceProvider() {
   return {
     id: 'mock-tone',
     name: 'Mock 提示音',
+    voices: [{ id: 'tone', name: '提示音', tag: '固定 660Hz' }],
     async synthesize() {
       return testTone();
     },

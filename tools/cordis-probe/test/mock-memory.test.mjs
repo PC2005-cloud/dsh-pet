@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MOCK_RECALL_MARKER, createMockMemoryProvider } from '../lib/mock-memory.js';
+import { MOCK_GENERATE_MARKER, MOCK_RECALL_MARKER, createMockMemoryProvider } from '../lib/mock-memory.js';
 
 test('普通对话不召回；存过一轮后，问“记得”才注入最近一轮并要求复读标记', () => {
   const memory = createMockMemoryProvider();
@@ -22,14 +22,24 @@ test('普通对话不召回；存过一轮后，问“记得”才注入最近�
   assert.match(patch.userText, /你记得我说过什么吗$/);
 });
 
-test('stats 记录 capture 次数：坏输入不计', () => {
+test('生成：接管回复，回带标记的文本并带上召回后的输入与历史条数', () => {
   const memory = createMockMemoryProvider();
-  assert.deepEqual(memory.stats(), { captured: 0 });
+  const result = memory.generate({ userText: '你好', history: [] });
+  assert.equal(result.ok, true);
+  assert.ok(result.text.startsWith(MOCK_GENERATE_MARKER), '回复必须带 mock 标记，才能肉眼认出模型没参与');
+  assert.match(result.text, /你好/);
+  assert.match(result.text, /历史 0 条/);
 
-  memory.capture({ petId: 'main', userText: 'a', replyText: 'b', ts: 1 });
-  memory.capture({ petId: 'main', userText: 1, replyText: 'b' });
-  memory.capture({ petId: 'main', userText: 'q', replyText: null });
-  assert.deepEqual(memory.stats(), { captured: 1 });
+  const withHistory = memory.generate({ userText: '在吗', history: [{ role: 'user', content: 'a', ts: 1 }] });
+  assert.match(withHistory.text, /历史 1 条/);
+});
+
+test('生成看到的是召回之后的那份输入：recall 改写的内容原样出现在回复里', () => {
+  const memory = createMockMemoryProvider();
+  memory.capture({ petId: 'main', userText: '我喜欢咖啡', replyText: '记住啦', ts: 1 });
+  const patch = memory.recall({ petId: 'main', userText: '你记得我说过什么吗' });
+  const result = memory.generate({ userText: patch.userText, history: [] });
+  assert.match(result.text, /我喜欢咖啡/, '召回注入的上一轮要能出现在生成输入里');
 });
 
 test('按宠物隔离：一只宠物的记忆不会进另一只', () => {

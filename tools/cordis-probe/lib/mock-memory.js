@@ -1,9 +1,10 @@
 /**
- * Mock 记忆实现：按宠物保留最近 5 轮问答，用户问“记得/之前/上次”时把最近一轮作为证据注入，
- * 并要求模型复读一个标记——回复出现该标记，才能证明 recall 真的改写了内容（原生历史给不出它）。
+ * Mock 对话实现：同时提供召回、生成、接收三个环节，验证 `petApi7340.memory` 的完整入口。
  *
- * 验证 `petApi7340.memory` 的两条入口：`recall` 在生成前改本轮内容，`capture` 在落盘后收这一轮；
- * `stats().captured` 给开关路由做“capture 真的被调用”的证据。
+ * - `generate` 接管回复生成：回一段带标记的文本，模型完全不参与，一眼能看出这一轮是 mock 回的。
+ * - `recall` 只在问「记得 / 之前 / 上次」时注入最近一轮，并要求模型复读标记。
+ * - `capture` 收下每一轮，供下一次召回使用。
+ *
  * 不联网、不落盘；进程内存态，重启即空。
  * @module dsh-cordis-probe/mock-memory
  */
@@ -11,28 +12,47 @@
 /** 每只宠物保留的轮数上限：超出的从最旧的开始丢。 */
 const MAX_TURNS = 5;
 
-/** 触发召回的问句特征：只认“问记忆”的话，普通闲聊不注入。 */
+/** 触发召回的问句特征：只认「问记忆」的话，普通闲聊不注入。 */
 const RECALL_PATTERN = /(记得|之前|上次|说过|聊过)/;
 
 /** 召回时必须复读的标记：模型复读它 = recall 生效；原生历史不可能产生这段文字。 */
 export const MOCK_RECALL_MARKER = '[MOCK-RECALL-OK]';
 
+/** 生成文本的固定前缀：回复里出现它 = 这一轮由 mock 生成，内置生成没有参与。 */
+export const MOCK_GENERATE_MARKER = '[MOCK-GENERATE]';
+
 /**
- * 造一个 mock 记忆 provider。
+ * 造一个 mock 对话 provider。
  *
  * @returns 可直接交给 `petApi7340.memory.register` 的定义。
  */
 export function createMockMemoryProvider() {
   /** petId -> 最近 5 轮 `{ userText, replyText, ts }`。 */
   const turns = new Map();
-  /** 已接收的轮数（跨宠物累计），给开关路由当证据。 */
-  let captured = 0;
 
   return {
     id: 'mock-memory',
+    name: 'Mock 对话',
+
+    /**
+     * 接管生成：回一段带标记的文本，并把这一轮实际收到的输入原样带上。
+     *
+     * `userText` 是**召回之后**的那份，所以回复里能看到 recall 有没有改写它。
+     *
+     * @param input - `{ userText, history }`；其余字段本 mock 不用。
+     * @returns 固定成功的结果，形状与内置生成一致。
+     */
+    generate({ userText, history }) {
+      const count = Array.isArray(history) ? history.length : 0;
+      return {
+        ok: true,
+        text: MOCK_GENERATE_MARKER + ' 收到「' + userText + '」，历史 ' + count + ' 条',
+      };
+    },
 
     /**
      * 生成前召回：只有问句命中特征时才返回补丁，否则保持原内容。
+     *
      * @param input - `{ petId, userText }`；其余字段本 mock 不用。
      * @returns 改后的 `userText`；没有可注入的记忆时返回 undefined。
      */
@@ -55,7 +75,8 @@ export function createMockMemoryProvider() {
     },
 
     /**
-     * 落盘后接收：存下这一轮并计数；坏输入直接跳过，不写半条。
+     * 落盘后接收：存下这一轮；坏输入直接跳过，不写半条。
+     *
      * @param input - `{ petId, userText, replyText, ts }`。
      */
     capture({ petId, userText, replyText, ts }) {
@@ -64,15 +85,6 @@ export function createMockMemoryProvider() {
       history.push({ userText, replyText, ts });
       if (history.length > MAX_TURNS) history.splice(0, history.length - MAX_TURNS);
       turns.set(petId, history);
-      captured += 1;
-    },
-
-    /**
-     * 已接收的轮数（跨宠物累计）。
-     * @returns 计数快照；开关路由把它放进响应。
-     */
-    stats() {
-      return { captured };
     },
   };
 }

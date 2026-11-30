@@ -1,17 +1,16 @@
 /**
- * dsh-cordis-probe 的宿主半侧：注册五个 mock 服务商，验证第三方注册入口与展示层。
+ * dsh-cordis-probe 的宿主半侧：把 `petApi7340` 宿侧四个分组的 mock 实现全部装上，装上即注册。
  *
- * 三件事，缺一不可：
- * - `ctx.llm.registerConfigurableProviders(...)` —— 让它们进入设置页的「模型」目录；
- * - `ctx.llm.registerAdapter(...)` —— 注册路由，选择器里才能选中并列出模型；
- * - `petApi7340.balance.register(...)` —— 选中后能查到余额、弹出对应气泡。
+ * - `balance` —— 五个 mock 服务商（三种内置形态 + 两种自定义多页），验证余额气泡展示层；
+ * - `voice`   —— 一个 mock 合成（固定提示音），验证 `voice.register`；
+ * - `speech`  —— 一个 mock 识别（回带字节数的假文字），验证 `speech.register`；
+ * - `memory`  —— 一个 mock 对话（召回 + 生成 + 接收三个环节全给），验证 `memory.register`。
  *
- * 服务商里有两个是**自定义多页气泡**（`shape: 'custom'`）：一个把内置三种形态复刻成 4 页、
- * 一个自设计 3 页，用来验证"第三方自己决定气泡长什么样 + 点击循环切页"这条能力。
+ * 另有两项 DSH 既有要求：余额服务商要先经 `registerConfigurableProviders` 进模型目录、
+ * 再经 `registerAdapter` 挂路由，才能在设置页被选中 —— 那不是 dsh-pet 的接口。
  *
- * 另有两个开关（语音合成 / 语音识别）：默认关闭，打开后各注册一个 mock 实现，
- * 用来验证 `petApi7340.voice.register` 与 `petApi7340.speech.register` 两条第三方入口。
- * 记忆同理：一个开关，打开后注册 mock 记忆，验证 `petApi7340.memory.register`。
+ * 没有开关：装上就注册，想停用就禁用插件。**注册 ≠ 生效** —— 语音、识别、对话都要在设置页
+ * 把对应下拉选中（或配置里写 id）才真正接管，余额服务商则要选中并触发生成。
  *
  * @module dsh-cordis-probe
  */
@@ -20,7 +19,6 @@ import { createMockAdapter } from './mock-adapter.js';
 import { createMockMemoryProvider } from './mock-memory.js';
 import { createMockSpeechProvider } from './mock-speech.js';
 import { createMockVoiceProvider } from './mock-voice.js';
-import { MEMORY_ROUTE, SPEECH_ROUTE, VOICE_ROUTE, createToggleHandler } from './toggle-route.js';
 
 /** Cordis 插件名（诊断与日志里显示）。 */
 export const name = 'cordis-probe';
@@ -44,9 +42,9 @@ const DISPLAY_NAMES = {
 const SETTINGS_NS = 'llm-cordis-probe';
 
 /**
- * 注册 mock 服务商。
+ * 装上全部 mock 实现。
  *
- * @param ctx - 宿主 Cordis 上下文；服务由 inject 保证在场，`petApi7340` 缺失时只跳过余额注册。
+ * @param ctx - 宿主 Cordis 上下文；`llm` 与 `petApi7340` 由 inject 保证在场。
  */
 export function apply(ctx) {
   const ids = MOCK_BALANCE_PROVIDERS.map((p) => p.id);
@@ -74,104 +72,43 @@ export function apply(ctx) {
     warn('模型路由', e);
   }
 
-  // 3) 余额注册表：选中之后能查到余额
-  const balance = ctx.get('petApi7340', false)?.balance;
-  if (!balance) return;
+  const api = ctx.get('petApi7340', false);
+  if (!api) return;
+
+  // 3) 余额：五个服务商
   for (const def of MOCK_BALANCE_PROVIDERS) {
+    if (!api.balance) break;
     try {
-      ctx.effect(() => balance.register(def));
+      ctx.effect(() => api.balance.register(def));
     } catch (e) {
       warn('余额服务商 ' + def.id, e);
     }
   }
 
-  // 4) 语音与识别：各一个开关，默认关闭，打开后 register 一个 mock 实现。
-  // 注册在宿主、按钮在页面，两半没有直接通道，所以额外开两个最小路由给页面点。
-  const api = ctx.get('petApi7340', false);
-  /** 待挂载的开关路由：路径 → 读写控制。 */
-  const toggles = [];
-
-  const voice = api?.voice;
-  if (voice) {
-    /** 已打开的注销函数；null = 当前关闭。 */
-    let disposeVoice = null;
-    /** 打开/关闭 mock 语音；幂等，重复调用不会叠加注册。 */
-    const setVoiceOn = (on) => {
-      if (on && !disposeVoice) disposeVoice = voice.register(createMockVoiceProvider());
-      if (!on && disposeVoice) {
-        disposeVoice();
-        disposeVoice = null;
-      }
-      return on;
-    };
-    // 插件卸载时确保注销：否则 mock 语音会赖在宿主里，之后的 /voice/speak 一直走提示音
-    ctx.effect(() => () => {
-      setVoiceOn(false);
-    });
-    toggles.push([VOICE_ROUTE, { isOn: () => disposeVoice !== null, setOn: setVoiceOn }]);
-  }
-
-  const speech = api?.speech;
-  if (speech) {
-    /** 已打开的注销函数；null = 当前关闭。 */
-    let disposeSpeech = null;
-    /** 打开/关闭 mock 识别；幂等，重复调用不会叠加注册。 */
-    const setSpeechOn = (on) => {
-      if (on && !disposeSpeech) disposeSpeech = speech.register(createMockSpeechProvider());
-      if (!on && disposeSpeech) {
-        disposeSpeech();
-        disposeSpeech = null;
-      }
-      return on;
-    };
-    // 同上：卸载时必须注销，否则 /voice/hear 会一直回 mock 文字
-    ctx.effect(() => () => {
-      setSpeechOn(false);
-    });
-    toggles.push([SPEECH_ROUTE, { isOn: () => disposeSpeech !== null, setOn: setSpeechOn }]);
-  }
-
-  const memory = api?.memory;
-  if (memory) {
-    /** 已打开的注销函数；null = 当前关闭。 */
-    let disposeMemory = null;
-    /** 当前持有的 provider 实例；关闭后置空，计数从 0 重新开始。 */
-    let memoryProvider = null;
-    /** 打开/关闭 mock 记忆；幂等，重复调用不会叠加注册。 */
-    const setMemoryOn = (on) => {
-      if (on && !disposeMemory) {
-        memoryProvider = createMockMemoryProvider();
-        disposeMemory = memory.register(memoryProvider);
-      }
-      if (!on && disposeMemory) {
-        disposeMemory();
-        disposeMemory = null;
-        memoryProvider = null;
-      }
-      return on;
-    };
-    // 卸载时注销：否则 mock 记忆会赖在宿主里，之后的对话一直带 mock 证据
-    ctx.effect(() => () => {
-      setMemoryOn(false);
-    });
-    toggles.push([
-      MEMORY_ROUTE,
-      {
-        isOn: () => disposeMemory !== null,
-        setOn: setMemoryOn,
-        // capture 计数：聊一句后 +1，证明扩展真的收到了这一轮
-        extra: () => ({ captured: memoryProvider ? memoryProvider.stats().captured : 0 }),
-      },
-    ]);
-  }
-
-  const webServer = ctx.get('webServer', false);
-  if (!webServer) return;
-  for (const [path, control] of toggles) {
+  // 4) 语音合成：固定提示音
+  if (api.voice) {
     try {
-      ctx.effect(() => webServer.register({ kind: 'prefix', path, handler: createToggleHandler(control) }));
+      ctx.effect(() => api.voice.register(createMockVoiceProvider()));
     } catch (e) {
-      warn('开关路由 ' + path, e);
+      warn('语音合成', e);
+    }
+  }
+
+  // 5) 语音识别：回带字节数的假文字
+  if (api.speech) {
+    try {
+      ctx.effect(() => api.speech.register(createMockSpeechProvider()));
+    } catch (e) {
+      warn('语音识别', e);
+    }
+  }
+
+  // 6) 对话：召回 + 生成 + 接收三个环节都实现
+  if (api.memory) {
+    try {
+      ctx.effect(() => api.memory.register(createMockMemoryProvider()));
+    } catch (e) {
+      warn('对话实现', e);
     }
   }
 }
