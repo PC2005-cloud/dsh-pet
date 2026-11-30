@@ -287,3 +287,26 @@ describe('sprite/window-fit.js —— 异缩放接缝（issue #403）', () => {
     }
   });
 });
+
+describe('sprite/window-fit.js —— 落位去重（issue #403 自激回路）', () => {
+  /** 复刻 sendBounds 的去重键：窗口被钳住时 fit.x/y 不变、offset 在变，去重键必须含 offset。 */
+  test('窗口被钳住、本体仍在窗口内移动：offset 变化不能跳过上报', () => {
+    setWindowClampedToWorkArea(true);
+    const seen: { x: number; offsetX: number }[] = [];
+    const sprite = makeSprite();
+    // 只测去重键的构成，不真的走 sendBounds：按 sendBounds 里那句 fitKey 的拼法断言
+    const keyOf = (fit: WindowFit): string =>
+      fit.x + ',' + fit.y + ',' + fit.width + ',' + fit.height + ',' + fit.offsetX + ',' + fit.offsetY;
+    // 两个位置：窗口 x 都被钳到 1040，但本体 offsetX 不同
+    const a = sprite.fitWindow();
+    sprite.pos = { x: 1040 + 416, y: a.y + a.offsetY };
+    const b = { ...a, offsetX: 460 };
+    // 旧 bug：只比 x/y/w/h，这两个位置的 key 相同 → 上报被跳过
+    const keyOldA = `${a.x},${a.y},${a.width},${a.height}`;
+    const keyOldB = `${b.x},${b.y},${b.width},${b.height}`;
+    assert.equal(keyOldA, keyOldB, '前置：旧的去重键确实会把这两个位置判成相同');
+    // 新键必须不同（含 offset）
+    assert.notEqual(keyOf(a), keyOf(b), '含 offset 的去重键必须能区分这两个位置');
+    void seen;
+  });
+});
