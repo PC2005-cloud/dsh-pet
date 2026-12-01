@@ -329,7 +329,8 @@ function createLinuxPointer(options = {}) {
   };
 }
 
-module.exports = { createLinuxPointer, parseRoot };
+// handshake 供 x11-taskbar.js 复用同一条连接与认证实现（不复制第二份）
+module.exports = { createLinuxPointer, handshake, parseRoot };
 
 if (require.main === module) {
   createLinuxPointer()

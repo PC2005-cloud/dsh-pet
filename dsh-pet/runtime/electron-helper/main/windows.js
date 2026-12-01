@@ -8,6 +8,7 @@
  */
 const path = require('node:path');
 const { pointerZone, decideWindowIgnore, leavesBody } = require('../pointer-target.js');
+const { applySkipTaskbar } = require('../x11-taskbar.js');
 const { TOPMOST_WATCHDOG_ENABLED, TOPMOST_WATCHDOG_TICK_MS } = require('../topmost-watchdog.js');
 const { TASKBAR_WATCHDOG_TICK_MS, shouldRunTaskbarWatchdog } = require('../taskbar-watchdog.js');
 
@@ -135,8 +136,30 @@ function createWindows({
     win.setSkipTaskbar(true);
   }
 
-  /** 把窗口从任务栏摘掉：show 后 Shell 会异步重建按钮，紧跟一次 0ms 的第二次调用才算数。 */
+  /**
+   * Linux 的重申：Electron 的 skipTaskbar 在 Linux 上不生效，改走 X11 EWMH。
+   * `dsh web` 拉起的 helper 不带 DISPLAY 环境变量（electron 自己也默认连 :0），
+   * 所以这里只看平台，由 x11-taskbar 决定连哪里；失败静默——摘不掉任务栏图标不该影响桌宠本体。
+   */
+  function reassertTaskbarX11(win) {
+    if (!win || win.isDestroyed()) return;
+    try {
+      const xid = win.getNativeWindowHandle().readUInt32LE(0);
+      void applySkipTaskbar({ xid });
+    } catch {
+      /* 拿不到原生句柄：退化成「有任务栏图标」的旧行为 */
+    }
+  }
+
+  /**
+   * 把窗口从任务栏摘掉：show 后 Shell 会异步重建按钮，紧跟一次 0ms 的第二次调用才算数。
+   * Linux 没有这次重建，且 skipTaskbar 无效，整条分支交给 X11 模块。
+   */
   function keepOffTaskbar(win) {
+    if (process.platform === 'linux') {
+      reassertTaskbarX11(win);
+      return;
+    }
     reassertTaskbar(win);
     setTimeout(() => reassertTaskbar(win), 0);
   }
