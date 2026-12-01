@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { basename, isAbsolute } from 'node:path';
+import { win32 } from 'node:path';
 import {
   openerEnv,
   openerSpawnOptions,
@@ -46,8 +46,9 @@ describe('revealCommand —— 按平台选 opener', () => {
 
   test('win32 缺省回落 SystemRoot，且必须是绝对路径（按名字起会 ENOENT）', () => {
     const { command } = revealCommand('win32');
-    assert.ok(isAbsolute(command), `必须给绝对路径，否则 spawn 直接 ENOENT：${command}`);
-    assert.equal(basename(command), 'explorer.exe');
+    // 断言 win32 语义：在 Linux 上跑契约测试时，POSIX 的 isAbsolute/basename 不认反斜杠路径
+    assert.ok(win32.isAbsolute(command), `必须给绝对路径，否则 spawn 直接 ENOENT：${command}`);
+    assert.equal(win32.basename(command), 'explorer.exe');
   });
 
   test('darwin 走 open、其余平台走 xdg-open', () => {
@@ -63,7 +64,8 @@ describe('revealCommand —— 按平台选 opener', () => {
     const allowed = ['explorer.exe', 'open', 'xdg-open'];
     for (const platform of ['win32', 'darwin', 'linux', 'freebsd'] as NodeJS.Platform[]) {
       const { command } = revealCommand(platform);
-      assert.ok(allowed.includes(basename(command)), `${platform} 给出了非白名单 opener：${command}`);
+      // 用 win32.basename：win32 分支给的是反斜杠路径，POSIX basename 会把整串当文件名
+      assert.ok(allowed.includes(win32.basename(command)), `${platform} 给出了非白名单 opener：${command}`);
     }
   });
 });

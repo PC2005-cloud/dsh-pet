@@ -9,7 +9,7 @@
  * @module dsh-pet/src/host/reveal
  */
 import { spawn } from 'node:child_process';
-import { join } from 'node:path';
+import { win32 } from 'node:path';
 import { isDesktopHost } from './host-shape.ts';
 
 /** DSH 桌面应用自注册的协议：只把主窗口叫回前台、不新开页面（桌面端 `focusPrimaryWindow`）。 */
@@ -36,7 +36,8 @@ export function revealCommand(
   platform: NodeJS.Platform,
   systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows',
 ): { command: string; args: string[] } {
-  if (platform === 'win32') return { command: join(systemRoot, 'explorer.exe'), args: [REVEAL_URL] };
+  // win32 分支必须用 win32.join：语义上是 Windows 路径，拼在别的平台上跑测试也不能出现混合分隔符。
+  if (platform === 'win32') return { command: win32.join(systemRoot, 'explorer.exe'), args: [REVEAL_URL] };
   if (platform === 'darwin') return { command: 'open', args: [REVEAL_URL] };
   return { command: 'xdg-open', args: [REVEAL_URL] };
 }
