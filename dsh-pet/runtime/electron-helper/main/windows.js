@@ -153,11 +153,15 @@ function createWindows({
 
   /**
    * 把窗口从任务栏摘掉：show 后 Shell 会异步重建按钮，紧跟一次 0ms 的第二次调用才算数。
-   * Linux 没有这次重建，且 skipTaskbar 无效，整条分支交给 X11 模块。
+   * Linux 没有这次重建，且 skipTaskbar 无效，整条分支交给 X11 模块；但 Electron 45 起
+   * show/ready-to-show 早于 X11 窗口真正映射，映射前发的 EWMH 消息会被 KWin 在 map 时覆盖，
+   * 所以首次之后 0ms（让出当前 tick）与 100ms（等窗口管理器接管）各补一次。
    */
   function keepOffTaskbar(win) {
     if (process.platform === 'linux') {
       reassertTaskbarX11(win);
+      setTimeout(() => reassertTaskbarX11(win), 0);
+      setTimeout(() => reassertTaskbarX11(win), 100);
       return;
     }
     reassertTaskbar(win);
