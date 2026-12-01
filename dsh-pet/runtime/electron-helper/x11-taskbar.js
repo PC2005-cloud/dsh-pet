@@ -57,15 +57,15 @@ function encodeInternAtomRequest(name) {
   return request;
 }
 
-/** 编码 GetProperty：只读 32 位原子列表，长度交给服务器按剩余空间填。 */
-function encodeGetPropertyRequest(windowId, propertyAtom) {
+/** 编码 GetProperty：读 32 位列表，长度交给服务器按剩余空间填。 */
+function encodeGetPropertyRequest(windowId, propertyAtom, type = ATOM_TYPE) {
   const request = Buffer.alloc(24);
   request[0] = GET_PROPERTY;
   request[1] = 0;
   request.writeUInt16LE(6, 2);
   request.writeUInt32LE(windowId, 4);
   request.writeUInt32LE(propertyAtom, 8);
-  request.writeUInt32LE(ATOM_TYPE, 12);
+  request.writeUInt32LE(type, 12);
   request.writeUInt32LE(0, 16);
   request.writeUInt32LE(0xffff, 20);
   return request;
@@ -267,5 +267,7 @@ module.exports = {
   encodeGetPropertyRequest,
   encodeInternAtomRequest,
   encodeSkipTaskbarClientMessage,
+  internAtom,
   mergeSkipAtom,
+  openClient,
 };

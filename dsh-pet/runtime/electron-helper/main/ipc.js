@@ -1,8 +1,9 @@
 'use strict';
 const { BrowserWindow, desktopCapturer, screen } = require('electron');
+const { activateLinuxBrowser } = require('../linux-activate.js');
 const { decideWindowIgnore } = require('../pointer-target.js');
 /**
- * 渲染端到主进程的 ipc：窗口跟随、飞行状态、碰撞转发、穿透翻转、输入租约与菜单首项（打开软件 / 打开 AI 设置）。
+ * 渲染端到主进程的 ipc：窗口跟随、飞行状态、碰撞转发、穿透翻转、输入租约与菜单首项（打开软件 / 打开 AI 设置 / 打开网站）。
  *
  * 唯一的窗口状态入口是 windows 模块导出的方法与 state；本模块不自己存任何状态。
  * @module dsh-pet/runtime/electron-helper/main/ipc
@@ -175,6 +176,13 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
       return;
     }
     openSite(url);
+    // 浏览器把新标签建出来之前激活，会被它随后自己的窗口操作盖回去：等一拍再叫前台。
+    // 只对 web 形态做——desktop 走 dsh://、standalone 打开本机设置页，语义都不是「回到 DSH 站点」。
+    if (openTarget === 'web') {
+      setTimeout(() => {
+        void activateLinuxBrowser();
+      }, 250);
+    }
   });
 
   // 只叫窗口、不改去向：被别的窗口挡住时把主窗口提到前台。

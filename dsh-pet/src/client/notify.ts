@@ -113,9 +113,11 @@ export function sessionTitleFrom(
 /**
  * 切到指定会话，并把窗口叫到前台。
  *
- * 先切会话再叫窗口，用户看到窗口的那一刻就是目标会话；叫窗口只在 Electron 宿主里做——
- * 浏览器宿主点通知本来就由系统把标签页带到前台，再导航 `dsh://` 只会弹拦截框。
- * 宿主侧实现见 `POST /reveal`（{@link ../../host/reveal.ts}）。
+ * 先切会话再叫窗口，用户看到窗口的那一刻就是目标会话。桌面宿主走 `/reveal`（经 shell 转发
+ * `dsh://open`）；浏览器宿主没有激活窗口的权限，改为请宿主走 `/focus-browser`（X11 EWMH /
+ * KDE KWin）——两条都只在对应形态下发，浏览器里再导航 `dsh://` 只会弹拦截框。
+ * 宿主侧实现见 `POST /reveal`（{@link ../../host/reveal.ts}）与 `POST /focus-browser`
+ * （{@link ../../host/focus-browser.ts}）。
  *
  * @param sessionId - 目标会话；缺省只尝试叫窗口。会话已删或服务缺失时静默跳过切换。
  */
@@ -129,7 +131,12 @@ export function jumpToSession(sessionId?: string): void {
     }
   }
   window.focus();
-  if (!/electron/i.test(navigator.userAgent)) return;
+  if (!/electron/i.test(navigator.userAgent)) {
+    // 浏览器宿主没有激活窗口的权限（Wayland 不给跨应用激活）：交给跑在桌面会话里的宿主进程，
+    // 它走 X11 EWMH / KDE KWin 把浏览器窗口叫到前台。失败静默——会话已经切好，不连累点击本身。
+    void fetch(ROUTE_PATH + '/focus-browser', { method: 'POST' }).catch(() => {});
+    return;
+  }
   // 叫窗口走宿主侧 `/reveal`：宿主用 explorer 转发 dsh://open，前台权限由系统 shell 转交，
   // 被别的窗口盖住时也带得起来（页内直连 `dsh://` 只有最小化场景有效）。
   void fetch(ROUTE_PATH + '/reveal', { method: 'POST' })

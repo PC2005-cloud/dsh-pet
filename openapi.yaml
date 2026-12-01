@@ -2344,6 +2344,42 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/focus-browser:
+    post:
+      tags: [Action]
+      operationId: focusBrowserWindow
+      summary: 把浏览器窗口叫回前台
+      description: |
+        web 模式下点系统通知时由浏览器半侧调用（`notify.ts` 的 `jumpToSession`，先切会话再叫窗口）。
+
+        网页侧只有 `window.focus()`：Wayland 故意不提供跨应用激活协议，浏览器拿不到把前台窗口
+        抢过来的权限。宿主进程跑在用户桌面会话里，Linux 上走 X11 EWMH `_NET_ACTIVE_WINDOW` 或
+        KDE KWin Scripting 激活浏览器窗口；Windows / macOS 与非 KDE 的 Wayland 桌面不做动作。
+
+        失败一律 `200 + focused:false`——这是结论不是协议错误（与 `POST /reveal` 同一口径）。
+      responses:
+        "200":
+          description: 已尝试激活，或说明为何没有执行
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [focused]
+                properties:
+                  focused:
+                    type: boolean
+                  reason:
+                    type: string
+                    enum: [unsupported, module-missing, not-focused]
+                    description: 只有 `focused:false` 时出现
+              examples:
+                focused:
+                  value: { focused: true }
+                unsupported:
+                  value: { focused: false, reason: unsupported }
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/reload:
     post:
       tags: [Action]
