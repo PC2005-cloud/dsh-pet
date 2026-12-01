@@ -2312,12 +2312,14 @@ paths:
       operationId: revealDesktopWindow
       summary: 把 DSH 桌面窗口叫回前台
       description: |
-        点系统通知时由浏览器半侧调用（`notify.ts` 的 `jumpToSession`，先切会话再叫窗口）。
+        点系统通知、右键「打开软件」、点工作状态气泡都调它（`notify.ts` 的 `jumpToSession`、桌面 helper 的菜单首项）。
 
         Windows 上**不自己调窗口 API**：宿主是后台进程，`SetForegroundWindow` 会被前台锁拒绝——
-        调用返回成功、窗口纹丝不动（实测：窗口可见但被盖住时完全不生效，只有最小化后 `restore()`
-        带得起来）。这里改为经 `explorer` 转发 `dsh://open`，前台权限由系统 shell 转交，
-        被别的窗口盖住时同样生效；macOS / Linux 分别走 `open` / `xdg-open`。
+        调用返回成功、窗口纹丝不动。这里改为**重新拉起宿主自己**（`process.execPath`）：第二个实例
+        拿不到单实例锁就退出，把 `second-instance` 交给主实例去 `restore() + show() + focus()`。
+
+        不用系统协议（如 `dsh://open`）：协议归属由注册表决定，内嵌 dsh 运行时的宿主会被投给真正
+        注册了该协议的应用——点了自己的「打开软件」却弹出别人的窗口。
 
         非桌面宿主（`dsh web` / 独立模式）不做任何事，回 `revealed:false` 仍是 `200`——
         这是结论不是协议错误（与 `POST /pet-display` 同一口径）。

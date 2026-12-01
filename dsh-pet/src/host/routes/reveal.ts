@@ -1,12 +1,11 @@
 /**
- * 桌面窗口唤起：`POST /reveal`，点系统通知时由浏览器半侧调用。
+ * 桌面窗口唤起：`POST /reveal`，点系统通知、右键「打开软件」、点工作状态气泡都调它。
  *
- * 语义是「替我打开 `dsh://open`」而不是「把某个窗口句柄置顶」：为什么要经 explorer 转交、
- * 为什么不自己调窗口 API，见 ../reveal.ts 的模块头。
+ * 语义是「把宿主主窗口叫回前台」而不是「把某个窗口句柄置顶」：为什么不自己调窗口 API、
+ * 为什么不用系统协议，见 ../reveal.ts 的模块头。
  *
  * 非桌面宿主（`dsh web` / 独立模式）回 `revealed:false, reason:"not-desktop"`，spawn 失败回
  * `reason:"spawn-failed"`；两者都是 200——这是结论不是协议错误（与 `/pet-display` 的动作端点口径一致）。
- * 浏览器半侧必须按 `revealed` 而不是状态码决定要不要回落页内深链。
  * @module dsh-pet/src/host/routes/reveal
  */
 import type { PetRouteDeps, RouteInput } from './types.ts';

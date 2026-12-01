@@ -124,7 +124,7 @@ export function createDesktopSpawn(deps: DesktopSpawnInput) {
           // 已鉴权站点 URL（含本进程启动令牌）：只供 helper 的「打开」首项使用，任何日志都不许出现它
           DSH_PET_SITE_URL: siteUrl,
           // 宿主形态决定菜单首项的去向与文案（同名「打开」项，三种形态三种语义）：
-          //   desktop    = DSH 桌面应用 → 唤起应用主窗口（helper 走 dsh://open）
+          //   desktop    = 桌面宿主 → 唤醒主窗口（helper 直接 POST /reveal，宿主重新拉起自己）
           //   standalone = 独立模式 → 本机 AI 设置页
           //   web        = dsh web → DSH 站点
           DSH_PET_OPEN_TARGET: resolveOpenTarget(siteUrl, isDesktopHost()),

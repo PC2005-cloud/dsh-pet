@@ -1,19 +1,17 @@
 /**
- * 桌面窗口唤起的契约测试：按平台选 opener、spawn 选项、失败归一化与路由语义。
+ * 桌面窗口唤起的契约测试：唤起命令、spawn 选项、失败归一化与路由语义。
  *
  * 这里守的是行为，不是源码文本：detached 与剥离 ELECTRON_RUN_AS_NODE 都是「起进程时用的选项」，
  * 直接断言选项对象就够，不必去读文件的字符。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { win32 } from 'node:path';
 import {
   openerEnv,
   openerSpawnOptions,
-  REVEAL_URL,
-  revealCommand,
   revealDesktopWindow,
   spawnOpener,
+  spawnSelfCommand,
   type RevealLogger,
 } from './reveal.ts';
 import { handleRevealRoutes } from './routes/reveal.ts';
@@ -36,42 +34,28 @@ function input(rest: string, method: string): RouteInput {
   return { url: new URL(`http://127.0.0.1/dsh-pet-7340/${rest}`), rest, method };
 }
 
-describe('revealCommand —— 按平台选 opener', () => {
-  test('win32 用 Windows 目录下的绝对路径（宿主 PATH 未必含 C:\\Windows）', () => {
-    assert.deepEqual(revealCommand('win32', 'C:\\Windows'), {
-      command: 'C:\\Windows\\explorer.exe',
-      args: [REVEAL_URL],
+describe('spawnSelfCommand —— 唤起命令是宿主自己', () => {
+  test('命令恒为 execPath、参数为空：接管聚焦的是主实例的单实例锁', () => {
+    assert.deepEqual(spawnSelfCommand('C:\\Apps\\LobsterAI.exe'), {
+      command: 'C:\\Apps\\LobsterAI.exe',
+      args: [],
     });
   });
 
-  test('win32 缺省回落 SystemRoot，且必须是绝对路径（按名字起会 ENOENT）', () => {
-    const { command } = revealCommand('win32');
-    // 断言 win32 语义：在 Linux 上跑契约测试时，POSIX 的 isAbsolute/basename 不认反斜杠路径
-    assert.ok(win32.isAbsolute(command), `必须给绝对路径，否则 spawn 直接 ENOENT：${command}`);
-    assert.equal(win32.basename(command), 'explorer.exe');
-  });
-
-  test('darwin 走 open、其余平台走 xdg-open', () => {
-    assert.deepEqual(revealCommand('darwin'), { command: 'open', args: [REVEAL_URL] });
-    assert.deepEqual(revealCommand('linux'), { command: 'xdg-open', args: [REVEAL_URL] });
-  });
-
-  test('协议 URL 就是桌面端的 focusPrimaryWindow 入口', () => {
-    assert.equal(REVEAL_URL, 'dsh://open');
-  });
-
-  test('任何平台都不会去起 cmd 或 PowerShell：它们继承不到前台权限', () => {
-    const allowed = ['explorer.exe', 'open', 'xdg-open'];
-    for (const platform of ['win32', 'darwin', 'linux', 'freebsd'] as NodeJS.Platform[]) {
-      const { command } = revealCommand(platform);
-      // 用 win32.basename：win32 分支给的是反斜杠路径，POSIX basename 会把整串当文件名
-      assert.ok(allowed.includes(win32.basename(command)), `${platform} 给出了非白名单 opener：${command}`);
+  test('不做平台分支：不同宿主各自指回自己的 exe', () => {
+    for (const execPath of [
+      'C:\\Apps\\DeepSeek Harness.exe',
+      '/Applications/DSH.app/Contents/MacOS/DSH',
+      '/usr/bin/dsh',
+    ]) {
+      assert.equal(spawnSelfCommand(execPath).command, execPath);
+      assert.deepEqual(spawnSelfCommand(execPath).args, []);
     }
   });
 });
 
-describe('openerEnv —— 不能把宿主的纯 Node 模式透传下去', () => {
-  test('删掉 ELECTRON_RUN_AS_NODE，其余原样保留', () => {
+describe('openerEnv —— 起子进程的环境', () => {
+  test('剔除 ELECTRON_RUN_AS_NODE：透传下去会以 node 模式跑、开不了窗口', () => {
     const env = openerEnv({ ELECTRON_RUN_AS_NODE: '1', PATH: 'x', DSH_HOME: 'y' });
     assert.equal('ELECTRON_RUN_AS_NODE' in env, false);
     assert.equal(env.PATH, 'x');
@@ -85,8 +69,8 @@ describe('openerEnv —— 不能把宿主的纯 Node 模式透传下去', () =>
   });
 });
 
-describe('openerSpawnOptions —— 起 opener 的 spawn 选项', () => {
-  test('必须 detached 起：继承控制台时 explorer 不转发协议', () => {
+describe('openerSpawnOptions —— 起子进程的 spawn 选项', () => {
+  test('必须 detached 起：跟着宿主继承控制台会被一起带走', () => {
     const options = openerSpawnOptions({ PATH: 'x' });
     assert.equal(options.detached, true);
     assert.equal(options.stdio, 'ignore');

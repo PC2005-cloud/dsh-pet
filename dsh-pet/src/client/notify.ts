@@ -11,6 +11,7 @@
 
 import { clip, frameToToast, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
+import { revealHost } from '../shared/focus.ts';
 
 let pageVisible = typeof document !== 'undefined' && !document.hidden;
 let pageFocused = typeof document !== 'undefined' && document.hasFocus();
@@ -113,11 +114,9 @@ export function sessionTitleFrom(
 /**
  * 切到指定会话，并把窗口叫到前台。
  *
- * 先切会话再叫窗口，用户看到窗口的那一刻就是目标会话。桌面宿主走 `/reveal`（经 shell 转发
- * `dsh://open`）；浏览器宿主没有激活窗口的权限，改为请宿主走 `/focus-browser`（X11 EWMH /
- * KDE KWin）——两条都只在对应形态下发，浏览器里再导航 `dsh://` 只会弹拦截框。
- * 宿主侧实现见 `POST /reveal`（{@link ../../host/reveal.ts}）与 `POST /focus-browser`
- * （{@link ../../host/focus-browser.ts}）。
+ * 先切会话再叫窗口，用户看到窗口的那一刻就是目标会话。桌面宿主走 `/reveal`（宿主重新拉起自己，
+ * 见 {@link ../../host/reveal.ts}）；浏览器宿主没有激活窗口的权限，改为请宿主走 `/focus-browser`
+ * （X11 EWMH / KDE KWin，见 {@link ../../host/focus-browser.ts}）——两条都只在对应形态下发。
  *
  * @param sessionId - 目标会话；缺省只尝试叫窗口。会话已删或服务缺失时静默跳过切换。
  */
@@ -137,39 +136,10 @@ export function jumpToSession(sessionId?: string): void {
     void fetch(ROUTE_PATH + '/focus-browser', { method: 'POST' }).catch(() => {});
     return;
   }
-  // 叫窗口走宿主侧 `/reveal`：宿主用 explorer 转发 dsh://open，前台权限由系统 shell 转交，
-  // 被别的窗口盖住时也带得起来（页内直连 `dsh://` 只有最小化场景有效）。
-  void fetch(ROUTE_PATH + '/reveal', { method: 'POST' })
-    .then(async (response) => {
-      const body: unknown = await response.json().catch(() => undefined);
-      if (!revealSucceeded(response.status, body)) openProtocolFrame();
-    })
-    // 网络层失败或旧版宿主没有这个路由：一样退回页内深链，至少把最小化的窗口叫回来。
-    .catch(() => openProtocolFrame());
-}
-
-/**
- * `/reveal` 的应答是否算「窗口已（被）唤起」。
- *
- * 宿主把「本该做但没做成」也回 200（`revealed:false`，例如 spawn 失败），所以不能只看 `ok`：
- * 只看状态码会把失败当成成功，连页内深链兜底都不走。
- *
- * @param status - HTTP 状态码。
- * @param body - 已解析的 JSON；解析失败时传 `undefined`。
- * @returns 仅当 2xx 且 `revealed === true` 时为 true。
- */
-export function revealSucceeded(status: number, body: unknown): boolean {
-  if (status < 200 || status >= 300) return false;
-  return typeof body === 'object' && body !== null && (body as { revealed?: unknown }).revealed === true;
-}
-
-/** 页内深链兜底：隐藏 iframe 导航 `dsh://open`，由协议拉起宿主第二实例（只对最小化有效）。 */
-function openProtocolFrame(): void {
-  const frame = document.createElement('iframe');
-  frame.style.display = 'none';
-  frame.src = 'dsh://open';
-  document.body.append(frame);
-  setTimeout(() => frame.remove(), 1000);
+  // 叫窗口走宿主侧 `/reveal`：宿主重新拉起自己，第二实例把 second-instance 交给主实例去
+  // restore + show + focus。页内导航 `dsh://` 不再兜底——协议归属由注册表决定，内嵌 dsh 运行时的
+  // 宿主会被拉起别的应用（点了自己的通知却弹出别人的窗口）。
+  void revealHost(ROUTE_PATH);
 }
 
 /** 点通知：收起弹窗并跳到它指的那条会话（跳转细化见 {@link jumpToSession}）。 */

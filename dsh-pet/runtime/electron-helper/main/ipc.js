@@ -3,7 +3,7 @@ const { BrowserWindow, desktopCapturer, screen } = require('electron');
 const { activateLinuxBrowser } = require('../linux-activate.js');
 const { decideWindowIgnore } = require('../pointer-target.js');
 /**
- * 渲染端到主进程的 ipc：窗口跟随、飞行状态、碰撞转发、穿透翻转、输入租约与菜单首项（打开软件 / 打开 AI 设置 / 打开网站）。
+ * 渲染端到主进程的 ipc：窗口跟随、飞行状态、碰撞转发、穿透翻转、输入租约，以及非桌面形态的「打开网站」。
  *
  * 唯一的窗口状态入口是 windows 模块导出的方法与 state；本模块不自己存任何状态。
  * @module dsh-pet/runtime/electron-helper/main/ipc
@@ -15,7 +15,7 @@ const { decideWindowIgnore } = require('../pointer-target.js');
  * @param deps.ipcMain - Electron ipcMain。
  * @param deps.petWindows - 窗口能力（state 与方法）。
  * @param deps.shell - Electron shell（打开站点）。
- * @param deps.openTarget - 菜单首项的去向：desktop 唤起桌面应用；其余形态交给默认浏览器打开已鉴权地址。
+ * @param deps.openTarget - 菜单首项的去向：只有 web 形态在打开站点后补一次浏览器激活；桌面形态的唤窗口不经主进程（见 host/reveal.ts）。
  * @param deps.petRoute - 宠物路由前缀。
  */
 function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
@@ -138,7 +138,7 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     win.webContents.focus();
   });
 
-  // 右键菜单首项（打开软件 / 打开 AI 设置 / 打开网站）：交给系统默认浏览器（等效网页里 Ctrl+点击链接），不建专属窗口——
+  // 菜单首项里的「打开网站」：交给系统默认浏览器（等效网页里 Ctrl+点击链接），不建专属窗口——
   // 宠物窗口是透明小窗，不该承载常规网页浏览。URL 由渲染端从 configUrl 推导。
   const openSite = (url) => {
     // 宿主注入的已鉴权站点 URL（含本进程启动令牌）：DSH 只在 GET / 接受它并换发浏览器 Cookie，
@@ -158,39 +158,19 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     });
   };
 
-  // 应用自注册的 dsh:// 协议：已运行时把主窗口提到前台，未运行则直接把应用拉起来。
-  // 只有 desktop 形态能发——协议是系统级注册的，dsh web 形态下发它会把桌面版 DSH 拉起来。
-  const focusDesktopApp = () => shell.openExternal('dsh://open');
-
-  // 去向由宿主形态决定：desktop 把主窗口叫回前台，比 spawn 宿主 exe 干净；site 则是原行为：
-  // 系统默认浏览器打开站点。
+  // 去向由宿主形态决定：桌面形态的唤窗口不经主进程（渲染端直接 POST /reveal，见 host/reveal.ts），
+  // 这里只剩「打开站点」——系统默认浏览器打开已鉴权地址。
   ipcMain.on('pet:open-site', (event, payload) => {
     const url = payload && typeof payload === 'object' ? String(payload.url || '') : '';
     if (!/^https?:[/][/]/.test(url)) return;
-    if (openTarget === 'desktop') {
-      // 协议未注册（绿色版 / 注册表被清）时回落成打开站点，至少不是"点了没反应"
-      focusDesktopApp().catch((error) => {
-        console.error('[dsh-pet-desktop-helper] open dsh:// failed, falling back to site:', error);
-        openSite(url);
-      });
-      return;
-    }
     openSite(url);
     // 浏览器把新标签建出来之前激活，会被它随后自己的窗口操作盖回去：等一拍再叫前台。
-    // 只对 web 形态做——desktop 走 dsh://、standalone 打开本机设置页，语义都不是「回到 DSH 站点」。
+    // 只对 web 形态做——standalone 打开的是本机设置页，语义不是「回到 DSH 站点」。
     if (openTarget === 'web') {
       setTimeout(() => {
         void activateLinuxBrowser();
       }, 250);
     }
-  });
-
-  // 只叫窗口、不改去向：被别的窗口挡住时把主窗口提到前台。
-  ipcMain.on('pet:focus-host', () => {
-    if (openTarget !== 'desktop') return;
-    focusDesktopApp().catch((error) => {
-      console.warn('[dsh-pet-desktop-helper] focus host failed:', error && error.message);
-    });
   });
 
   /**
