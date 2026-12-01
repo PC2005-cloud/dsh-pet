@@ -16,7 +16,7 @@ import { downloadArtifact } from '@electron/get';
 import extract from '@electron-internal/extract-zip';
 
 const HOME = process.env.DSH_HOME || join(process.env.USERPROFILE || process.env.HOME || '', '.dsh');
-const VERSION = process.env.DSH_PET_ELECTRON_VERSION || '43.3.0';
+const VERSION = process.env.DSH_PET_ELECTRON_VERSION || '45.5.0';
 const MIRROR = process.env.DSH_PET_ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/';
 const TARGET_DIR = resolve(HOME, 'electron');
 

@@ -142,7 +142,7 @@ export function defaultElectronExe(): string {
 /**
  * 读 Electron 安装目录里的版本号。
  *
- * 官方压缩包自带与可执行文件同级的 `version` 文件（如 `43.3.0`），读它比再 spawn 一次 `--version`
+ * 官方压缩包自带与可执行文件同级的 `version` 文件（如 `45.5.0`），读它比再 spawn 一次 `--version`
  * 便宜得多。崩溃排障时「哪个版本」是退出码看不出来的唯一关键信息，所以日志必须带上。
  * @param electronExe - Electron 可执行文件绝对路径。
  * @returns 版本号；文件缺失或内容不像版本号时 undefined（调用方省略这一段，不编造）。
@@ -158,7 +158,7 @@ export function readElectronVersion(electronExe: string): string | undefined {
 
 /** 进程内下载 Electron 的选项。 */
 export interface EnsureElectronOptions {
-  /** Electron 版本号（默认 43.3.0，可被 DSH_PET_ELECTRON_VERSION 覆盖）。 */
+  /** Electron 版本号（默认 45.5.0，可被 DSH_PET_ELECTRON_VERSION 覆盖）。 */
   version?: string;
   /** 下载镜像（默认 npmmirror，可被 DSH_PET_ELECTRON_MIRROR 覆盖）。 */
   mirror?: string;
@@ -187,7 +187,7 @@ export interface ElectronDownloadLog {
  * 宿主里指向宿主 exe 而崩溃。已存在则原样返回；失败返回 undefined（不影响 DSH 与浏览器 overlay）。
  */
 export async function ensureElectronDownload(options: EnsureElectronOptions = {}): Promise<string | undefined> {
-  const version = options.version || process.env.DSH_PET_ELECTRON_VERSION || '43.3.0';
+  const version = options.version || process.env.DSH_PET_ELECTRON_VERSION || '45.5.0';
   const mirror = options.mirror || process.env.DSH_PET_ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/';
   const timeoutMs = options.timeoutMs ?? 10 * 60 * 1000;
   const targetDir = electronLandingDir();
@@ -254,7 +254,7 @@ export async function ensureElectronDownload(options: EnsureElectronOptions = {}
       });
       const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
       info(`download complete (${seconds}s), extracting to ${targetDir} ...`, `下载完成（${seconds}s），正在解压`);
-      // 解压用官方 extract-zip（electron 43 官方安装同款）：纯 Node + native binding，跨平台一致，
+      // 解压用官方 extract-zip（electron 45 官方安装同款）：纯 Node + native binding，跨平台一致，
       // 正确处理 symlink 与文件权限，不需要系统 unzip/tar/powershell。
       // 必须动态 import：该包是 N-API 原生模块，预编译产物没有 Android target，静态 import 会在模块
       // 求值期就 throw，让只想用 Web 模式的用户整个 entry 激活失败；按需加载后失败只落进本函数 catch。

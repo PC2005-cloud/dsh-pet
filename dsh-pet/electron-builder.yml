@@ -39,7 +39,7 @@ asar: true
 npmRebuild: false
 
 # 与 package.json 的 @electron/get 默认下载版本保持一致；改版本时两处一起改
-electronVersion: 43.3.0
+electronVersion: 45.5.0
 # electronDist 由 scripts/dist.mjs 经 `--config.electronDist=<本机解压目录>` 传入：
 # 这个字段不做 ${env.*} 宏展开（实测会原样当成路径），所以不能写死在 YAML 里。
 
