@@ -236,8 +236,8 @@ function rowsToNodes(h: typeof jsx, rows: BalanceBubbleRow[]): ReactNode {
       });
     }
     if (r.role === 'error') return h('div', { key: i, className: 'pet-bub-err', children: r.text });
-    if (r.role === 'sub') return h('div', { key: i, className: 'pet-bub-row pet-bub-sub', children: r.text });
-    return h('div', { key: i, className: 'pet-bub-row', children: r.text });
+    if (r.role === 'sub') return h('div', { key: i, className: 'pet-bub-sub', children: r.text });
+    return h('div', { key: i, children: r.text });
   });
 }
 
@@ -474,7 +474,7 @@ export function makeEnvBubble(rt: { h: typeof jsx }): (props: { state: EnvState;
     const view = envBubbleView(state);
     const body: ReactNode[] = [h('div', { key: 'title', className: 'pet-bub-title', children: view.title })];
     if (view.emptyText !== undefined) {
-      body.push(h('div', { key: 'none', className: 'pet-bub-row', children: view.emptyText }));
+      body.push(h('div', { key: 'none', children: view.emptyText }));
     } else {
       body.push(
         h('div', {
