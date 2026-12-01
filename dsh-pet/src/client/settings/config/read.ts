@@ -13,6 +13,19 @@ import { parseWeights } from '../../../shared/weights.ts';
 /** 宿主返回的成品聚合：`main` 是大配置条目，其余键是文件定义的其他宠物条目。 */
 export type MergedConfig = Record<string, Record<string, unknown>>;
 
+/** 事件刷新周期（秒）：`eventsRefreshSec` 的三个已知键；宿主允许额外键，这里只取 UI 用到的。 */
+export interface RefreshPeriods {
+  /** 余额刷新周期。 */
+  balance: number;
+  /** 碎碎念周期。 */
+  whisper: number;
+  /** 梦话周期（仅睡觉时生效）。 */
+  sleepTalk: number;
+}
+
+/** 周期缺省值：与包内 `config.jsonc` 的 `eventsRefreshSec` 一致。 */
+const DEFAULT_REFRESH_PERIODS: RefreshPeriods = { balance: 1800, whisper: 300, sleepTalk: 60 };
+
 /** 表单要吃的补丁；字段缺省表示「这次响应里没有可信值」。 */
 export interface MainConfigPatch {
   /** main 条目的宠物列表（已深拷贝位置，可直接进编辑列表）。 */
@@ -63,12 +76,20 @@ export interface MainConfigPatch {
   chatModel?: ModelSelection;
   chatMemoryRounds?: number;
   chatImageLimit?: number;
+  /** 事件刷新周期（秒）：余额 / 碎碎念 / 梦话；缺省表示这次响应里没有可信值。 */
+  eventsRefreshSec?: RefreshPeriods;
 }
 
 /** 非负有限数才算合法；其余（`NaN`、负数、字符串）一律当作没写。 */
 const nonNegative = (value: unknown): number | undefined => {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+/** 周期必须是正的有限数（0 不合法：会被消费端当成「没写」回落到默认）。 */
+const positive = (value: unknown): number | undefined => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
 /** 一对模型选择：两项都是字符串才算写全，只写一半视为没写（宿主会按非法拒绝）。 */
@@ -149,6 +170,16 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (rounds !== undefined) patch.chatMemoryRounds = rounds;
   const limit = nonNegative(main.chatImageLimit);
   if (limit !== undefined) patch.chatImageLimit = limit;
+  const ers = main.eventsRefreshSec;
+  if (ers && typeof ers === 'object' && !Array.isArray(ers)) {
+    const section = ers as Record<string, unknown>;
+    // 整段替换允许只写一半：缺的键按消费端兜底值展示，保存时会补全三个键。
+    patch.eventsRefreshSec = {
+      balance: positive(section.balance) ?? DEFAULT_REFRESH_PERIODS.balance,
+      whisper: positive(section.whisper) ?? DEFAULT_REFRESH_PERIODS.whisper,
+      sleepTalk: positive(section.sleepTalk) ?? DEFAULT_REFRESH_PERIODS.sleepTalk,
+    };
+  }
   // 上界在宿主侧已经把关，这里补一次跨进程读回的判定：脏值只影响显示，不让它流到播放端
   const volume = nonNegative(main.voiceVolume);
   if (volume !== undefined && volume <= 1) patch.voiceVolume = volume;

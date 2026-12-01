@@ -22,6 +22,7 @@ import { createFileLogger, isFileLogger, setDefaultLogger, type FileLogger, type
 import { MenuRegistry } from '../menu.ts';
 import { PACKAGE_MEMES_DIR, PACKAGE_ROOT } from '../paths.ts';
 import { PlaybackStore } from '../playback.ts';
+import { PresenceStore } from '../presence.ts';
 import { resolveAsset } from '../http.ts';
 import { PollStateStore } from '../state.ts';
 import { WorkStatusStore } from '../work-status.ts';
@@ -79,6 +80,8 @@ export interface HostSetup {
   readonly playback: PlaybackStore;
   /** 工作状态快照 */
   readonly workStatus: WorkStatusStore;
+  /** 客户端可见性登记（后台生成据此暂停） */
+  readonly presence: PresenceStore;
   /** 外部写入的固定会话 id */
   readonly EXTERNAL_WORK_SESSION: string;
   /** 推进外部写入序号 */
@@ -240,6 +243,10 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 进程内内存态：重启回空闲；每次会话事件有实际状态变化才更新。
   const workStatus = new WorkStatusStore();
 
+  // 客户端可见性：web / desktop 各自心跳；只在有人看时跑会自动计费的生成（碎碎念 / 梦话）。
+  // 空表 = 谁都没上报 = 不可见，因此重启后不会有「没人看也先说一句」的窗口。
+  const presence = new PresenceStore();
+
   /** 外部写入槽：固定会话 id，最后写入者生效；不做多写者仲裁/租约/会话管理 */
   const EXTERNAL_WORK_SESSION = 'api';
 
@@ -265,6 +272,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
     menuRegistry,
     playback,
     workStatus,
+    presence,
     EXTERNAL_WORK_SESSION,
     nextExternalWorkSeq,
   };

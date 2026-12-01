@@ -10,7 +10,14 @@ import type { FontConfig, ModelSelection, Pet, PhysicsParams } from '../../../sh
 
 /** 校验失败时返回的文案键。 */
 export type InvalidKey =
-  'invalid' | 'invalidPhysics' | 'invalidModel' | 'invalidChatMemory' | 'invalidChatImageLimit' | 'invalidFont';
+  | 'invalid'
+  | 'invalidPhysics'
+  | 'invalidModel'
+  | 'invalidChatMemory'
+  | 'invalidChatImageLimit'
+  | 'invalidWhisperPeriod'
+  | 'invalidSleepTalkPeriod'
+  | 'invalidFont';
 
 /** 保存前要校验的全部表单值。 */
 export interface FormValues {
@@ -20,6 +27,10 @@ export interface FormValues {
   chatModel: ModelSelection;
   chatMemory: number;
   chatImageLimit: number;
+  /** 碎碎念周期（秒）：必须 > 0。 */
+  whisperPeriod: number;
+  /** 梦话周期（秒）：必须 > 0。 */
+  sleepTalkPeriod: number;
   font: FontConfig;
 }
 
@@ -68,6 +79,9 @@ export function validateForm(values: FormValues): InvalidKey | null {
   if (!Number.isFinite(values.chatMemory) || values.chatMemory < 0) return 'invalidChatMemory';
   // 0 = 不限制，合法。
   if (!Number.isFinite(values.chatImageLimit) || values.chatImageLimit < 0) return 'invalidChatImageLimit';
+  // 周期 0 会被消费端当成「没写」回落到默认，所以在表单层直接拒掉，别让它静默变成 300 / 60。
+  if (!Number.isFinite(values.whisperPeriod) || values.whisperPeriod <= 0) return 'invalidWhisperPeriod';
+  if (!Number.isFinite(values.sleepTalkPeriod) || values.sleepTalkPeriod <= 0) return 'invalidSleepTalkPeriod';
   if (!fontValid(values.font)) return 'invalidFont';
   return null;
 }

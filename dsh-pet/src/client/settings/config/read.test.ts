@@ -85,6 +85,24 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     assert.equal(readMainConfig({ main: { pets: [], chatImageLimit: 0 } })?.chatImageLimit, 0);
   });
 
+  test('eventsRefreshSec：缺键 / 坏值补默认，非对象当没写', () => {
+    assert.deepEqual(readMainConfig({ main: { pets: [], eventsRefreshSec: { whisper: 60 } } })?.eventsRefreshSec, {
+      balance: 1800,
+      whisper: 60,
+      sleepTalk: 60,
+    });
+    assert.deepEqual(readMainConfig({ main: { pets: [], eventsRefreshSec: { balance: 0 } } })?.eventsRefreshSec, {
+      balance: 1800,
+      whisper: 300,
+      sleepTalk: 60,
+    });
+    assert.equal(
+      'eventsRefreshSec' in (readMainConfig({ main: { pets: [], eventsRefreshSec: 'nope' } }) ?? {}),
+      false,
+      '非对象当没写，保留表单手里的值',
+    );
+  });
+
   test('布尔字段缺失就不进补丁，避免把默认值当用户选择写回去', () => {
     const patch = readMainConfig({ main: { pets: [] } });
     assert.equal('notificationsEnabled' in (patch ?? {}), false);

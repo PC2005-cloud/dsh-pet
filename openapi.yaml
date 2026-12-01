@@ -222,6 +222,82 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/presence:
+    post:
+      tags: [Action]
+      operationId: reportPresence
+      summary: 上报客户端可见性（后台生成据此暂停）
+      description: |
+        浏览器 overlay 与桌面 Helper 在页面可见/隐藏、最小化或卸载时上报一拍心跳：
+
+        ```jsonc
+        { "client": "9f1c…", "surface": "web", "visible": true }
+        ```
+
+        - `client` 是**本次页面生命周期内稳定**的随机 id：多标签页、多桌面窗各发各的，
+          后上报的不会覆盖别的前端。
+        - `surface` 取 `web` / `desktop`；宿主按宠物配置的 `display` 分别判断。
+        - `visible: false` 会立刻让该前端的登记失效；客户端崩溃/断网没来得及上报时，
+          宿主持有 90 秒宽限后自动过期。
+
+        宿主只在**至少一个可见副本**存在时生成自动碎碎念与梦话；手动触发的碎碎念、
+        对话、右键菜单操作不受影响。本端点只写内存登记，不落盘、不调模型。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client, surface, visible]
+              properties:
+                client:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: 本次页面生命周期的随机 id（多标签页互不覆盖）。
+                surface:
+                  type: string
+                  enum: [web, desktop]
+                  description: 上报来源。
+                visible:
+                  type: boolean
+                  description: 当前页面/窗口是否可见。
+      responses:
+        "200":
+          description: 已登记；返回当前可见性快照。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, ttlMs, web, desktop, clients]
+                properties:
+                  ok:
+                    type: boolean
+                  ttlMs:
+                    type: integer
+                    description: 登记有效期（ms）。
+                  web:
+                    type: boolean
+                  desktop:
+                    type: boolean
+                  clients:
+                    type: integer
+                    description: 仍在有效期内的客户端数。
+        "400":
+          description: "请求体不是合法 JSON，或 client / surface / visible 形状不对（`reason: invalid-json`）。"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "413":
+          description: "请求体超过 4 KiB（`reason: payload-too-large`）。"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
   /dsh-pet-7340/work-status:
     post:
       tags: [Action]
@@ -1486,7 +1562,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: '`POST /anim` 响应里的 `playbackId`。'
+          description: "`POST /anim` 响应里的 `playbackId`。"
           schema:
             type: string
           example: pb-mfh2k1-1
@@ -1553,7 +1629,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: '`playbackId`。'
+          description: "`playbackId`。"
           schema:
             type: string
           example: pb-mfh2k1-1
@@ -1568,7 +1644,7 @@ paths:
                 status:
                   type: string
                   enum: [playing, ended, failed, cancelled]
-                  description: '只接受这四个——`accepted` 是宿主受理态，上报它回 400。'
+                  description: "只接受这四个——`accepted` 是宿主受理态，上报它回 400。"
                 reason:
                   type: string
                   description: |
@@ -3327,7 +3403,7 @@ paths:
                   example: 1793000000000
       responses:
         "200":
-          description: '新建结果；正文为空 / 超长或 `dueAt` 非法时回 `ok: false` + `bad-request`'
+          description: "新建结果；正文为空 / 超长或 `dueAt` 非法时回 `ok: false` + `bad-request`"
           content:
             application/json:
               schema:
@@ -3395,7 +3471,7 @@ paths:
       tags: [Action]
       operationId: deleteTodo
       summary: 删除一条待办
-      description: '幂等：id 不存在也回 `ok: true`，`removed: 0`。'
+      description: "幂等：id 不存在也回 `ok: true`，`removed: 0`。"
       parameters:
         - $ref: "#/components/parameters/TodoIdPath"
       responses:
@@ -3564,7 +3640,17 @@ components:
 
     EnvironmentWeather:
       type: object
-      required: [city, summary, temperatureC, apparentC, humidityPercent, windKph, code, observedAt]
+      required:
+        [
+          city,
+          summary,
+          temperatureC,
+          apparentC,
+          humidityPercent,
+          windKph,
+          code,
+          observedAt,
+        ]
       properties:
         city:
           type: string
@@ -4879,7 +4965,7 @@ components:
           $ref: "#/components/schemas/Todo"
         reason:
           type: string
-          description: '失败原因（如 `bad-request` / `todo-not-found`）'
+          description: "失败原因（如 `bad-request` / `todo-not-found`）"
         message:
           type: string
 
@@ -4892,5 +4978,3 @@ components:
         removed:
           type: integer
           description: 删掉的条数；0 = 本来就没有（幂等）
-
-

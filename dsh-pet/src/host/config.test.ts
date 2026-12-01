@@ -1321,6 +1321,44 @@ describe('saveUserConfig —— 对话配图张数上限 chatImageLimit（白名
   });
 });
 
+describe('saveUserConfig —— 事件刷新周期 eventsRefreshSec（白名单 + 透传保留）', () => {
+  test('随请求体写入，三个周期都归一化成数字', () => {
+    const out = saveOnce({
+      pets: PETS,
+      eventsRefreshSec: { balance: '900', whisper: 300, sleepTalk: '60' },
+    });
+    assert.deepEqual(out?.eventsRefreshSec, { balance: 900, whisper: 300, sleepTalk: 60 });
+  });
+
+  test('未知事件名原样保留（配置注释承诺多写的键不丢）', () => {
+    const out = saveOnce({ pets: PETS, eventsRefreshSec: { whisper: 300, custom: 5 } });
+    assert.deepEqual(out?.eventsRefreshSec, { whisper: 300, custom: 5 });
+  });
+
+  test('未传时透传磁盘旧值；请求体优先', () => {
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, eventsRefreshSec: { whisper: 42 } });
+    assert.deepEqual(kept?.eventsRefreshSec, { whisper: 42 });
+    const overwritten = saveOnce(
+      { pets: PETS, eventsRefreshSec: { whisper: 300 } },
+      { pets: PETS, eventsRefreshSec: { whisper: 42 } },
+    );
+    assert.deepEqual(overwritten?.eventsRefreshSec, { whisper: 300 });
+  });
+
+  test('0 / 负数 / 非数字 / 非对象 → 整体拒绝（与读取侧 topFieldValid 同一规则）', () => {
+    const bad: Array<[string, unknown]> = [
+      ['0', { whisper: 0 }],
+      ['负数', { whisper: -1 }],
+      ['非数字', { whisper: 'many' }],
+      ['数组', []],
+      ['字符串', 'nope'],
+    ];
+    for (const [name, value] of bad) {
+      assert.equal(saveOnce({ pets: PETS, eventsRefreshSec: value }), null, `${name} 必须被拒绝`);
+    }
+  });
+});
+
 describe('readAllConfig —— 模型选择合并（缺失取默认 / 非法回退默认）', () => {
   const WM = { provider: 'deepseek', model: 'deepseek-chat' };
 

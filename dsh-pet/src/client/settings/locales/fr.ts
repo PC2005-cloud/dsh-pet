@@ -309,6 +309,15 @@ export const fr: Record<Key, string> = {
   chatImageLimitHint:
     'Nombre maximal de mèmes proposés au modèle pendant la discussion (« N premiers » = les N premières entrées de la configuration ; déplacez en tête celles que vous voulez voir partir en priorité). Toute la liste est jointe à chaque message et les tokens croissent linéairement avec le nombre, donc une longue liste coûte cher ; la limiter aux N premières restreint le choix du modèle à celles-là. 0 = aucune limite (tout envoyer). Valeur intégrée par défaut : 10. Valeur globale par défaut, partagée par tous les compagnons (un pet pack peut la remplacer dans son propre fichier de type). Discussion uniquement — un murmure ne porte que le mème tiré.',
   invalidChatImageLimit: "Vérifiez la limite d'images de discussion : il faut un nombre ≥ 0 (0 = aucune limite).",
+  whisperPeriod: 'Intervalle des murmures (secondes)',
+  whisperPeriodHint:
+    'Fréquence des paroles spontanées (secondes), par défaut 300. Ignoré quand la page est réduite ou masquée : aucun appel au modèle ; les murmures manuels restent possibles. Valeur globale pour tous les pets (un pet pack peut la remplacer dans son fichier de type).',
+  invalidWhisperPeriod: 'Vérifiez l’intervalle des murmures : nombre de secondes > 0 requis (par défaut 300).',
+  sleepTalkPeriod: 'Intervalle de parole pendant le sommeil (secondes)',
+  sleepTalkPeriodHint:
+    'Fréquence des murmures pendant le sommeil (secondes), par défaut 60 ; uniquement endormi. Ignoré aussi quand la page est réduite ou masquée. Valeur globale pour tous les pets (un pet pack peut la remplacer dans son fichier de type).',
+  invalidSleepTalkPeriod:
+    'Vérifiez l’intervalle de parole pendant le sommeil : nombre de secondes > 0 requis (par défaut 60).',
   notifyTest: 'Tester la notification',
   notifyTestOk: 'Notification de test envoyée — regardez en bas à droite de votre bureau.',
   notifyDenyUnsupported:

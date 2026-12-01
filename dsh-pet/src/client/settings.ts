@@ -16,7 +16,7 @@ import { requestNotificationPermission } from './notify.ts';
 import { injectSettingsCss } from './settings/css.ts';
 import { type Feedback, makeActions } from './settings/actions.ts';
 import { petBridge } from './settings/bridge.ts';
-import { type MergedConfig, readConfigEntries, readMainConfig } from './settings/config/index.ts';
+import { type MergedConfig, type RefreshPeriods, readConfigEntries, readMainConfig } from './settings/config/index.ts';
 import { type DialogState, makeDialog } from './settings/dialog.ts';
 import { makeEnvironmentCard } from './settings/environment-card.ts';
 import { makeFontCard } from './settings/font-card.ts';
@@ -242,6 +242,13 @@ export function makePetConfigSection(
     const [chatMemory, setChatMemory] = useState(10);
     // 对话配图张数上限（全局默认）：初值 20 是内置默认，加载后由成品值覆盖。
     const [chatImageLimit, setChatImageLimit] = useState(20);
+    // 事件刷新周期（秒，全局默认）：初值同包内 config.jsonc，加载后由成品值覆盖；
+    // balance 没有单独输入框，但保存时一并带回——eventsRefreshSec 是整段替换，漏了它会丢用户手改的余额周期。
+    const [refreshPeriods, setRefreshPeriods] = useState<RefreshPeriods>({
+      balance: 1800,
+      whisper: 300,
+      sleepTalk: 60,
+    });
     // 头像预览的破缓存版本号：上传成功后换一个，预览才会重新取图（同一 URL 会被浏览器记住）。
     const [avatarVersion, setAvatarVersion] = useState(Date.now());
     // 头像上传中：按钮禁用并换文案，与「保存」的 busy 分开——上传不写配置。
@@ -282,6 +289,7 @@ export function makePetConfigSection(
         if (patch.chatModel !== undefined) setChatModel(patch.chatModel);
         if (patch.chatMemoryRounds !== undefined) setChatMemory(patch.chatMemoryRounds);
         if (patch.chatImageLimit !== undefined) setChatImageLimit(patch.chatImageLimit);
+        if (patch.eventsRefreshSec !== undefined) setRefreshPeriods(patch.eventsRefreshSec);
       },
       [replace],
     );
@@ -416,6 +424,7 @@ export function makePetConfigSection(
         chatModel,
         chatMemoryRounds: chatMemory,
         chatImageLimit,
+        eventsRefreshSec: refreshPeriods,
         font,
         animationWeights: weights,
       }),
@@ -518,6 +527,10 @@ export function makePetConfigSection(
           chatImageLimit,
           onChatMemoryChange: setChatMemory,
           onChatImageLimitChange: setChatImageLimit,
+          whisperPeriod: refreshPeriods.whisper,
+          sleepTalkPeriod: refreshPeriods.sleepTalk,
+          onWhisperPeriodChange: (value: number) => setRefreshPeriods((cur) => ({ ...cur, whisper: value })),
+          onSleepTalkPeriodChange: (value: number) => setRefreshPeriods((cur) => ({ ...cur, sleepTalk: value })),
           values: chatFlags,
           onFlagChange: setChatFlag,
         }),

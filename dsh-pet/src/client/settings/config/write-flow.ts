@@ -67,6 +67,8 @@ export function createWriteFlow(deps: WriteFlowDeps): WriteFlow {
       chatModel: fields.chatModel,
       chatMemory: fields.chatMemoryRounds,
       chatImageLimit: fields.chatImageLimit,
+      whisperPeriod: fields.eventsRefreshSec.whisper,
+      sleepTalkPeriod: fields.eventsRefreshSec.sleepTalk,
       font: fields.font,
     });
     if (invalid !== null) {

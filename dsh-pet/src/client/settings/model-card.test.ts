@@ -38,6 +38,10 @@ const allOff: ChatFlagValues = {
 const toggles = (tree: unknown): Node[] =>
   flatten(tree).filter((node) => node.tag === 'input' && node.props.checked !== undefined);
 
+/** 四个数字输入：对话历史 / 配图上限 / 碎碎念周期 / 梦话周期。 */
+const numbers = (tree: unknown): Node[] =>
+  flatten(tree).filter((node) => node.tag === 'input' && node.props.type === 'number');
+
 /** 一张卡的完整输入；未覆盖的字段给固定值。 */
 function props(values: ChatFlagValues, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -51,6 +55,10 @@ function props(values: ChatFlagValues, over: Record<string, unknown> = {}): Reco
     chatImageLimit: 10,
     onChatMemoryChange: () => {},
     onChatImageLimitChange: () => {},
+    whisperPeriod: 300,
+    sleepTalkPeriod: 60,
+    onWhisperPeriodChange: () => {},
+    onSleepTalkPeriodChange: () => {},
     values,
     onFlagChange: () => {},
     ...over,
@@ -95,5 +103,33 @@ describe('ModelCard —— 对话开关', () => {
     const pickers = flatten(tree).filter((node) => (node.tag as unknown) === Picker);
     assert.equal(pickers.length, 2, '两个模型格子各有一个选择器');
     for (const picker of pickers) assert.equal(picker.props.disabled, true);
+  });
+
+  test('周期输入：碎碎念 / 梦话各一个，min=1，初值与回传正确', () => {
+    const seen: Array<[string, number]> = [];
+    const tree = ModelCard(
+      props(allOff, {
+        onWhisperPeriodChange: (v: number) => seen.push(['whisper', v]),
+        onSleepTalkPeriodChange: (v: number) => seen.push(['sleep', v]),
+      }) as never,
+    );
+    const inputs = numbers(tree);
+    assert.equal(inputs.length, 4, '对话历史 / 配图上限 / 碎碎念周期 / 梦话周期');
+    assert.deepEqual(
+      inputs.map((node) => node.props.defaultValue),
+      ['6', '10', '300', '60'],
+    );
+    assert.equal(inputs[2].props.min, '1');
+    assert.equal(inputs[3].props.min, '1');
+
+    const commit = (node: Node, raw: string): void => {
+      (node.props.onBlur as (e: { target: { value: string } }) => void)({ target: { value: raw } });
+    };
+    commit(inputs[2], '600');
+    commit(inputs[3], '120');
+    assert.deepEqual(seen, [
+      ['whisper', 600],
+      ['sleep', 120],
+    ]);
   });
 });

@@ -37,7 +37,10 @@ export type LoopsInput = {
   Pick<ChatMemory, 'publishSleepTalk'> &
   Pick<BalancePoll, 'refreshBalance'> &
   Pick<HostSetup, 'standaloneAiPolicy'> &
-  Pick<BalancePoll, 'whisperPeriodSec'>;
+  Pick<BalancePoll, 'whisperPeriodSec'> & {
+    /** 可见性登记：缺省（旧测试/独立调用）按「有人看」处理，生产必传。 */
+    presence?: HostSetup['presence'];
+  };
 
 /** 注册轮询循环；返回的清理函数由 ctx.effect 收集。 */
 export function registerLoops(deps: LoopsInput): void {
@@ -54,7 +57,16 @@ export function registerLoops(deps: LoopsInput): void {
     sleep,
     standaloneAiPolicy,
     whisperPeriodSec,
+    presence,
   } = deps;
+
+  /**
+   * 这只宠物的某一端此刻有没有人在看。
+   *
+   * 缺省（测试/未接可见性）按 true：不能因为没接登记表就把功能静音。
+   * 生产里 web 与 desktop 各自心跳，both 只要任一端可见。
+   */
+  const visibleNow = (display: string): boolean => presence?.visibleForDisplay(display) ?? true;
   // 余额周期刷新：host 侧唯一定时器。周期每次重新读配置 eventsRefreshSec.balance，改了下一拍跟上。
   // 没有任何启用余额的宠物时跳过查询：尊重配置，不白花外部 API 调用。
   ctx.effect(() => {
@@ -170,15 +182,23 @@ export function registerLoops(deps: LoopsInput): void {
             continue;
           }
           // 配置上不显示的宠物不生成：用户选「都不显示」就是不用了，后台继续调模型纯属白烧额度（#237）。
-          // 放在 min 之前：不可见的宠物也不该把整拍的周期拖住。不推进 lastWhisperAt——
-          // 与占用锁同一口径，重新可见后下一拍立刻补一句。
+          // display=none 放在 min 之前：永远不会再生成的宠物不该把整拍周期拖住。
+          // 可见性跳过则保留 min（见下），按配置周期回来复查；两种情况都不推进 lastWhisperAt。
           const display = String(pet.display ?? '');
           if (!isDisplayed(display)) {
             skipped.push(petId + ': display=none');
             continue;
           }
+          // 到点检查前先记下周期：可见性跳过也要按这个周期回来复查，
+          // 否则页面重新可见后要等兜底的 300s 才补得上（短周期配置尤其明显）。
           const sec = schedule.periodSec;
           min = Math.min(min, sec);
+          // 当前没有可见副本（页面最小化/切走/客户端没上报）→ 不生成。
+          // 与 display=none 同一口径：不推进 lastWhisperAt，重新可见后下一拍立刻补一句。
+          if (!visibleNow(display)) {
+            skipped.push(petId + ': 当前不可见');
+            continue;
+          }
           if (now - (lastWhisperAt.get(petId) ?? 0) < sec * 1000) {
             notDue += 1;
             continue;
@@ -256,10 +276,13 @@ export function registerLoops(deps: LoopsInput): void {
           const found = findPetInstance(cfg, petId);
           if (!found) continue;
           // 与碎碎念同口径：关掉碎碎念的宠物不再有任何后台生成，配置上不显示的也不生成（#237）。
-          // 放在 min 之前：被跳过的宠物不该把整拍的周期拖住。不推进 lastTalkAt——重新可见后下一拍立刻补一句。
+          // display=none 不参与 min；可见性跳过保留 min，按周期回来看是否恢复。两种情况都不推进 lastTalkAt。
           if (!shouldSleepTalk(found.pet)) continue;
           const sec = sleepTalkPeriodSec(found.conf);
           min = Math.min(min, sec);
+          // 梦话同样只在有人看时生成：睡着 + 页面不可见时每分钟一次的模型调用纯属白烧。
+          // 不推进 lastTalkAt——重新可见后下一拍立刻补一句。
+          if (!visibleNow(String(found.pet.display ?? ''))) continue;
           if (now - (lastTalkAt.get(petId) ?? 0) < sec * 1000) continue;
           lastTalkAt.set(petId, now);
           // 不 await：生成要几秒，别把调度拍拖住

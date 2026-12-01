@@ -305,6 +305,14 @@ export const de: Record<Key, string> = {
   chatImageLimitHint:
     'Wie viele Memes beim Chat höchstens an das Modell gelistet werden („erste N" = die ersten N in der Konfiguration; was bevorzugt gesendet werden soll, nach vorne verschieben). Die ganze Liste wird an jede Nachricht angehängt, Token wachsen linear mit der Anzahl – eine lange Liste kostet nur. Mit der Grenze auf die ersten N wählt das Modell nur daraus. 0 = keine Grenze (alles senden). Integrierter Standard 10. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben). Nur Chat-Auswahl: Flüstern führt nur das gezogene Meme mit.',
   invalidChatImageLimit: 'Bitte das Limit für Chat-Bilder prüfen: Zahl ≥ 0 erforderlich (0 = keine Grenze).',
+  whisperPeriod: 'Plappern-Intervall (Sekunden)',
+  whisperPeriodHint:
+    'Wie oft der Pet von selbst etwas sagt (Sekunden), Standard 300. Wird übersprungen, wenn die Seite minimiert/unsichtbar ist – kein Modellaufruf; manuelles Plappern bleibt möglich. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben).',
+  invalidWhisperPeriod: 'Bitte das Plappern-Intervall prüfen: Sekunden > 0 erforderlich (Standard 300).',
+  sleepTalkPeriod: 'Schlafrede-Intervall (Sekunden)',
+  sleepTalkPeriodHint:
+    'Wie oft der Pet im Schlaf murmelt (Sekunden), Standard 60; nur im Schlaf. Wird bei minimierter/unsichtbarer Seite ebenfalls übersprungen. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben).',
+  invalidSleepTalkPeriod: 'Bitte das Schlafrede-Intervall prüfen: Sekunden > 0 erforderlich (Standard 60).',
   notifyTest: 'Testbenachrichtigung',
   notifyTestOk: 'Testbenachrichtigung gesendet – bitte unten rechts auf dem Desktop prüfen.',
   notifyDenyUnsupported:

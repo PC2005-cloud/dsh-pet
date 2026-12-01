@@ -31,6 +31,8 @@ const valid = (overrides: Partial<FormValues> = {}): FormValues => ({
   chatModel: { provider: '', model: '' },
   chatMemory: 5,
   chatImageLimit: 10,
+  whisperPeriod: 300,
+  sleepTalkPeriod: 60,
   font: { ...DEFAULT_FONT },
   ...overrides,
 });
@@ -78,6 +80,15 @@ describe('validateForm —— 保存前校验', () => {
     assert.equal(validateForm(valid({ chatMemory: -1 })), 'invalidChatMemory');
     assert.equal(validateForm(valid({ chatImageLimit: -1 })), 'invalidChatImageLimit');
     assert.equal(validateForm(valid({ chatMemory: 0, chatImageLimit: 0 })), null);
+  });
+
+  test('周期：必须 > 0（0 会被消费端当成没写而静默回落默认）', () => {
+    assert.equal(validateForm(valid({ whisperPeriod: 0 })), 'invalidWhisperPeriod');
+    assert.equal(validateForm(valid({ whisperPeriod: -1 })), 'invalidWhisperPeriod');
+    assert.equal(validateForm(valid({ whisperPeriod: Number.NaN })), 'invalidWhisperPeriod');
+    assert.equal(validateForm(valid({ sleepTalkPeriod: 0 })), 'invalidSleepTalkPeriod');
+    assert.equal(validateForm(valid({ sleepTalkPeriod: Number.NaN })), 'invalidSleepTalkPeriod');
+    assert.equal(validateForm(valid({ whisperPeriod: 1, sleepTalkPeriod: 1 })), null, '1 秒是合法边界');
   });
 
   test('字体：种类必须在白名单里，字号在闭区间内', () => {

@@ -8,7 +8,7 @@ import { ROUTE_PATH } from '../../../shared/constants.ts';
 import type { MemoryConfig } from '../../../shared/memory.ts';
 import type { FontConfig, ModelSelection, Pet, PhysicsParams, Weights } from '../../../shared/types.ts';
 import type { ModelCatalogGroup } from '../picker/index.ts';
-import type { MergedConfig } from './read.ts';
+import type { MergedConfig, RefreshPeriods } from './read.ts';
 
 /** 配置文件路径与存储位置清单；宿主按平台推导，反推不出 `profile` 时为空串。 */
 export interface ConfigMeta {
@@ -69,6 +69,8 @@ export interface SaveFields {
   chatModel: ModelSelection;
   chatMemoryRounds: number;
   chatImageLimit: number;
+  /** 事件刷新周期（秒）：余额 / 碎碎念 / 梦话；三个键一起提交，避免整段替换时丢掉余额。 */
+  eventsRefreshSec: RefreshPeriods;
   font: FontConfig;
   /** 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量。 */
   animationWeights: Weights;
@@ -115,6 +117,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     chatModel: fields.chatModel,
     chatMemoryRounds: fields.chatMemoryRounds,
     chatImageLimit: fields.chatImageLimit,
+    eventsRefreshSec: fields.eventsRefreshSec,
     font: fields.font,
     animationWeights: fields.animationWeights,
   };

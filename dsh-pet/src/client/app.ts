@@ -20,6 +20,8 @@ import { registerPetChatTab, openPetChatTab } from './chat/register.ts';
 import { PET_CHAT_COMMAND_ID, registerPetChatShortcut } from './chat/shortcut.ts';
 import { dicts as chatDicts, NS as CHAT_NS } from './chat/locales/index.ts';
 import { registerPetCardShortcuts } from './pet/card/shortcut.ts';
+import { installPresenceReporter } from './presence.ts';
+import { ROUTE_PATH } from '../shared/constants.ts';
 import type * as ReactNS from 'react';
 import type * as PrimitivesNS from '@deepseek-ai/dsh-client-ui-primitives';
 
@@ -72,6 +74,22 @@ export function makeFactory(): (require: (mod: string) => any) => any {
     const inject = ['slots', 'locale', 'connection', 'remote', 'remote.commands', 'commandUi'];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DSH 注入的 ctx（locale/slots/webServer 等 service 无静态类型）
     function apply(ctx: any) {
+      // 可见性心跳：页面最小化/切走时宿主暂停自动碎碎念与梦话，回来立刻恢复。
+      // 只上报、不参与渲染；失败静默（宿主按 TTL 过期处理）。
+      ctx.effect(
+        () =>
+          installPresenceReporter({
+            post: (body, keepalive) => {
+              void fetch(ROUTE_PATH + '/presence', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+                keepalive,
+              }).catch(() => {});
+            },
+          }),
+        'dsh-pet: presence',
+      );
       // 设置页文案字典。
       ctx.effect(() => ctx.locale.register(NS, dicts), 'dsh-pet: dictionaries');
       const t = ctx.locale.bind(NS);

@@ -310,6 +310,14 @@ export const es: Record<Key, string> = {
   chatImageLimitHint:
     'Cuántos memes como máximo se listan al modelo durante el chat ("los primeros N" = los N que escribiste primero en la configuración; mueve al frente los que quieras enviar). Esa lista completa se adjunta a cada mensaje y los tokens crecen de forma lineal con la cantidad, así que una lista larga es puro gasto; limitarla a los primeros N hace que el modelo elija solo entre esos. 0 = sin límite (enviar todo). Valor integrado predeterminado: 10. Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo). Solo afecta a la selección de imágenes del chat: un susurro lleva solo el meme que sacó.',
   invalidChatImageLimit: 'Revisa el límite de imágenes del chat: debe ser un número ≥ 0 (0 = sin límite).',
+  whisperPeriod: 'Intervalo de susurros (segundos)',
+  whisperPeriodHint:
+    'Cada cuánto habla solo (segundos), por defecto 300. Se omite cuando la página está minimizada u oculta, sin llamar al modelo; los susurros manuales no se ven afectados. Valor global para todas las mascotas (un pet pack puede sobrescribirlo en su archivo de tipo).',
+  invalidWhisperPeriod: 'Revisa el intervalo de susurros: debe ser un número de segundos > 0 (por defecto 300).',
+  sleepTalkPeriod: 'Intervalo de habla dormida (segundos)',
+  sleepTalkPeriodHint:
+    'Cada cuánto murmura mientras duerme (segundos), por defecto 60; solo dormido. También se omite con la página minimizada u oculta. Valor global para todas las mascotas (un pet pack puede sobrescribirlo en su archivo de tipo).',
+  invalidSleepTalkPeriod: 'Revisa el intervalo de habla dormida: debe ser un número de segundos > 0 (por defecto 60).',
   notifyTest: 'Probar notificación',
   notifyTestOk: 'Notificación de prueba enviada; mírala abajo a la derecha del escritorio.',
   notifyDenyUnsupported: 'Este entorno no admite notificaciones del sistema (no hay API Notification).',

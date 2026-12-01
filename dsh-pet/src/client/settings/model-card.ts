@@ -1,8 +1,9 @@
 /**
  * 「AI 模型与对话上下文」卡：碎碎念 / 对话各自的模型（条目级），对话历史条数与配图张数上限（全局默认），
- * 以及三个与对话相关的开关（碎碎念配图 / 对话配图 / 对话动作联动）。
+ * 碎碎念 / 梦话周期（全局默认，秒），以及三个与对话相关的开关（碎碎念配图 / 对话配图 / 对话动作联动）。
  * 长期记忆的实现选择与它的连接参数在 ./memory-card，不在这张卡里。
  * 都与全局开关同语义：只改本地状态，随「保存」整包写入；宿主生成时优先用模型，失败自动回落。
+ * 周期是整段 eventsRefreshSec 的一部分：卡里只露 whisper / sleepTalk，balance 由 settings 状态原样带回。
  * 候选清单拉取失败只在这里提示一行，不阻塞已有配置值的显示与保存。
  * @module dsh-pet/src/client/settings/model-card
  */
@@ -51,6 +52,14 @@ export interface ModelCardProps {
   onChatMemoryChange: (value: number) => void;
   /** 改对话配图张数上限。 */
   onChatImageLimitChange: (value: number) => void;
+  /** 碎碎念周期（秒）：到点自动说一句；不可见时跳过。 */
+  whisperPeriod: number;
+  /** 梦话周期（秒）：仅睡觉时生效；不可见时跳过。 */
+  sleepTalkPeriod: number;
+  /** 改碎碎念周期。 */
+  onWhisperPeriodChange: (value: number) => void;
+  /** 改梦话周期。 */
+  onSleepTalkPeriodChange: (value: number) => void;
   /** 三个对话开关的当前值。 */
   values: ChatFlagValues;
   /** 某个对话开关被切换。 */
@@ -75,10 +84,10 @@ export function makeModelCard(
     const { busy, catalog, failed } = props;
 
     /** 「全局默认」的数字格：标签与问号在上、数字输入在下。 */
-    const numField = (label: string, value: number, setter: (v: number) => void) =>
+    const numField = (label: string, value: number, setter: (v: number) => void, min = '0') =>
       field(
         t(label),
-        h('input', numberInputProps(value, setter, { step: '1', min: '0', disabled: busy })),
+        h('input', numberInputProps(value, setter, { step: '1', min, disabled: busy })),
         t(label + 'Hint'),
       );
 
@@ -119,6 +128,14 @@ export function makeModelCard(
           children: [
             numField('chatMemory', props.chatMemory, props.onChatMemoryChange),
             numField('chatImageLimit', props.chatImageLimit, props.onChatImageLimitChange),
+          ],
+        }),
+        // 周期单独一行（grid2）：两个说明都比较长，挤在四列里会互相压。
+        h('div', {
+          className: 'dsh-pet-cfg__grid2',
+          children: [
+            numField('whisperPeriod', props.whisperPeriod, props.onWhisperPeriodChange, '1'),
+            numField('sleepTalkPeriod', props.sleepTalkPeriod, props.onSleepTalkPeriodChange, '1'),
           ],
         }),
         h('div', {

@@ -241,6 +241,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       chatModel: { provider: '', model: '' },
       chatMemoryRounds: 5,
       chatImageLimit: 10,
+      eventsRefreshSec: { balance: 1800, whisper: 300, sleepTalk: 60 },
       font: {},
       animationWeights: { idle: 10, turn: 5, move: 5 },
     } as unknown as SaveFields;
@@ -255,6 +256,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'clickSoundEnabled',
       'confineToScreen',
       'environmentCity',
+      'eventsRefreshSec',
       'font',
       'memory',
       'menu',
@@ -291,10 +293,12 @@ describe('buildSaveBody —— 请求体字段', () => {
       chatModel: { provider: '', model: '' },
       chatMemoryRounds: 0,
       chatImageLimit: 3,
+      eventsRefreshSec: { balance: 1800, whisper: 300, sleepTalk: 60 },
       font: { size: 20 },
     } as unknown as SaveFields;
     const body = buildSaveBody(fields);
     assert.equal(body.chatMemoryRounds, 0);
+    assert.deepEqual(body.eventsRefreshSec, { balance: 1800, whisper: 300, sleepTalk: 60 });
     assert.deepEqual(body.physics, { gravity: 3 });
     assert.equal(body.notificationsEnabled, false);
   });

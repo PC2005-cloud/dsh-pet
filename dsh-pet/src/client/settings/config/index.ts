@@ -7,6 +7,7 @@ export {
   type ConfigEntry,
   type MainConfigPatch,
   type MergedConfig,
+  type RefreshPeriods,
   readConfigEntries,
   readMainConfig,
 } from './read.ts';

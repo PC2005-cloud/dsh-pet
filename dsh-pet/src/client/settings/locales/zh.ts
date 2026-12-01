@@ -283,6 +283,14 @@ export const zh = {
   chatImageLimitHint:
     '对话时发给模型的表情包清单最多几张（「前 N 张」= 配置里写在前面的那 N 条，想让哪几张优先被发出去就把顺序往前挪）。整张清单是每条消息都要附的，token 随张数线性增长——张数一多就是纯烧钱，限制成前 N 张，模型只从这几张里挑。0 = 不限制（全部发）。内置默认 10。全局默认，所有宠物共用（pet pack 可在自己种类文件里覆盖）。只影响对话选图：碎碎念只带抽中的那一张。',
   invalidChatImageLimit: '请检查对话配图张数上限：需为 ≥ 0 的数字（0 = 不限制）。',
+  whisperPeriod: '碎碎念周期（秒）',
+  whisperPeriodHint:
+    '自动碎碎念的间隔（秒），默认 300。页面最小化/不可见时会跳过，不产生模型调用；手动碎碎念不受影响。全局默认，所有宠物共用（pet pack 可在种类文件里覆盖）。',
+  invalidWhisperPeriod: '请检查碎碎念周期：需为 > 0 的秒数（默认 300）。',
+  sleepTalkPeriod: '梦话周期（秒）',
+  sleepTalkPeriodHint:
+    '睡觉时说梦话的间隔（秒），默认 60；只在睡着时生效。页面最小化/不可见时同样跳过。全局默认，所有宠物共用（pet pack 可在种类文件里覆盖）。',
+  invalidSleepTalkPeriod: '请检查梦话周期：需为 > 0 的秒数（默认 60）。',
   notifyTest: '测试弹窗',
   notifyTestOk: '测试通知已发送，请查看桌面右下角。',
   notifyDenyUnsupported: '当前环境不支持系统通知（浏览器无 Notification API）。',

@@ -524,9 +524,35 @@ async function pollStateOnce() {
   }
 }
 
+/** 桌面窗的可见性上报：窗口隐藏/最小化时让宿主暂停碎碎念与梦话。
+ *  每个桌面窗一个随机 client id；多个宠物窗各自上报，任一可见即视为桌面端有人看。 */
+const PRESENCE_CLIENT = 'desktop-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+function reportPresence(visible, keepalive) {
+  try {
+    void fetch(BASE + '/presence', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client: PRESENCE_CLIENT, surface: 'desktop', visible }),
+      keepalive: keepalive === true,
+    }).catch(() => {});
+  } catch {
+    /* 网络失败静默：宿主按 TTL 过期处理，不打断渲染 */
+  }
+}
+
+function startPresence() {
+  const visibleNow = () => document.visibilityState !== 'hidden';
+  reportPresence(visibleNow());
+  document.addEventListener('visibilitychange', () => reportPresence(visibleNow()));
+  window.addEventListener('pagehide', () => reportPresence(false, true));
+  setInterval(() => reportPresence(visibleNow()), 30000);
+}
+
 function startLoops() {
   if (loopsStarted) return;
   loopsStarted = true;
+  startPresence();
 
   // 语音状态一变就重绘气泡：转圈 → 喇叭（或退回无角标）要立刻反映出来，
   // 不能等到下一条消息把气泡重画。桌面端没有 react，只能靠订阅手动重绘。

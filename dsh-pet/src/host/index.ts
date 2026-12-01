@@ -60,6 +60,7 @@ export function apply(ctx: any): void {
     state,
     playback,
     workStatus,
+    presence,
     EXTERNAL_WORK_SESSION,
     nextExternalWorkSeq,
   } = setup;
@@ -240,6 +241,7 @@ export function apply(ctx: any): void {
     sleep,
     standaloneAiPolicy,
     whisperPeriodSec,
+    presence,
   });
 
   registerPetCommand({ ctx, effectivePetList, petDisplayName, resolveActivePetId, setActivePetId });
