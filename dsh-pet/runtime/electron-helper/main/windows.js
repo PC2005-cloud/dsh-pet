@@ -7,7 +7,7 @@
  * @module dsh-pet/runtime/electron-helper/main/windows
  */
 const path = require('node:path');
-const { pointerZone, decideWindowIgnore, leavesBody } = require('../pointer-target.js');
+const { pointerZone, decideWindowIgnore, leavesBody, computeLinuxInputRects } = require('../pointer-target.js');
 const { applySkipTaskbar } = require('../x11-taskbar.js');
 const { TOPMOST_WATCHDOG_ENABLED, TOPMOST_WATCHDOG_TICK_MS } = require('../topmost-watchdog.js');
 const { TASKBAR_WATCHDOG_TICK_MS, shouldRunTaskbarWatchdog } = require('../taskbar-watchdog.js');
@@ -22,6 +22,7 @@ const POINTER_POLL_MS = 60;
  * @param deps.screen - Electron screen（逐屏几何）。
  * @param deps.buildDeskGeometry - desktop-geometry.js 的纯函数（屏幕列表 → 几何）。
  * @param deps.dpi - DPI/指针能力（petScale 与 currentPointer）。
+ * @param deps.linuxPointer - Linux X11 指针与输入形状提供者；其它平台传 null。
  * @param deps.helperDir - runtime/electron-helper 的绝对目录（index.html、preload.js、图标都在里面）。
  * @param deps.isBridge - 是否 bridge 模式（渲染端据此切换协议地址）。
  * @param deps.openTarget - 菜单首项的去向（desktop 唤起应用 / standalone 本机设置页 / web 站点）。
@@ -35,6 +36,7 @@ function createWindows({
   screen,
   buildDeskGeometry,
   dpi,
+  linuxPointer = null,
   helperDir,
   isBridge,
   openTarget,
@@ -47,6 +49,10 @@ function createWindows({
   const windows = new Map();
   /** win.id -> 上一次请求的内容区矩形（"x,y,w,h"）：pet:set-bounds 的去重基准 */
   const lastRequestedBounds = new Map();
+  /** win.id -> 最近一次设定给窗口的内容区矩形（异步 setContentBounds 尚未回读前供 ShapeInput 即时换算） */
+  const winBounds = new Map();
+  /** win.id -> 上一次已生效的 X11 ShapeInput 矩形签名 */
+  const lastShapeKey = new Map();
   /** win.id -> 渲染端上报的窗口余量 `{ l, t }`：上边距按气泡加高后余量不再四边相等，命中区不能按宽反推 */
   const winMargins = new Map();
   /** 每窗口当前穿透状态的镜像（Electron 没有取值 API）：所有翻转都经 setWindowIgnore */
@@ -63,6 +69,8 @@ function createWindows({
   const petStates = new Map();
   /** 冒烟期间暂停兜底泵：它按真实光标翻转，会干扰冒烟对渲染端通道的断言 */
   let pointerFallbackPaused = false;
+  /** X 服务端不支持 SHAPE 扩展或连接不可用时置真，回退原生穿透逻辑 */
+  let linuxShapeDisabled = false;
 
   /** 碰撞站场最多每 16ms 广播一次，位置仍由 IPC 逐帧立即提交。 */
   let petStateTimer = null;
@@ -94,10 +102,53 @@ function createWindows({
     petStateTimer.unref?.();
   }
 
+  /** 读取 Linux/X11 窗口 XID；非 Linux 或原生 Wayland 小序号（< 0x100000）返回 0。 */
+  function readWindowXid(win) {
+    if (process.platform !== 'linux' || !win || win.isDestroyed()) return 0;
+    const handle = win.getNativeWindowHandle?.();
+    if (!Buffer.isBuffer(handle) || handle.length < 4) return 0;
+    const xid = handle.readUInt32LE(0);
+    return xid >= 0x100000 ? xid : 0;
+  }
+
+  /** Linux/XWayland：把 X11 ShapeInput 裁剪为「本体命中盒 + 控件矩形」；reset 清签名供下一拍 60ms 兜住异步 Configure 重置。 */
+  function syncWindowShape(win, options = {}) {
+    if (!win || win.isDestroyed()) return;
+    if (options.bounds) winBounds.set(win.id, options.bounds);
+    if (options.reset) lastShapeKey.delete(win.id);
+    const xid = readWindowXid(win);
+    if (!linuxPointer?.setInputShape || linuxShapeDisabled || !xid) return;
+    const bounds = winBounds.get(win.id) || win.getContentBounds?.() || win.getBounds();
+    const scale = Number((screen.getDisplayMatching?.(bounds) || screen.getPrimaryDisplay?.())?.scaleFactor) || 1;
+    const [margins, input, busy] = [winMargins.get(win.id), inputRegions.get(win.id), !!inputBusy.get(win.id)];
+    const rects = computeLinuxInputRects(bounds, { margins, input, scale, busy });
+    if (rects.length === 0) return;
+    const key = rects.map((r) => `${r.x},${r.y},${r.width},${r.height}`).join(';');
+    if (lastShapeKey.get(win.id) === key) return;
+    if (!options.reset) lastShapeKey.set(win.id, key);
+    void linuxPointer.setInputShape(xid, rects).then((ok) => {
+      if (ok) return;
+      lastShapeKey.delete(win.id);
+      if (linuxShapeDisabled) return;
+      linuxShapeDisabled = true;
+      if (!win.isDestroyed()) setWindowIgnore(win, windowIgnore.get(win.id) !== false);
+    });
+  }
+
+  /** Linux 专用：窗口映射后及失焦时重申置顶，不动全局看门狗以免打断 Windows 全屏应用。 */
+  function reassertLinuxTopmost(win) {
+    if (process.platform !== 'linux' || pointerFallbackPaused || !win || win.isDestroyed() || !win.isVisible()) return;
+    win.setAlwaysOnTop(true, topmostLevel(process.platform));
+  }
+
   /** 翻转整窗穿透的唯一出口：状态与镜像永远一起更新（穿透期间保留 forward）。 */
   function setWindowIgnore(win, ignore) {
-    win.setIgnoreMouseEvents(ignore, { forward: true });
     windowIgnore.set(win.id, ignore);
+    if (linuxPointer?.setInputShape && !linuxShapeDisabled && readWindowXid(win) > 0) {
+      syncWindowShape(win);
+      return;
+    }
+    win.setIgnoreMouseEvents(ignore, { forward: true });
   }
 
   /** 桌面几何：逐屏工作区、外接矩形、主屏下标；边界判定必须走 areas 的并集而不是 hull。 */
@@ -193,6 +244,7 @@ function createWindows({
       if (pointerFallbackPaused || win.isDestroyed()) return;
       const bounds = win.getBounds();
       if (bounds.width < 8 || bounds.height < 8) return; // 尺寸还没落定（首帧上报前）
+      if (!lastShapeKey.has(win.id)) syncWindowShape(win);
       const ignoring = windowIgnore.get(win.id) !== false;
       const busy = inputBusy.get(win.id) === true;
       const point = dpi.currentPointer();
@@ -276,7 +328,22 @@ function createWindows({
     // 页面级缩放与渲染端 CONFIG.scale 同源；show:false 的窗口 zoomFactor 不生效，须加载后设置
     win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(scale));
     setWindowIgnore(win, true);
-    win.on('show', () => keepOffTaskbar(win));
+    const resyncShape = () => syncWindowShape(win, { reset: true });
+    const resyncAndTopmost = () => {
+      resyncShape();
+      reassertLinuxTopmost(win);
+    };
+    win.on('show', () => {
+      keepOffTaskbar(win);
+      resyncAndTopmost();
+    });
+    win.on('blur', resyncAndTopmost);
+    win.on('restore', resyncAndTopmost);
+    if (readWindowXid(win) > 0) {
+      win.on('move', resyncShape);
+      win.on('resize', resyncShape);
+      win.on('focus', resyncShape);
+    }
     win.once('ready-to-show', () => {
       keepOffTaskbar(win);
       win.showInactive();
@@ -296,6 +363,8 @@ function createWindows({
       petStates.delete(pet.id);
       broadcastPetStates();
       lastRequestedBounds.delete(win.id);
+      winBounds.delete(win.id);
+      lastShapeKey.delete(win.id);
       winMargins.delete(win.id);
       windowIgnore.delete(win.id);
       inputBusy.delete(win.id);
@@ -372,6 +441,7 @@ function createWindows({
     closeAll: closeAllPetWindows,
     geometry: deskGeometry,
     setWindowIgnore,
+    syncWindowShape,
     updatePetState,
     broadcastPetStates,
     keepOffTaskbar,

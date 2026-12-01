@@ -31,9 +31,11 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     // 跨缩放屏的 DIP↔物理往返有向外取整与原点舍入，读回值永远不等于设定值，去重就永远不生效。
     const rect = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
     const key = rect.x + ',' + rect.y + ',' + rect.width + ',' + rect.height;
+    let boundsChanged = false;
     if (petWindows.state.lastRequestedBounds.get(win.id) !== key) {
       petWindows.state.lastRequestedBounds.set(win.id, key);
       win.setContentBounds(rect, false);
+      boundsChanged = true;
     }
     // 窗口原点到本体原点的距离（左/上）：命中区判定的依据。它不再恒等于余量——窗口被系统钳回
     // 工作区后本体在窗口内的偏移变大，右侧只剩「窗口宽 − 本体宽 − 左偏移」，一并算出并记下。
@@ -43,6 +45,8 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     if (Number.isFinite(ml) && Number.isFinite(mt) && Number.isFinite(bodyWidth)) {
       petWindows.state.winMargins.set(win.id, { l: ml, t: mt, r: rect.width - ml - bodyWidth });
     }
+    // Electron 43 在 X11 上每次变更 bounds 都会把窗口输入区重置回整窗，须清签名重刷 ShapeInput
+    petWindows.syncWindowShape?.(win, { bounds: rect, reset: boundsChanged });
     // 碰撞站场的位置必须用包围盒左上角（渲染端显式上报 boxX/boxY）：窗口坐标 = 包围盒 − margin，
     // 直接拿窗口坐标会让跨窗检测整体错位。
     const petId = [...petWindows.state.windows.keys()].find((id) => petWindows.state.windows.get(id) === win);
@@ -110,6 +114,7 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
     petWindows.state.inputBusy.set(win.id, !!busy);
+    petWindows.syncWindowShape?.(win);
   });
 
   ipcMain.on('pet:input-regions', (event, input) => {
@@ -119,6 +124,7 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
       (r) => r && [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0,
     );
     petWindows.state.inputRegions.set(win.id, { dragging: input.dragging === true, rects });
+    petWindows.syncWindowShape?.(win);
   });
 
   // 文本输入框拿到 DOM 焦点不等于窗口拿到键盘焦点：窗口是 showInactive 显示的，从不主动请求焦点，

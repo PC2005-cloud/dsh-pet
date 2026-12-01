@@ -172,3 +172,20 @@ describe('守卫：dpi-linearization.js 必须在发布必需清单里', () => {
     );
   });
 });
+
+test('createDpi.dpiProbeArgs：透传主进程的 --ozone-platform 与 --no-sandbox，未指定时不注入多余开关', () => {
+  const { createDpi } = require(helper + 'main/dpi.js');
+  const screen = { getPrimaryDisplay: () => ({ scaleFactor: 1 }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) };
+  const base = { screen, mainPath: '/m.js', linuxPointer: null, dpiProbe: true, dpiMark: 'm:', forceDsf: '0' };
+  const probeArgs = (sw: Record<string, string | boolean>): string[] => {
+    const getSwitchValue = (k: string) => (typeof sw[k] === 'string' ? sw[k] : '');
+    const commandLine = { hasSwitch: (k: string) => Boolean(sw[k]), getSwitchValue, appendSwitch: () => {} };
+    return createDpi({ app: { getPath: () => '/nonexistent-dsh-pet-test', commandLine }, ...base }).dpiProbeArgs();
+  };
+  assert.deepEqual(probeArgs({ 'ozone-platform': 'x11' }), ['--ozone-platform=x11']);
+  assert.deepEqual(probeArgs({ 'no-sandbox': true, 'ozone-platform': 'x11' }), [
+    '--no-sandbox',
+    '--ozone-platform=x11',
+  ]);
+  assert.deepEqual(probeArgs({}), []);
+});

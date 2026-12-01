@@ -12,9 +12,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-/** X11 协议里屏幕根的 QueryPointer 请求（opcode 38） */
+/** X11 核心与 SHAPE 扩展请求常量 */
 const QUERY_POINTER = 38;
-/** QueryPointer 应答固定 32 字节 */
+const QUERY_EXTENSION = 98;
+const SHAPE_RECTANGLES = 1;
+const SHAPE_SET = 0;
+const SHAPE_INPUT = 2;
+/** X11 固定应答/错误包长度（32 字节） */
 const REPLY_BYTES = 32;
 
 /**
@@ -24,6 +28,39 @@ const REPLY_BYTES = 32;
 const CONNECT_TIMEOUT_MS = 500;
 const HANDSHAKE_TIMEOUT_MS = 1000;
 const QUERY_TIMEOUT_MS = 500;
+
+/** 构造 X11 QueryExtension 请求报文（opcode 98，按 4 字节对齐）。 */
+function buildQueryExtensionReq(name) {
+  const body = Buffer.from(name, 'latin1');
+  const pad = (4 - (body.length % 4)) % 4;
+  const req = Buffer.alloc(8 + body.length + pad);
+  req[0] = QUERY_EXTENSION;
+  req.writeUInt16LE(req.length / 4, 2);
+  req.writeUInt16LE(body.length, 4);
+  body.copy(req, 8);
+  return req;
+}
+
+/** 构造 XShape ShapeRectangles 请求报文（写 ShapeInput=2，坐标夹取到 16 位整数）。 */
+function buildShapeInputReq(shapeMajor, xid, rects) {
+  const list = Array.isArray(rects) ? rects : [];
+  const req = Buffer.alloc(16 + list.length * 8);
+  req[0] = shapeMajor;
+  req[1] = SHAPE_RECTANGLES;
+  req.writeUInt16LE(4 + list.length * 2, 2);
+  req[4] = SHAPE_SET;
+  req[5] = SHAPE_INPUT;
+  req.writeUInt32LE(xid >>> 0, 8);
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    const off = 16 + i * 8;
+    req.writeInt16LE(Math.max(-32768, Math.min(32767, Math.trunc(r.x))), off);
+    req.writeInt16LE(Math.max(-32768, Math.min(32767, Math.trunc(r.y))), off + 2);
+    req.writeUInt16LE(Math.max(0, Math.min(65535, Math.trunc(r.width))), off + 4);
+    req.writeUInt16LE(Math.max(0, Math.min(65535, Math.trunc(r.height))), off + 6);
+  }
+  return req;
+}
 
 /** 从 Xauthority 里取本 display 的 MIT-MAGIC-COOKIE-1；没有则返回 null（匿名连接） */
 function readCookie(display) {
@@ -176,18 +213,40 @@ function handshake(display) {
   );
 }
 
+/** 握手后查询一次 SHAPE 扩展主操作码（0 表示服务端不支持）。 */
+function queryShapeMajor(s) {
+  return new Promise((resolve, reject) => {
+    let buf = Buffer.alloc(0);
+    const done = (fn) => (clearTimeout(timeout), s.off('data', onData), s.off('error', onError), fn());
+    const onData = (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      if (buf.length < REPLY_BYTES) return;
+      done(() => resolve({ major: buf[0] === 1 && buf[8] === 1 ? buf[9] : 0, rest: buf.subarray(REPLY_BYTES) }));
+    };
+    const onError = (err) => done(() => (s.destroy(), reject(err)));
+    const timeout = setTimeout(() => onError(new Error('X11 SHAPE query timeout')), HANDSHAKE_TIMEOUT_MS);
+    timeout.unref?.();
+    s.on('data', onData);
+    s.on('error', onError);
+    s.write(buildQueryExtensionReq('SHAPE'));
+  });
+}
+
 /**
- * 创建一个轮询式的指针提供者。
+ * 创建一个轮询式的指针提供者（同时承载同连接的 XShape 输入裁剪）。
  *
  * @param options.intervalMs - 查询间隔（默认 60ms）。
  * @param options.display - X display（默认取 DISPLAY）。
- * @returns get 返回最近一次成功查询的坐标（物理像素，尚未成功过为 null），以及 start/stop/probe。
+ * @returns get/start/stop/probe 与 setInputShape。
  */
 function createLinuxPointer(options = {}) {
   const intervalMs = options.intervalMs ?? 60;
   const display = options.display || process.env.DISPLAY || ':0';
+  const desiredShapes = new Map();
   let socket = null;
   let root = 0;
+  let shapeMajor = null;
+  let ensuring = null;
   let pending = null; // 当前 QueryPointer 应答的 resolver
   let buffer = Buffer.alloc(0);
   let last = null;
@@ -202,6 +261,8 @@ function createLinuxPointer(options = {}) {
     }
     socket = null;
     root = 0;
+    shapeMajor = null;
+    ensuring = null;
     buffer = Buffer.alloc(0);
     if (pending) {
       pending.reject(new Error('connection reset'));
@@ -211,31 +272,44 @@ function createLinuxPointer(options = {}) {
 
   function ensure() {
     if (socket) return Promise.resolve();
-    return handshake(display).then(({ socket: s, root: r }) => {
-      socket = s;
-      root = r;
-      buffer = Buffer.alloc(0);
-      // 进程存活由 Electron 的窗口/托盘决定，指针连接只做轮询：不 unref 会把事件循环钉死——
-      // 测试 import main.js 时正是它让测试文件进程永不退出（重连同样走这里，一次调用即覆盖）。
-      s.unref?.();
-      s.on('data', (chunk) => {
-        buffer = Buffer.concat([buffer, chunk]);
-        while (pending && buffer.length >= REPLY_BYTES) {
-          const reply = buffer.subarray(0, REPLY_BYTES);
-          buffer = buffer.subarray(REPLY_BYTES);
-          const resolve = pending.resolve;
-          pending = null;
-          // 应答首字节必须是 1（Reply），否则说明协议已经错位
-          if (reply[0] !== 1) {
-            resolve(null);
-            continue;
+    if (ensuring) return ensuring;
+    // 进程存活由 Electron 窗口/托盘决定：握手成功立即 unref，防止轮询连接钉住测试事件循环
+    const ready = handshake(display).then(
+      ({ socket: s, root: r }) => (s.unref?.(), queryShapeMajor(s).then((e) => ({ s, r, ...e }))),
+    );
+    ensuring = ready
+      .then(({ s, r, major, rest }) => {
+        if (stopped) return (s.destroy(), Promise.reject(new Error('stopped')));
+        socket = s;
+        root = r;
+        shapeMajor = major;
+        buffer = rest;
+        s.on('data', (chunk) => {
+          buffer = Buffer.concat([buffer, chunk]);
+          while (buffer.length >= REPLY_BYTES) {
+            // 单向 ShapeRectangles 若遇窗口销毁返回异步 Error 包，直接丢弃防错位
+            if (buffer[0] !== 1) {
+              buffer = buffer.subarray(REPLY_BYTES);
+              continue;
+            }
+            if (!pending) break;
+            const reply = buffer.subarray(0, REPLY_BYTES);
+            buffer = buffer.subarray(REPLY_BYTES);
+            const resolve = pending.resolve;
+            pending = null;
+            resolve({ x: reply.readInt16LE(16), y: reply.readInt16LE(18) });
           }
-          resolve({ x: reply.readInt16LE(16), y: reply.readInt16LE(18) });
+        });
+        s.on('error', reset);
+        s.on('close', reset);
+        if (shapeMajor > 0) {
+          for (const [xid, rects] of desiredShapes) s.write(buildShapeInputReq(shapeMajor, xid, rects));
         }
+      })
+      .finally(() => {
+        ensuring = null;
       });
-      s.on('error', reset);
-      s.on('close', reset);
-    });
+    return ensuring;
   }
 
   function query() {
@@ -293,9 +367,21 @@ function createLinuxPointer(options = {}) {
     },
     stop() {
       stopped = true;
+      desiredShapes.clear();
       if (timer !== null) clearInterval(timer);
       timer = null;
       reset();
+    },
+    setInputShape(xid, rects) {
+      if (stopped || !(xid > 0)) return Promise.resolve(false);
+      desiredShapes.set(xid, rects);
+      if (socket && shapeMajor !== null) {
+        if (shapeMajor > 0) socket.write(buildShapeInputReq(shapeMajor, xid, rects));
+        return Promise.resolve(shapeMajor > 0);
+      }
+      return ensure()
+        .then(() => Boolean(socket && shapeMajor > 0))
+        .catch(() => false);
     },
     /** 单次查询（自检/测试用） */
     probe: () =>
@@ -333,7 +419,7 @@ function createLinuxPointer(options = {}) {
 }
 
 // handshake 供 x11-taskbar.js 复用同一条连接与认证实现（不复制第二份）
-module.exports = { createLinuxPointer, handshake, parseRoot };
+module.exports = { createLinuxPointer, handshake, parseRoot, buildQueryExtensionReq, buildShapeInputReq };
 
 if (require.main === module) {
   createLinuxPointer()

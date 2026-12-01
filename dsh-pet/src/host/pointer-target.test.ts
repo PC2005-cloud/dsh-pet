@@ -32,6 +32,7 @@ const {
   pointerZone,
   decideWindowIgnore,
   leavesBody,
+  computeLinuxInputRects,
 } = require(helper + 'pointer-target.js');
 
 /** 包内文件源码（守卫用；相对 src/host/ 解析） */
@@ -392,5 +393,34 @@ describe('守卫：渲染端的输入租约必须在位（helper 随包发行，
     const preload = readSource(helper + 'preload.js');
     assert.ok(/setInputBusy\(busy\)/.test(preload), 'preload 必须有 setInputBusy');
     assert.ok(/'pet:input-busy'/.test(preload), 'IPC 频道名必须与 main.js 一致');
+  });
+});
+
+describe('computeLinuxInputRects —— Linux/XWayland 局部 ShapeInput 物理矩形裁剪', () => {
+  test('常态、工作区钳制偏移、控件并集、拖拽整窗与高分屏夹取', () => {
+    const h = spriteHitRect({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+    const [x, y] = [Math.floor(h.left), Math.floor(h.top)];
+    const body = { x, y, width: Math.ceil(h.right) - x, height: Math.ceil(h.bottom) - y };
+    assert.deepEqual(computeLinuxInputRects(bounds), [body]);
+    const edge = { x: 1040, y: 258, width: 880, height: 782 };
+    const [clamped] = computeLinuxInputRects(edge, { margins: { l: 416, t: 524.5, r: 24 } });
+    assert.deepEqual([clamped.x, clamped.x + clamped.width], [553, 719]);
+    const m1 = { x: 10, y: 12, width: 150, height: 200 };
+    const [c1, c2] = computeLinuxInputRects(bounds, {
+      input: { dragging: false, rects: [m1, { ...m1, x: 164 }] },
+      busy: true,
+    }).slice(1);
+    assert.deepEqual(c1, { x: 4, y: 6, width: 162, height: 212 });
+    assert.deepEqual(c2, { x: 158, y: 6, width: 162, height: 212 });
+    assert.ok(c1!.x + c1!.width >= 162 && c2!.x <= 162, '4px 级联缝隙必须落在连通输入区内');
+
+    const full = [{ x: 0, y: 0, width: bounds.width, height: bounds.height }];
+    assert.deepEqual(computeLinuxInputRects(bounds, { input: { dragging: true, rects: [] }, busy: true }), full);
+    assert.deepEqual(computeLinuxInputRects(bounds, { input: { dragging: true, rects: [] }, busy: false }), [body]);
+    assert.deepEqual(computeLinuxInputRects(bounds, { busy: true }), full);
+    const small = { x: 0, y: 0, width: 600, height: 482 };
+    const over = { dragging: false, rects: [{ x: 2, y: 3, width: 9999, height: 80 }] };
+    const [, scaled] = computeLinuxInputRects(small, { input: over, scale: 2, busy: true });
+    assert.deepEqual(scaled, { x: 0, y: 0, width: 1200, height: 178 });
   });
 });

@@ -215,6 +215,7 @@ const petWindows = createWindows({
   screen,
   buildDeskGeometry,
   dpi,
+  linuxPointer,
   helperDir: __dirname,
   isBridge: BRIDGE,
   openTarget: OPEN_TARGET,

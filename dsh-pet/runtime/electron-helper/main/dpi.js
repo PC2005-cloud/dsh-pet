@@ -91,7 +91,12 @@ function createDpi({ app, screen, mainPath, linuxPointer, dpiProbe, dpiMark, for
    * 子进程一启动就 0x80000003，主进程活着、缓存却永远写不出来，每次开机都要白探一次。
    */
   function dpiProbeArgs() {
-    return app.commandLine.hasSwitch('no-sandbox') ? ['--no-sandbox'] : [];
+    const args = [];
+    if (app.commandLine.hasSwitch?.('no-sandbox')) args.push('--no-sandbox');
+    // Wayland 会话下宿主强制主进程走 --ozone-platform=x11，探测子进程必须透传同一后端，否则拿到原生 Wayland 缩放值错位
+    const ozone = app.commandLine.getSwitchValue?.('ozone-platform');
+    if (typeof ozone === 'string' && ozone) args.push('--ozone-platform=' + ozone);
+    return args;
   }
 
   /** 拉起探测子进程读主屏 scaleFactor（同一个 electron + 同一个 main.js，走 dpiProbe 分支） */
@@ -204,6 +209,7 @@ function createDpi({ app, screen, mainPath, linuxPointer, dpiProbe, dpiMark, for
 
   return {
     currentPointer,
+    dpiProbeArgs,
     petScale,
     probePrimaryScale,
     probePrimaryScaleAsync,

@@ -113,6 +113,38 @@ function leavesBody(prevZone, zone) {
   return prevZone === 'body' && zone !== 'body';
 }
 
+/**
+ * 计算 Linux/XWayland 窗口局部的 X11 ShapeInput 物理像素矩形列表（与 spriteHitRect 同源）。
+ * 拖拽或无矩形明细的忙碌态放开为整窗防脱手；常态裁剪为「本体命中盒 + 当前控件矩形」。
+ */
+function computeLinuxInputRects(bounds, { margins, input, scale: displayScale = 1, busy = false } = {}) {
+  if (!bounds || !(bounds.width > 0) || !(bounds.height > 0)) return [];
+  const scale = Number.isFinite(displayScale) && displayScale > 0 ? displayScale : 1;
+  const winW = Math.max(0, Math.round(bounds.width * scale));
+  const winH = Math.max(0, Math.round(bounds.height * scale));
+  if (winW <= 0 || winH <= 0) return [];
+  if (busy && (!input || input.dragging === true)) return [{ x: 0, y: 0, width: winW, height: winH }];
+  const toPhysRect = (left, top, right, bottom) => {
+    const x0 = Math.max(0, Math.min(winW, Math.floor(left * scale)));
+    const y0 = Math.max(0, Math.min(winH, Math.floor(top * scale)));
+    const x1 = Math.max(x0, Math.min(winW, Math.ceil(right * scale)));
+    const y1 = Math.max(y0, Math.min(winH, Math.ceil(bottom * scale)));
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null;
+  };
+  const rects = [];
+  const hit = spriteHitRect({ x: 0, y: 0, width: bounds.width, height: bounds.height }, margins);
+  const bodyRect = toPhysRect(hit.left, hit.top, hit.right, hit.bottom);
+  if (bodyRect) rects.push(bodyRect);
+  // 级联菜单父子列间距 PANEL_GAP=4，控件外扩 6 DIP 使相邻列连成连通域，防滑过缝隙触发 LeaveNotify 误关菜单
+  const pad = 6;
+  for (const r of input?.rects || []) {
+    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    const item = toPhysRect(r.x - pad, r.y - pad, r.x + r.width + pad, r.y + r.height + pad);
+    if (item) rects.push(item);
+  }
+  return rects;
+}
+
 module.exports = {
   HIT_BOX,
   CANVAS_H,
@@ -124,4 +156,5 @@ module.exports = {
   pointerZone,
   decideWindowIgnore,
   leavesBody,
+  computeLinuxInputRects,
 };
