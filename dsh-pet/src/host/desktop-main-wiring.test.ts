@@ -76,6 +76,13 @@ function createFakeElectron(created: Array<{ loaded?: { file: string } }>): unkn
   });
 }
 
+/** 替身 X11 指针：冒烟测试不碰真实 X server；指针自身的行为由 scripts/tests/x11-pointer.test.mjs 覆盖。 */
+function createFakeX11Pointer(): unknown {
+  return {
+    createLinuxPointer: () => ({ get: () => null, start: () => {}, stop: () => {}, probe: async () => null }),
+  };
+}
+
 test('给定一只宠物：主进程会建窗，并加载存在的 index.html', async () => {
   const created: Array<{ loaded?: { file: string } }> = [];
   const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unknown })._load;
@@ -88,6 +95,7 @@ test('给定一只宠物：主进程会建窗，并加载存在的 index.html', 
     ...rest: unknown[]
   ) {
     if (request === 'electron') return createFakeElectron(created);
+    if (request === '../x11-pointer.js') return createFakeX11Pointer();
     return originalLoad.call(this, request, ...rest);
   };
   process.env.DSH_PET_PETS = JSON.stringify([{ id: 'main', size: 462 }]);

@@ -86,3 +86,46 @@ test('X 侧不回应连接 → 限时失败，不把轮询挂住', async () => {
     net.connect = realConnect;
   }
 });
+
+/** 能完成握手的最小替身 socket：收到 setup 后回一条合法应答，并记录 unref 调用。 */
+function fakeX11Socket() {
+  const socket = new EventEmitter();
+  socket.unrefCalls = 0;
+  socket.setTimeout = () => {};
+  // 握手应答：Reply 头（长度字段在偏移 6）+ 合成 setup 体
+  const reply = Buffer.concat([Buffer.alloc(8), setupBody({ root: 0x831 })]);
+  reply[0] = 1;
+  reply.writeUInt16LE((reply.length - 8) / 4, 6);
+  let handshakeReplied = false;
+  socket.write = (chunk, callback) => {
+    // 第一帧是握手 setup；后续 QueryPointer 不需要应答（本用例只关心连接是否 unref）
+    if (!handshakeReplied) {
+      handshakeReplied = true;
+      queueMicrotask(() => socket.emit('data', reply));
+    }
+    (typeof chunk === 'function' ? chunk : callback)?.();
+    return true;
+  };
+  socket.unref = () => {
+    socket.unrefCalls += 1;
+  };
+  socket.destroy = () => socket.emit('close');
+  queueMicrotask(() => socket.emit('connect'));
+  return socket;
+}
+
+test('轮询连接不得钉住事件循环：握手成功后立即 unref', async () => {
+  const realConnect = net.connect;
+  const socket = fakeX11Socket();
+  net.connect = () => socket;
+  try {
+    const pointer = createLinuxPointer({ display: ':0' });
+    pointer.start();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // 旧实现没有 unref：测试 import main.js 时这条连接让测试文件进程永不退出
+    assert.ok(socket.unrefCalls >= 1, 'X11 连接必须 unref，否则事件循环会被一直钉住');
+    pointer.stop();
+  } finally {
+    net.connect = realConnect;
+  }
+});

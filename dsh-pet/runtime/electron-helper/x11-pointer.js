@@ -215,6 +215,9 @@ function createLinuxPointer(options = {}) {
       socket = s;
       root = r;
       buffer = Buffer.alloc(0);
+      // 进程存活由 Electron 的窗口/托盘决定，指针连接只做轮询：不 unref 会把事件循环钉死——
+      // 测试 import main.js 时正是它让测试文件进程永不退出（重连同样走这里，一次调用即覆盖）。
+      s.unref?.();
       s.on('data', (chunk) => {
         buffer = Buffer.concat([buffer, chunk]);
         while (pending && buffer.length >= REPLY_BYTES) {
