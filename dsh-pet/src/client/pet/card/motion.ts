@@ -9,12 +9,13 @@ import { createHaptics, type Haptics } from '../haptics.ts';
 import { canReadMotionSensors, shakeImpulse, subscribeShake, subscribeTilt, tiltGravity } from '../device-tilt.ts';
 import { createPositionFollow, type PositionFollow } from '../motion/position-follow.ts';
 import { createSquashDriver, type SquashDriver } from '../motion/squash.ts';
+import { createTiltDriver, type TiltDriver } from '../motion/tilt.ts';
 import { createWalk, type Walk } from '../motion/walk.ts';
-import { landingSquash, throwVelocity } from '../../../shared/physics.ts';
+import { landingSquash, throwVelocity, uprightTiltDeg } from '../../../shared/physics.ts';
 import type { CardLive } from './live.ts';
 import type { CardStateApi } from './state.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
-import type { PetCollisionSlot } from '../../../shared/physics.ts';
+import type { PetCollisionSlot, GravityVector } from '../../../shared/physics.ts';
 import type { RuntimePet } from '../types.ts';
 import type * as ReactNS from 'react';
 
@@ -99,10 +100,48 @@ export function createCardMotion(rt: CardMotionRuntime) {
     /** 包围盒：与拖拽、飞行共享，谁动谁写回。 */
     const boxRef = useRef<{ x: number; y: number } | null>(null);
 
-    // Q 弹挤压：rAF 句柄与世代号在驱动内部，镜像按当前朝向复原。
+    /** 体感：采样与中性姿态；关掉倾斜时两个都清空，下次再开重新标定。 */
+    const tiltSampleRef = useRef<{ beta: number; gamma: number } | null>(null);
+    const tiltBaselineRef = useRef<{ beta: number; gamma: number } | null>(null);
+
+    /**
+     * 当前重力向量（px/s²）：体感开启且已标定时按传感器倾斜，否则竖直向下。
+     * 飞行积分与「站直」判定共用一处，免得两边各推一遍还推不一致。
+     */
+    const gravityVector = (): GravityVector => {
+      const physics = cfgRef.current.physics;
+      const gravity = physics?.gravity ?? 0;
+      if (physics?.tiltGravity !== true) return { gx: 0, gy: gravity };
+      const sample = tiltSampleRef.current;
+      const baseline = tiltBaselineRef.current;
+      if (sample === null || baseline === null) return { gx: 0, gy: gravity };
+      return tiltGravity(sample, baseline, gravity);
+    };
+
+    /** 站直的角度（°）：头朝重力反方向，屏幕竖直时正好 0°；重力方向变了它也变。 */
+    const uprightDeg = (): number => {
+      const gravity = gravityVector();
+      return uprightTiltDeg(gravity.gx, gravity.gy);
+    };
+
+    // 飞行倾斜：角度的唯一持有者；挤压与换源都读 deg() 拼 transform，停飞后缓动回正。
+    const tiltRef = useRef<TiltDriver | null>(null);
+    // Q 弹挤压：rAF 句柄与世代号在驱动内部，镜像按当前朝向复原，倾斜同步拼进同一串。
     const squashRef = useRef<SquashDriver | null>(null);
-    squashRef.current ??= createSquashDriver({ facing: () => card.facingRef.current });
+    squashRef.current ??= createSquashDriver({
+      facing: () => card.facingRef.current,
+      tiltDeg: () => tiltRef.current?.deg() ?? 0,
+    });
     const squash = squashRef.current;
+    tiltRef.current ??= createTiltDriver({
+      el: () => live.current.ownAnim.frontVideo(),
+      facing: () => card.facingRef.current,
+      // 挤压正在逐帧写同一个属性：让位，由挤压的帧按 tiltDeg() 带上角度。
+      suspended: () => squash.isActive(),
+      // 回正目标是重力反方向，不是屏幕竖直：手机横着拿时「站直」本来就不是 0°。
+      upright: uprightDeg,
+    });
+    const tilt = tiltRef.current;
 
     /** 当前宠物中心的视口 X 坐标。 */
     const currentCenterX = (): number => {
@@ -178,22 +217,13 @@ export function createCardMotion(rt: CardMotionRuntime) {
         // 撞边界：动画与震动各走各的门（震动看硬件，动画看开关、速度门槛与是否正在播）。
         live.current.drag?.playImpact(impact.speed);
       },
-      // 只在常驻（倾斜）模式被读：倾斜没开或还没有采样时退回竖直重力，行为与关掉体感一致。
-      gravity: () => {
-        const physics = cfgRef.current.physics;
-        const gravity = physics?.gravity ?? 0;
-        if (physics?.tiltGravity !== true) return { gx: 0, gy: gravity };
-        const sample = tiltSampleRef.current;
-        const baseline = tiltBaselineRef.current;
-        if (sample === null || baseline === null) return { gx: 0, gy: gravity };
-        return tiltGravity(sample, baseline, gravity);
-      },
+      // 飞行中严格按速度向量歪；已静止则朝站直角收；停飞（落定或被打断）后同样收。
+      onTilt: (vx, vy, resting) => tilt.follow(vx, vy, resting),
+      onStop: () => tilt.rest(),
+      // 只在常驻（倾斜）模式被读；体感没开或还没有标定时退回竖直重力。
+      gravity: gravityVector,
     });
     const flight = flightRef.current;
-
-    /** 体感：采样与中性姿态；关掉倾斜时两个都清空，下次再开重新标定。 */
-    const tiltSampleRef = useRef<{ beta: number; gamma: number } | null>(null);
-    const tiltBaselineRef = useRef<{ beta: number; gamma: number } | null>(null);
 
     /** 从给定左上角与初速起飞；先停弹簧跟随与走位，免得两套运动同时改位置。 */
     const startThrow = (px: number, py: number, vx: number, vy: number): void => {
@@ -330,6 +360,7 @@ export function createCardMotion(rt: CardMotionRuntime) {
     live.current.flight = flight;
     live.current.posFollow = posFollow;
     live.current.squash = squash;
+    live.current.tilt = tilt;
     live.current.center = center;
     live.current.stopMove = stopMove;
 

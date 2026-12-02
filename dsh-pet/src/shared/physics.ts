@@ -36,9 +36,11 @@ export {
   SUBSTEP_MAX,
   SUBSTEP_PX,
   THROW_SPEED_ANCHOR,
+  TILT_RECOVER_HZ,
   TRAIL_KEEP_MS,
 } from './physics/constants.ts';
 export { landingSquash, squashScale } from './physics/squash.ts';
+export { easeTiltDeg, flightTiltDeg, petTransform, uprightTiltDeg } from './physics/tilt.ts';
 export {
   screenOfBox,
   throwBounds,

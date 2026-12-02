@@ -59,19 +59,22 @@ function withFakeFrames(options: { reducedMotion?: boolean } = {}) {
 }
 
 describe('createSquashDriver —— Q 弹挤压', () => {
-  test('逐帧压扁，结束帧复原 origin 与镜像', () => {
+  test('逐帧压扁，结束帧复原镜像且全程不动支点', () => {
     const frames = withFakeFrames();
     try {
       const el = fakeVideo();
       const driver = createSquashDriver({ facing: () => 'right' });
       driver.start(el);
       frames.tick(0);
-      assert.equal(el.style.transformOrigin, 'bottom', '挤压期间以底边为原点');
+      assert.equal(el.style.transformOrigin, '', '不碰支点：始终绕元素中心');
       assert.ok(el.style.transform.includes('scaleY('), '逐帧写纵向缩放');
       assert.ok(el.style.transform.includes('scaleX(-1)'), '朝向是右时要保留镜像');
 
+      frames.tick(50);
+      assert.ok(el.style.transform.includes('translateY('), '压扁时补下移，等价于绕底边压');
+      assert.equal(el.style.transformOrigin, '', '压扁全程不动支点');
+
       frames.tick(10_000); // 远超时长，落到结束帧
-      assert.equal(el.style.transformOrigin, '', 'origin 复原');
       assert.equal(el.style.transform, 'scaleX(-1)', '结束只留镜像');
       assert.equal(frames.queued, 0, '结束后不再排队');
     } finally {
@@ -111,6 +114,23 @@ describe('createSquashDriver —— Q 弹挤压', () => {
       frames.tick(100);
       assert.equal(el.style.transform, frozen);
       assert.equal(frames.queued, 0);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('连压两次、中途 stop 都不动 transform-origin', () => {
+    const frames = withFakeFrames();
+    try {
+      const el = fakeVideo();
+      const driver = createSquashDriver({ facing: () => 'left' });
+      driver.start(el);
+      frames.tick(50);
+      driver.start(el);
+      frames.tick(50);
+      assert.equal(el.style.transformOrigin, '', '第二次挤压也不改支点');
+      driver.stop();
+      assert.equal(el.style.transformOrigin, '', '被打断也不改支点，歪着时不会翻到脚下');
     } finally {
       frames.restore();
     }

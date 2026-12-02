@@ -98,6 +98,9 @@ export const SQ_HARD_SPEED = 1500;
  *  400~1500px/s，映射太保守会让常规甩抛的落地 Q 弹不明显，故底部留底限。 */
 export const SQ_MAX_SQUASH = 0.55;
 
+/** 落定后身体回正的响应（Hz）：飞行段严格贴速度向量、不平滑，只有回正用缓动。 */
+export const TILT_RECOVER_HZ = 18;
+
 /** 抛掷指令的力度锚点：power = 1.0 对应软钳速之前的 1200 px/s（实际初速被压到约 1021 px/s）。 */
 export const THROW_SPEED_ANCHOR = 1200;
 
