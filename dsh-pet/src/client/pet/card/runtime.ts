@@ -270,6 +270,7 @@ export function createCardRuntime(rt: PetRuntime) {
       locked: () => ownAnim.isFrozen(),
       stopMotion: motion.stopMove,
       tryWalk: motion.walk.tryMove,
+      walkTo: motion.walkTo,
     };
     // 七条指令的分派在 cue-effects：这里只把当拍 props 交过去。
     useCueEffects(hub, props);

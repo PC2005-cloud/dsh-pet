@@ -8,6 +8,7 @@
 import { toBalanceState, type BalanceState } from './balance/index.ts';
 import { toWorkStatus, type WorkStatusSnapshot } from './work-status.ts';
 import { ROUTE_PATH } from './constants.ts';
+import { WALK_GAITS, WALK_TARGETS, type WalkGait, type WalkTarget } from './walk-to.ts';
 
 /** 一个叶子：计数器 + 载荷；data 为 null 表示还没有数据，消费端跳过。 */
 export interface StateLeaf {
@@ -117,7 +118,7 @@ export function takeChanged(s: PollState, baseline: Record<string, number>): Sta
 export type SectionLeafName = 'config' | 'balance' | 'workStatus' | 'notify' | 'menu' | 'focusSession' | 'env';
 
 /** `pets.<id>.<名>` 里会被消费端分发的那几个叶子。 */
-export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'lock' | 'sleep';
+export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'walk' | 'lock' | 'sleep';
 
 /** 一次叶子分发的落点：分段叶子，或某只宠物的叶子。 */
 export type LeafTarget =
@@ -127,7 +128,7 @@ export type LeafTarget =
 const SECTION_LEAF_NAMES = ['config', 'balance', 'workStatus', 'notify', 'menu', 'focusSession', 'env'] as const;
 
 /** 宠物叶子名的全集；新增宠物叶子时与 {@link PetLeafName} 一起改。 */
-const PET_LEAF_NAMES = ['say', 'anim', 'position', 'throw', 'lock', 'sleep'] as const;
+const PET_LEAF_NAMES = ['say', 'anim', 'position', 'throw', 'walk', 'lock', 'sleep'] as const;
 
 /** 把字符串收窄成分段叶子名。 */
 function isSectionLeafName(name: string): name is SectionLeafName {
@@ -415,6 +416,24 @@ export function readThrow(leaf: StateLeaf): { angle: number; power: number } | n
   if (typeof d.angle !== 'number' || !Number.isFinite(d.angle)) return null;
   if (typeof d.power !== 'number' || !Number.isFinite(d.power) || d.power <= 0) return null;
   return { angle: d.angle, power: d.power };
+}
+
+/** 对话驱动的走/跑指令载荷（`pets.<id>.walk`）。 */
+export interface WalkCue {
+  /** 语义目标（相对位移 / 当前屏落点 / 跨屏）。 */
+  target: WalkTarget;
+  /** 步态偏好：`auto` 近走远跑（跨屏自动跑），`walk` / `run` 强制对应步态。 */
+  gait: WalkGait;
+}
+
+/** 类型收窄：对话走/跑指令叶子 → `{ target, gait }`（形状非法 → null，消费端跳过这一拍）。 */
+export function readWalk(leaf: StateLeaf): WalkCue | null {
+  if (!leaf.data || typeof leaf.data !== 'object') return null;
+  const d = leaf.data as { target?: unknown; gait?: unknown };
+  if (typeof d.target !== 'string' || !(WALK_TARGETS as readonly string[]).includes(d.target)) return null;
+  const gait: WalkGait =
+    typeof d.gait === 'string' && (WALK_GAITS as readonly string[]).includes(d.gait) ? (d.gait as WalkGait) : 'auto';
+  return { target: d.target as WalkTarget, gait };
 }
 
 /** 动作端点：POST 一次，返回是否成功。

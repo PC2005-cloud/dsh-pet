@@ -429,6 +429,15 @@ function applyThrowLeaf(petId, leaf) {
   }
 }
 
+/** 对话走/跑指令叶子 → 规划目的地与步态（近走远跑、跨屏自动跑），切动画平滑走过去。 */
+function applyWalkLeaf(petId, leaf) {
+  const hit = S.readWalk(leaf);
+  if (!hit) return;
+  for (const s of sprites) {
+    if (s.pet.id === petId) s.walkToTarget(hit.target, hit.gait);
+  }
+}
+
 /** 占用锁叶子 → 对应宠物冻结/解冻。它不是指令而是状态：sprite 自己按 expiresAt 定时解除，
  *  因为宿主侧过期是懒判的、不会推「锁没了」。 */
 function applyLockLeaf(petId, leaf) {
@@ -509,6 +518,9 @@ async function pollStateOnce() {
       } else if (change.path.startsWith('pets.') && change.path.endsWith('.throw')) {
         // 抛掷指令：同上
         applyThrowLeaf(change.path.slice('pets.'.length, -'.throw'.length), change.leaf);
+      } else if (change.path.startsWith('pets.') && change.path.endsWith('.walk')) {
+        // 对话走/跑指令：同上切片，绝不 split('.')
+        applyWalkLeaf(change.path.slice('pets.'.length, -'.walk'.length), change.leaf);
       } else if (change.path.startsWith('pets.') && change.path.endsWith('.lock')) {
         // 占用锁：同上切片，绝不 split('.')。它是状态而不是指令（见 applyLockLeaf）
         applyLockLeaf(change.path.slice('pets.'.length, -'.lock'.length), change.leaf);

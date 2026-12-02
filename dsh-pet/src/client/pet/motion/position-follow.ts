@@ -39,8 +39,9 @@ export interface PositionFollow {
    * @param ry - 目标中心相对视口的纵向比例。
    * @param mode - 落位方式。
    * @param duration - `line` 模式的时长（ms）；`<= 0` 视同 instant。
+   * @param onArrive - 可选：落位完成时回调（被取消或打断时不触发）。
    */
-  apply: (rx: number, ry: number, mode: PositionMode, duration: number) => void;
+  apply: (rx: number, ry: number, mode: PositionMode, duration: number, onArrive?: () => void) => void;
   /** 放弃进行中的跟随（走位或新的接管会用到）。 */
   stop: () => void;
 }
@@ -74,7 +75,7 @@ export function createPositionFollow(deps: PositionFollowDeps): PositionFollow {
     el.style.bottom = 'auto';
   };
 
-  const apply = (rx: number, ry: number, mode: PositionMode, duration: number): void => {
+  const apply = (rx: number, ry: number, mode: PositionMode, duration: number, onArrive?: () => void): void => {
     if (deps.isDragging()) return;
     // 先显式接管：停掉飞行与走位，走位顺带停掉上一次的跟随。
     deps.takeOver();
@@ -83,6 +84,7 @@ export function createPositionFollow(deps: PositionFollowDeps): PositionFollow {
     if (!el || mode === 'instant' || (mode === 'line' && duration <= 0)) {
       deps.setBox(target);
       deps.commit({ rx, ry });
+      onArrive?.();
       return;
     }
     const current = token + 1;
@@ -100,6 +102,7 @@ export function createPositionFollow(deps: PositionFollowDeps): PositionFollow {
           paint(el, target.x, target.y);
           frame = null;
           deps.commit({ rx, ry });
+          onArrive?.();
           return;
         }
         paint(el, from.x + (target.x - from.x) * p, from.y + (target.y - from.y) * p);

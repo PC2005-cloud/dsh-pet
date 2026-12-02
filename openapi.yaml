@@ -3770,7 +3770,7 @@ components:
           description: 每只宠物各自一份；键是宠物 id（**可含点号，勿切分**）
           additionalProperties:
             type: object
-            required: [say, anim, position, throw, lock, sleep]
+            required: [say, anim, position, throw, walk, lock, sleep]
             properties:
               say:
                 $ref: "#/components/schemas/SayLeaf"
@@ -3780,6 +3780,8 @@ components:
                 $ref: "#/components/schemas/PositionLeaf"
               throw:
                 $ref: "#/components/schemas/ThrowLeaf"
+              walk:
+                $ref: "#/components/schemas/WalkLeaf"
               lock:
                 $ref: "#/components/schemas/LockLeaf"
               sleep:
@@ -4326,6 +4328,34 @@ components:
           exclusiveMinimum: 0
           description: |
             力度倍率。`1.0` = 软钳速**前**的 1200 px/s（实际初速约 1021 px/s）。
+
+    WalkLeaf:
+      type: object
+      required: [counter, data]
+      properties:
+        counter:
+          $ref: "#/components/schemas/Counter"
+        data:
+          description: |
+            该宠物由对话触发的走/跑移动指令；`null` = 从未写过。
+            **这是指令不是状态上报**：宿主写、渲染端按当前位置与多屏几何规划路线并切移动动画走/跑过去，渲染端**不往回写**。
+          oneOf:
+            - $ref: "#/components/schemas/WalkCue"
+            - type: "null"
+
+    WalkCue:
+      type: object
+      required: [target, gait]
+      properties:
+        target:
+          type: string
+          description: |
+            语义目标（相对位移 `step-*`、屏内落点 `edge-*`/`center`/`*-left`/`*-right`/`home`、多屏切换 `*-screen`）。
+        gait:
+          type: string
+          enum: [auto, walk, run]
+          description: |
+            步态偏好：`auto` 近走远跑（跨屏自动跑），`walk` / `run` 强制对应步态。
 
     SayLeaf:
       type: object

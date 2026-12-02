@@ -11,6 +11,9 @@ import { createPositionFollow, type PositionFollow } from '../motion/position-fo
 import { createSquashDriver, type SquashDriver } from '../motion/squash.ts';
 import { createWalk, type Walk } from '../motion/walk.ts';
 import { landingSquash, throwVelocity } from '../../../shared/physics.ts';
+import { anchorPixel } from '../../../shared/motion.ts';
+import { pick } from '../../../shared/pickers.ts';
+import { planWalkTo, type WalkGait, type WalkTarget } from '../../../shared/walk-to.ts';
 import type { CardLive } from './live.ts';
 import type { CardStateApi } from './state.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
@@ -68,6 +71,8 @@ export interface CardMotion {
   startThrow: (px: number, py: number, vx: number, vy: number) => void;
   /** 抛掷指令：角度（度）与力度倍率。 */
   applyThrow: (angleDeg: number, power: number) => void;
+  /** 对话走/跑指令：规划目的地并循环播放走路/跑步动画平滑移动到落点。 */
+  walkTo: (target: WalkTarget, gait: WalkGait) => void;
   /** 自主走位。 */
   walk: Walk;
   /** 抛掷飞行。 */
@@ -298,6 +303,58 @@ export function createCardMotion(rt: CardMotionRuntime) {
       startThrow(box.x, box.y, vx, vy);
     };
 
+    /** 执行对话走/跑指令：近走远跑，切移动动画循环播并直线平移到目的地，到达后回待机或当前工作状态。 */
+    const walkTo = (target: WalkTarget, gait: WalkGait): void => {
+      if (live.current.drag?.isActive() || live.current.flow?.sleeping()) return;
+      const m = motionRef.current;
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const cx = currentCenterX();
+      const cy = currentCenterY();
+      const posCfg = cfgRef.current.position;
+      const homeTopLeft = anchorPixel({
+        corner: posCfg.corner,
+        marginX: posCfg.marginX,
+        marginY: posCfg.marginY,
+        size: m.size,
+        W,
+        H,
+      });
+      const plan = planWalkTo({
+        target,
+        gait,
+        cx,
+        cy,
+        W,
+        H,
+        size: m.size,
+        halfW: m.halfW,
+        halfH: m.halfH,
+        sideAllow: m.sideAllow,
+        facing: card.facingRef.current,
+        homeCenter: { x: homeTopLeft.x + m.halfW, y: homeTopLeft.y + m.halfH },
+        animations: cfgRef.current.animations,
+      });
+      if (plan === null) return;
+      // 首次走位时 boxRef 仍为空：先用当前中心补上起点，避免 posFollow 直接落位。
+      boxRef.current ??= { x: cx - m.halfW, y: cy - m.halfH };
+      card.actions.setFacing(plan.facing);
+      card.facingRef.current = plan.facing;
+      setOnce(false);
+      setAnim(plan.anim);
+      card.actions.bumpSeq();
+      posFollow.apply(plan.rx, plan.ry, 'line', plan.durationMs, () => {
+        if (live.current.ownAnim?.isFrozen() || live.current.flow?.sleeping()) return;
+        if (live.current.flow?.resumeWorkStatusAnim() ?? false) return;
+        const idle = cfgRef.current.animations.idle;
+        if (idle.length > 0) {
+          setOnce(true);
+          setAnim(pick(idle, card.animRef.current));
+          card.actions.bumpSeq();
+        }
+      });
+    };
+
     // 碰撞站场注册：getVel 取最新速度，applyVelocity 经 ref 转发，避免陈旧闭包。
     const { size, bottomPad } = metrics;
     useEffect(() => {
@@ -347,6 +404,7 @@ export function createCardMotion(rt: CardMotionRuntime) {
       startThrow,
       stopMove,
       walk,
+      walkTo,
     };
   };
 }

@@ -14,6 +14,7 @@ import {
   type ChatMemoryMessage,
 } from '../chat.ts';
 import { chatActionNames } from '../chat-action.ts';
+import { hasChatMoveAnimations, type ChatMoveCommand } from '../chat-move.ts';
 import { currentEnvironment, type EnvironmentFacts } from '../environment.ts';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { composeSystemPrompt, petPersona } from '../persona.ts';
@@ -73,6 +74,7 @@ interface GeneratedTurn {
   readonly text: string;
   readonly image?: string;
   readonly action?: string;
+  readonly move?: ChatMoveCommand;
 }
 
 /** 一轮对话的只读上下文：读盘与纯计算的结果。 */
@@ -81,6 +83,7 @@ interface ChatContext {
   readonly found: { conf: Record<string, unknown>; pet: Record<string, unknown>; entry: string };
   readonly pool: MemeEntry[];
   readonly actions: string[];
+  readonly canMove: boolean;
   readonly list: ChatMemoryMessage[];
   readonly system: string;
 }
@@ -351,6 +354,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
         : [];
     // 动作名单：开关开启才取（关掉 = 不注入也不解析）；名单本身为空（没配 categories）同样等于关闭。
     const actions = found.conf.chatAnimationEnabled === true ? chatActionNames(found.conf.animations) : [];
+    const canMove = found.conf.chatAnimationEnabled === true && hasChatMoveAnimations(found.conf.animations);
     const mem = await readMemory();
     const bucket = mem[found.entry];
     const existing = bucket && typeof bucket === 'object' && !Array.isArray(bucket) ? bucket[petId] : undefined;
@@ -366,7 +370,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 人设：实例级 whisperPrompt 优先，没写回落所属条目（与碎碎念同一拼装）。
     // 有历史才追加【历史】段：没有历史时那段话在描述不存在的前缀，只会误导模型。
     const system = petSystemPrompt(found, { historyTimes: list.length > 0, env });
-    return { cfg, found, pool, actions, list, system };
+    return { cfg, found, pool, actions, canMove, list, system };
   };
 
   /**
@@ -413,6 +417,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
         // 动作名与配图名同类：落盘只存名字，回放历史时由 chat.ts 以 [动作:名] 回填——
         // 否则模型记不得自己演过什么，用户说「换一个」它无从判断
         ...(args.reply.action ? { action: args.reply.action } : {}),
+        ...(args.reply.move ? { move: args.reply.move.label } : {}),
       });
       await writeMemory(mem);
       return true;
@@ -467,7 +472,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 读上下文只占一次短锁：召回与模型调用都在锁外。
     const context = await withMemoryLock(() => readContext(petId, env));
     if (context === null) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
-    const { cfg, found, pool, actions, list, system } = context;
+    const { cfg, found, pool, actions, canMove, list, system } = context;
     // 记忆实现：配置里的 id 决定用谁；未注册的 id 在解析时就回落内置，这里补一条日志说明。
     const memoryConf = found.conf.memory;
     const configuredId = String(
@@ -519,6 +524,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
       userText: body.userText,
       pool,
       actions,
+      canMove,
       preferred: configuredModel(found.conf, 'chatModel'),
       image,
     });
@@ -533,6 +539,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
         text: generated.text,
         ...(generated.image !== undefined ? { image: generated.image } : {}),
         ...(generated.action !== undefined ? { action: generated.action } : {}),
+        ...(generated.move !== undefined ? { move: generated.move } : {}),
       },
       ...(image === undefined ? {} : { image }),
       ts: now,
@@ -552,8 +559,10 @@ export function createChatMemory(deps: ChatMemoryInput) {
       // 用户在生成期间删了历史：本轮不落盘、不通知第三方，回复照常返回。
       log.info('[dsh-pet] 生成期间历史被删除，跳过写回与接收 pet=' + petId);
     }
-    // 动作先写：与 POST /anim 同一条写回链路（记录 + anim 叶子），渲染端据此播放并回报执。
-    if (generated.action !== undefined) {
+    // 移动或动作先写：移动写 walk 叶子（由渲染端按当前位置与多屏几何规划走/跑路线）；动作走 anim 叶子。
+    if (generated.move !== undefined) {
+      state.writePet(petId, 'walk', { target: generated.move.target, gait: generated.move.gait });
+    } else if (generated.action !== undefined) {
       const record = playback.create(petId, generated.action);
       state.writePet(petId, 'anim', { name: generated.action, playbackId: record.playbackId });
     }
@@ -561,13 +570,13 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 该由哪一端念按这只宠物的 display 推：对话请求带的是 surface=any，本来就没有具体的一端可用。
     // 对话回复归「手动播报」：用户发了消息才有的这一句，由 voiceEnabled 决定念不念。
     const replyVoiceTo = cfg.main?.voiceEnabled === true ? voiceTargetFor(found.pet) : undefined;
-    // 只有动作没有正文（模型只写了标记）→ 不写 say，避免弹一个空气泡。
+    // 只有动作或移动没有正文（模型只写了标记）→ 不写 say，避免弹一个空气泡。
     if (generated.text !== '') {
       state.writePet(petId, 'say', {
         text: generated.text,
         ...(generated.image ? { image: generated.image } : {}),
-        // 带动作时显式关掉碎碎念动画：气泡照弹，但不把刚点播的动作顶掉
-        ...(generated.action !== undefined ? { anim: false } : {}),
+        // 带动作或移动时显式关掉碎碎念动画：气泡照弹，但不把刚点播的动作/走路顶掉
+        ...(generated.action !== undefined || generated.move !== undefined ? { anim: false } : {}),
         ...(replyVoiceTo ? { voiceTo: replyVoiceTo } : {}),
       });
     }

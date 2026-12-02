@@ -7,7 +7,15 @@
 import type * as ReactNS from 'react';
 import type { BalanceState } from '../../../shared/balance/index.ts';
 import type { PetCollisionSlot } from '../../../shared/physics.ts';
-import type { LockState, PositionMode, SayCue, PetFacing, SleepState, EnvState } from '../../../shared/state.ts';
+import type {
+  LockState,
+  PositionMode,
+  SayCue,
+  PetFacing,
+  SleepState,
+  EnvState,
+  WalkCue,
+} from '../../../shared/state.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { WorkStatusSnapshot } from '../../../shared/work-status.ts';
 import type { RuntimePet } from '../types.ts';
@@ -52,6 +60,10 @@ export interface PetCardProps {
   throwCue?: { angle: number; power: number; seq: number };
   /** 抛掷指令变化次数。 */
   throwCueTick: number;
+  /** 本宠物的对话走/跑指令：目标与步态偏好。 */
+  walkCue?: WalkCue & { seq: number };
+  /** 对话走/跑指令变化次数。 */
+  walkCueTick: number;
   /** 本宠物的占用锁；expiresAt 是唯一过期真相，宿主不会推「锁没了」。 */
   lock?: LockState;
   /** 锁叶子变化次数。 */

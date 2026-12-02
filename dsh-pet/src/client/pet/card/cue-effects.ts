@@ -42,7 +42,8 @@ export function createCueEffects(rt: CueEffectsRuntime) {
     const { balance, balanceManual, balanceNoticeTick, balanceTick } = props;
     const { balancePetId } = props;
     const { env, envTick } = props;
-    const { animCue, animCueTick, posCue, posCueTick, say, sayTick, throwCue, throwCueTick } = props;
+    const { animCue, animCueTick, posCue, posCueTick, say, sayTick, throwCue, throwCueTick, walkCue, walkCueTick } =
+      props;
     const { workStatus, workStatusTick } = props;
 
     const prevBalanceRef = useRef(0);
@@ -55,6 +56,7 @@ export function createCueEffects(rt: CueEffectsRuntime) {
     const prevAnimRef = useRef(0);
     const prevPosRef = useRef(0);
     const prevThrowRef = useRef(0);
+    const prevWalkRef = useRef(0);
 
     /** 余额事件：按档位播事件动画并弹气泡。手动请求无条件弹，自动轮询要求开启且有百分比；
      *  睡着时自动来源整拍丢弃，否则会顶掉睡姿。 */
@@ -230,8 +232,15 @@ export function createCueEffects(rt: CueEffectsRuntime) {
       hub.applyThrow(throwCue.angle, throwCue.power);
     };
 
-    // 七条指令共用一个 effect：每条自带已消费守卫，只有变化的那条真正动手。
-    // 分开写七个 effect 时每个渲染期闭包都要重新订阅，守卫与依赖说明也重复七遍。
+    /** 对话走/跑指令：交给走/跑驱动。 */
+    const consumeWalkCue = (): void => {
+      if (!walkCue || walkCue.seq === prevWalkRef.current) return;
+      prevWalkRef.current = walkCue.seq;
+      hub.walkTo(walkCue.target, walkCue.gait);
+    };
+
+    // 九条指令共用一个 effect：每条自带已消费守卫，只有变化的那条真正动手。
+    // 分开写多个 effect 时每个渲染期闭包都要重新订阅，守卫与依赖说明也重复多遍。
     useEffect(() => {
       consumeBalance();
       consumeBalanceNotice();
@@ -241,8 +250,19 @@ export function createCueEffects(rt: CueEffectsRuntime) {
       consumeAnimCue();
       consumePosCue();
       consumeThrowCue();
-      // 守卫函数每渲染重建，但只读 ref 与当拍的 props；进依赖会让每个渲染都重跑八个守卫。
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- 变化原因只有这八个计数器
-    }, [balanceTick, balanceNoticeTick, envTick, workStatusTick, sayTick, animCueTick, posCueTick, throwCueTick]);
+      consumeWalkCue();
+      // 守卫函数每渲染重建，但只读 ref 与当拍的 props；进依赖会让每个渲染都重跑九个守卫。
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 变化原因只有这九个计数器
+    }, [
+      balanceTick,
+      balanceNoticeTick,
+      envTick,
+      workStatusTick,
+      sayTick,
+      animCueTick,
+      posCueTick,
+      throwCueTick,
+      walkCueTick,
+    ]);
   };
 }

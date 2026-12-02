@@ -28,7 +28,7 @@ export type SectionName = 'balance' | 'workStatus' | 'notify' | 'config' | 'menu
  *  say / anim / position / throw 是 host → 前端的指令：前端读到即执行，不往它们写任何东西。
  *  `lock` / `sleep` 是状态不是指令：前端读它决定要不要冻结或播睡姿，并按叶子里的值自己收尾——
  *  宿主侧没有定时器（见 ./lock、./sleep）。 */
-export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'lock' | 'sleep';
+export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'walk' | 'lock' | 'sleep';
 
 /** S 的完整形态（GET /state 的响应体）。
  *  `counter` 是整份 S 的版本号 = 最后一次写入的编号，顶层而非叶子：调用方拿它当 `?since=` 回传。 */
@@ -147,6 +147,7 @@ export class PollStateStore {
         anim: emptyLeaf(),
         position: emptyLeaf(),
         throw: emptyLeaf(),
+        walk: emptyLeaf(),
         lock: emptyLeaf(),
         sleep: emptyLeaf(),
       };

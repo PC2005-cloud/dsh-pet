@@ -22,6 +22,7 @@ import {
   readSay,
   readSleep,
   readThrow,
+  readWalk,
   readWorkStatus,
   resolveLeafPath,
   takeChanged,
@@ -40,6 +41,7 @@ import type {
   SectionLeafName,
   SleepState,
   StateLeaf,
+  WalkCue,
 } from '../../shared/state.ts';
 import type { MenuMoreItem } from '../../shared/menu.ts';
 import type { PetCollisionSlot } from '../../shared/physics.ts';
@@ -197,6 +199,8 @@ export function createPetMulti(
     >({});
     const [throwCueTick, setThrowCueTick] = useState(0);
     const throwCueRef = useRef<Record<string, { angle: number; power: number; seq: number }>>({});
+    const [walkCueTick, setWalkCueTick] = useState(0);
+    const walkCueRef = useRef<Record<string, WalkCue & { seq: number }>>({});
     // 占用锁是状态而不是指令：PetCard 读它决定冻结，并按 expiresAt 自行解除。
     const [lockTick, setLockTick] = useState(0);
     const lockRef = useRef<Record<string, LockState>>({});
@@ -305,6 +309,13 @@ export function createPetMulti(
             setThrowCueTick((t) => t + 1);
             return;
           }
+          case 'walk': {
+            const hit = readWalk(leaf);
+            if (!hit) return;
+            walkCueRef.current[petId] = { ...hit, seq: (walkCueRef.current[petId]?.seq ?? 0) + 1 };
+            setWalkCueTick((t) => t + 1);
+            return;
+          }
           case 'lock': {
             // 占用锁是状态而不是指令：卡片按 expiresAt 自行解除。
             const hit = readLock(leaf);
@@ -396,6 +407,8 @@ export function createPetMulti(
             posCueTick,
             throwCue: throwCueRef.current[p.id],
             throwCueTick,
+            walkCue: walkCueRef.current[p.id],
+            walkCueTick,
             lock: lockRef.current[p.id],
             lockTick,
             sleep: sleepRef.current[p.id],

@@ -278,6 +278,75 @@ Object.assign(PetSprite.prototype, {
   },
 
   /**
+   * 对话驱动的走/跑指令：根据当前中心与多屏几何规划目的地、朝向与步态（近走远跑，跨屏自动跑），
+   * 循环播放走路/跑步动画的同时平滑移动到目的地，到达后切回待机或当前工作状态。
+   * 复用 moveRef/moveToken：跨屏触发 WM_DPICHANGED resize 时不会被拉回旧位置，且 stopMove 可随时打断。
+   */
+  walkToTarget(target, gait) {
+    if (this.dragState.active || this.sleeping) return;
+    const posCfg = this.pet && this.pet.position;
+    let homeCenter = null;
+    if (posCfg && posCfg.corner) {
+      const home = S.anchorPixel({
+        corner: posCfg.corner,
+        marginX: Number(posCfg.marginX) || 0,
+        marginY: Number(posCfg.marginY) || 0,
+        size: this.size,
+        W: VIEW.w,
+        H: VIEW.h,
+        area: PRIMARY_AREA || undefined,
+      });
+      homeCenter = { x: home.x + this.halfW, y: home.y + this.halfH };
+    }
+    const plan = S.planWalkTo({
+      target,
+      gait: gait || 'auto',
+      cx: this.pos.x + this.halfW,
+      cy: this.pos.y + this.halfH,
+      W: VIEW.w,
+      H: VIEW.h,
+      size: this.size,
+      halfW: this.halfW,
+      halfH: this.halfH,
+      sideAllow: this.sideAllow,
+      facing: this.facing,
+      areas: AREAS,
+      primaryArea: PRIMARY_AREA,
+      homeCenter,
+      confineToScreen: this.confineToScreen,
+      animations: this.animations,
+    });
+    if (!plan) return;
+    this.stopThrow();
+    this.stopMove();
+    this.facing = plan.facing;
+    this.switchTo(plan.anim, false);
+    const fromX = this.pos.x;
+    const fromY = this.pos.y;
+    const toX = plan.destX - this.halfW;
+    const toY = plan.destY - this.halfH;
+    const duration = plan.durationMs;
+    const token = ++this.moveToken;
+    const t0 = performance.now();
+    const step = () => {
+      if (this.moveToken !== token) return;
+      const p = Math.min((performance.now() - t0) / duration, 1);
+      if (p >= 1) {
+        this.moveRef = null;
+        this.sendBounds(toX, toY);
+        this.customPos = { rx: plan.rx, ry: plan.ry };
+        if (!this.frozen && !this.sleeping) {
+          if (!this.resumeWorkStatusAnim()) this.playIdle();
+        }
+        return;
+      }
+      this.sendBounds(fromX + (toX - fromX) * p, fromY + (toY - fromY) * p);
+      this.moveRef = requestAnimationFrame(step);
+    };
+    this.moveRef = requestAnimationFrame(step);
+  },
+
+  /**
    * 抛掷指令：角度（度，0 = 正右，逆时针为正）+ 力度倍率 → 初速度，交给 startThrow；
    * 下游的重力/反弹/摩擦/落地 Q 弹/跨窗碰撞全是既有行为。
    */

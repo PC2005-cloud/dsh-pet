@@ -10,6 +10,7 @@ import type { OwnAnimation } from '../animation/animation.ts';
 import type { BubbleSlots } from './bubble-slots.ts';
 import type { PositionFollow } from '../motion/position-follow.ts';
 import type { Animations } from '../../../shared/types.ts';
+import type { WalkGait, WalkTarget } from '../../../shared/walk-to.ts';
 import type { RuntimePet } from '../types.ts';
 
 /** 依据名点播：与右键菜单同一套语义（文字类强制朝左、移动类会走位）。 */
@@ -38,6 +39,8 @@ export interface CardHub {
   stopMotion(): void;
   /** 抛掷指令：角度（度，0 为正右、逆时针为正）与力度倍率。 */
   applyThrow(angleDeg: number, power: number): void;
+  /** 对话走/跑指令：按语义目标与步态规划并切动画平滑移动。 */
+  walkTo(target: WalkTarget, gait: WalkGait): void;
   /** 试发起一次自主走位：占用中返回 true，无法移动返回 false，成功返回动作名。 */
   tryWalk(): boolean | string;
   /** 依据名点播。 */
