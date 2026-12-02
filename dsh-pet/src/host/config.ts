@@ -13,6 +13,7 @@ export {
   flattenPetList,
   migrateUserConfig,
   readAllConfig,
+  readDefaultConfig,
   readPetConfigEntry,
 } from './config/read.ts';
 export { removeRoundsByTs, saveUserConfig, sliceMemoryRounds, syncUserConfigFromDefault } from './config/save.ts';

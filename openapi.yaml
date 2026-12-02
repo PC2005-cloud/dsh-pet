@@ -2222,6 +2222,40 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/config/defaults:
+    get:
+      tags: [Config]
+      operationId: getConfigDefaults
+      summary: 读取内置默认配置（未合并用户层）
+      description: |
+        返回包内 `assets/config.jsonc` 的解析结果，**只读、不合并用户层**——
+        它回答“默认值是多少”，而“当前生效值是多少”是 `GET /config`。
+
+        用途：设置页按卡片「恢复默认」时从这里取该卡片字段的默认值，再由前端整包保存。
+        默认值在整个仓库只有包内这一份，浏览器端不复制第二份。
+
+        顶层键同样是条目名，但只有 `main`：文件宠物（`pet/`）没有内置默认，
+        它们的配置本身就是用户文件。
+      responses:
+        "200":
+          description: |
+            内置默认配置（顶层为条目名 → 该条目配置对象）。
+
+            内置默认文件缺失或解析失败（安装损坏）是业务结论：同样是 `200` +
+            `{ "ok": false, "reason": "generate-error", "message": "..." }`。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [main]
+                    properties:
+                      main:
+                        $ref: "#/components/schemas/PetConfigEntry"
+                  - $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/config/meta:
     get:
       tags: [Config]

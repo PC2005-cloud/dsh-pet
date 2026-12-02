@@ -2,7 +2,8 @@
  * 配置读取：扫描宠物目录、迁移旧文件名、合并出成品配置并拍平。
  *
  * 不负责写盘（归 ./save）；解析失败按内置默认回退，绝不返回半成品。
- * 必须始终成立：所有读取都经 readAllConfig，模块外不得自行拼路径。
+ * 必须始终成立：成品配置只能经 readAllConfig 取得，模块外不得自行拼路径；
+ * 唯一例外是 readDefaultConfig，它只读内置默认、不合并用户层。
  * @module dsh-pet/src/host/config/read
  */
 import { existsSync, readdirSync, renameSync } from 'node:fs';
@@ -96,6 +97,21 @@ export function readAllConfig(paths: ConfigPaths): Record<string, Record<string,
     out[file.prefix] = mergeEntry(filePetBase, parsed, file.prefix + '-config.json', basePets, seenIds);
   }
   return out;
+}
+
+/**
+ * 内置默认配置的原文：只解析包内 `assets/config.jsonc`，不叠加用户层，也不做归一。
+ *
+ * 设置页「按卡片恢复默认」的取值来源——默认值在整个仓库只有这一份，前端不复制第二份。
+ *
+ * @param paths - 配置路径；只用到 `defaultFile`。
+ * @returns 解析后的默认配置对象，与 `readAllConfig` 的 `main` 条目同形。
+ * @throws {Error} 内置默认缺失或解析失败（安装损坏）。
+ */
+export function readDefaultConfig(paths: ConfigPaths): Record<string, unknown> {
+  const base = readJsonc(paths.defaultFile);
+  if (!base) throw new Error('dsh-pet: 内置默认配置缺失或解析失败（安装损坏）：' + paths.defaultFile);
+  return base;
 }
 
 /** 拍平全部条目的 pets 为单列表（host 消费端用：桌面宠物列表 / 命令 / 当前桌宠解析） */
