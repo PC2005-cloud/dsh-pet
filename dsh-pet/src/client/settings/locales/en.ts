@@ -247,6 +247,9 @@ export const en: Record<Key, string> = {
   physicsDragSpring: 'Spring follow',
   physicsDragSpringHint:
     'On (default): an overdamped spring chases the pointer, so the pet trails slightly and feels soft. Off: rigid real-time follow — the pet sticks to the cursor. Throw strength is unaffected.',
+  physicsFlightTilt: 'Flight tilt',
+  physicsFlightTiltHint:
+    'On (default): the body leans along its velocity in flight and eases back upright once it lands or stops. Off: the body always stays upright. Posture only — the flight path is unchanged.',
   physicsHaptic: 'Collision haptics',
   physicsHapticHint:
     'One buzz per hit (walls, floor, ceiling, other pets). Works in Chrome/Edge; not on iOS or WebView shells like Via. Do Not Disturb blocks it.',

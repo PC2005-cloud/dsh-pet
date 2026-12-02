@@ -167,6 +167,21 @@ describe('createTiltDriver —— 停飞后回正', () => {
 });
 
 describe('createTiltDriver —— 让位与重写', () => {
+  test('开关关掉：姿态恒为直立，不写旋转', () => {
+    const frames = withFakeFrames();
+    try {
+      const el = fakeVideo();
+      const tilt = createTiltDriver({ el: () => el, facing: () => 'left', enabled: () => false });
+      tilt.follow(1000, 0);
+      assert.equal(tilt.deg(), 0, '关了就不该取角');
+      assert.equal(el.style.transform, '', '也不该写旋转');
+      tilt.follow(0, 1000, true);
+      assert.equal(tilt.deg(), 0);
+    } finally {
+      frames.restore();
+    }
+  });
+
   test('挤压占用 transform 时不写样式，但角度照常更新', () => {
     const frames = withFakeFrames();
     try {

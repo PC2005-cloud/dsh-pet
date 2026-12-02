@@ -251,6 +251,8 @@
   //   从 animations.impacts 里随机播一段；false = 不播（动画池保留）。池子不写就没有撞击动画。
   //   撞击速度低于内置门槛的轻碰不播；正在播的撞击动画不会被新的撞击打断，播完即可再次触发。
   //   睡着时整段不播（与拖拽 / 待机动画同口径，避免把睡姿换掉）。
+  // flightTilt：飞行倾斜开关。true（默认）= 甩出后身体随速度方向倾斜，落地或静止后回正；
+  //   false = 身体始终直立。只改姿态，不改飞行轨迹；开关在保存后生效。
   "physics": {
     "gravity": 1400,
     "restitution": 0.78,
@@ -262,7 +264,8 @@
     "impactAnimEnabled": true,
     "tiltGravity": true,
     "shakeThrow": true,
-    "dragSpring": true
+    "dragSpring": true,
+    "flightTilt": true
   },
   // ===================== 字体（全局默认，所有宠物共用；种类文件顶层可覆盖） =====================
   // family：字体种类（预设 id，必须在白名单内，写错即配置错误 → 告警并取默认 candy）。

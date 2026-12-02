@@ -58,7 +58,7 @@ export function makePhysicsCard(rt: SettingsRuntime): FunctionComponent<PhysicsC
           ],
         }),
         h('div', {
-          className: 'dsh-pet-cfg__grid2',
+          className: 'dsh-pet-cfg__grid3',
           children: [
             toggleCell('physicsCeilingBounce', physics.ceilingBounce, busy, (v) =>
               props.onChange({ ceilingBounce: v }),
@@ -71,6 +71,10 @@ export function makePhysicsCard(rt: SettingsRuntime): FunctionComponent<PhysicsC
             // 缺键按开：与 PhysicsParams 的缺省口径一致。
             toggleCell('physicsImpactAnim', physics.impactAnimEnabled !== false, busy, (v) =>
               props.onChange({ impactAnimEnabled: v }),
+            ),
+            // 缺键按开，与 PhysicsParams 的缺省口径一致。
+            toggleCell('physicsFlightTilt', physics.flightTilt !== false, busy, (v) =>
+              props.onChange({ flightTilt: v }),
             ),
           ],
         }),

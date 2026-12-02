@@ -39,6 +39,12 @@ Object.assign(PetSprite.prototype, {
    * @param {boolean} resting - 物理已判定静止；真时改为回正，否则严格按速度向量取角。
    */
   updateTilt(vx, vy, resting) {
+    // 开关关掉：姿态恒为直立，配置改了下次保存重载后生效。
+    if (this.physics && this.physics.flightTilt === false) {
+      this.stopTilt();
+      this.applyTilt(0);
+      return;
+    }
     // 静止时速度只是噪声（贴在面上压着，速度接近零），按方向取角会乱翻。
     if (resting) {
       this.recoverTilt();

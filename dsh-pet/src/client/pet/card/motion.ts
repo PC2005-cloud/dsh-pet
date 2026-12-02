@@ -140,6 +140,8 @@ export function createCardMotion(rt: CardMotionRuntime) {
       suspended: () => squash.isActive(),
       // 回正目标是重力反方向，不是屏幕竖直：手机横着拿时「站直」本来就不是 0°。
       upright: uprightDeg,
+      // 开关缺键按开：关掉后姿态恒为直立，配置改了立刻生效。
+      enabled: () => cfgRef.current.physics?.flightTilt !== false,
     });
     const tilt = tiltRef.current;
 

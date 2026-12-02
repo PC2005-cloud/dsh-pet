@@ -30,7 +30,7 @@ export interface TiltDriver {
  * 造倾斜驱动。
  *
  * @param o - 取值函数：`el` 给前台视频；`facing` 给朝向；`suspended` 为真时不写样式（挤压正在逐帧写同一属性）；
- *   `upright` 给「站直」的角度（缺省 0，体感下由重力方向决定）。
+ *   `upright` 给「站直」的角度（缺省 0，体感下由重力方向决定）；`enabled` 为假时姿态恒为直立。
  * @returns 可反复调用的驱动。
  */
 export function createTiltDriver(o: {
@@ -38,6 +38,7 @@ export function createTiltDriver(o: {
   facing: () => 'left' | 'right';
   suspended?: () => boolean;
   upright?: () => number;
+  enabled?: () => boolean;
 }): TiltDriver {
   /** 当前身体角度（°）。 */
   let deg = 0;
@@ -67,6 +68,13 @@ export function createTiltDriver(o: {
   };
 
   const follow = (vx: number, vy: number, resting = false): void => {
+    // 开关关掉：姿态固定直立，不再有倾斜也不再有回正（配置改了立刻生效）。
+    if (o.enabled?.() === false) {
+      stopFrame();
+      deg = 0;
+      write();
+      return;
+    }
     // 已静止：速度只是噪声，朝重力反方向收——体感模式贴地不动时靠这条站直。
     if (resting) {
       rest();

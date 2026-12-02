@@ -251,6 +251,9 @@ export const es: Record<Key, string> = {
   physicsDragSpring: 'Seguimiento con muelle',
   physicsDragSpringHint:
     'Activado (predeterminado): un muelle sobreamortiguado sigue al puntero, la mascota va un poco por detrás y el tacto es suave. Desactivado: seguimiento rígido en tiempo real, la mascota se pega al cursor. No afecta a la fuerza de lanzamiento.',
+  physicsFlightTilt: 'Inclinación en vuelo',
+  physicsFlightTiltHint:
+    'Activado (predeterminado): el cuerpo se inclina hacia la dirección de la velocidad y vuelve a enderezarse al aterrizar o detenerse. Desactivado: el cuerpo siempre queda erguido. Solo cambia la postura, no la trayectoria.',
   physicsHaptic: 'Vibración al chocar',
   physicsHapticHint:
     'Una vibración por impacto (paredes, suelo, techo, otras mascotas). Funciona en Chrome/Edge; no en iOS ni en navegadores WebView como Via. El modo No molestar la bloquea.',

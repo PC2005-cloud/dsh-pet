@@ -200,6 +200,9 @@ export interface PhysicsParams {
    *  false = 刚性实时跟随，每帧直接把盒子贴到指针目标。
    *  只改跟随，不改甩出初速（初速取指针轨迹）与 throwPower 的抛掷增益。缺键按 true。 */
   dragSpring?: boolean;
+  /** 飞行倾斜：true（默认）= 甩出后身体随速度方向倾斜，落地或静止后回正；false = 身体始终直立。
+   *  只改姿态，不改飞行轨迹与位置。两端都读这一条（桌面端按窗口配置）。缺键按 true。 */
+  flightTilt?: boolean;
 }
 
 /** 字体种类预设 id（font.family 白名单；清单与对应字体栈见 shared/fonts.ts）。 */

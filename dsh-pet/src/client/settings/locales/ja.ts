@@ -241,6 +241,9 @@ export const ja: Record<Key, string> = {
   physicsDragSpring: 'バネ追従',
   physicsDragSpringHint:
     'オン（既定）＝過減衰バネでポインタを追うため、少し遅れて柔らかく付いてきます。オフ＝剛体追従で、ペットがマウスに直接張り付きます。投げる強さには影響しません。',
+  physicsFlightTilt: '飛行中の傾き',
+  physicsFlightTiltHint:
+    'オン（既定）＝飛んでいる間は速度の向きに体が傾き、着地または停止すると起き直ります。オフ＝体は常に直立のままです。姿勢だけで、飛ぶ軌道は変わりません。',
   physicsHaptic: '衝突時の振動',
   physicsHapticHint:
     '壁・床・天井・ペット同士の衝突ごとに 1 回振動します。Chrome / Edge で動作。iOS と Via のような WebView ブラウザでは無効。サイレント/集中モードは振動を止めます。',
