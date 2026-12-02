@@ -13,6 +13,18 @@ import { makeUiKit, numberInputProps } from './ui.ts';
 
 export type { VoiceOption } from './picker/voice-picker.ts';
 
+/** 语音卡的默认值切片：只含本卡控件对应的那七项。 */
+export interface VoiceCardDefaults {
+  /** 手动播报开关。 */
+  readonly enabled: boolean;
+  readonly voiceName: string;
+  readonly volume: number;
+  readonly whisperEnabled: boolean;
+  readonly todoEnabled: boolean;
+  readonly notifyEnabled: boolean;
+  readonly speechProvider: string;
+}
+
 /** 语音卡的输入。 */
 export interface VoiceCardProps {
   /** 保存中或配置未就绪时禁用全部控件。 */
@@ -49,6 +61,10 @@ export interface VoiceCardProps {
   readonly speechProviders: readonly { readonly id: string; readonly name: string }[];
   /** 选择语音识别实现。 */
   readonly onSpeechProviderChange: (providerId: string) => void;
+  /** 内置默认值；读不到时「恢复默认」按钮禁用。 */
+  readonly defaults: VoiceCardDefaults | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  readonly onReset: (next: VoiceCardDefaults) => void;
 }
 
 /**
@@ -63,7 +79,7 @@ export function makeVoiceCard(
   picker: FunctionComponent<VoicePickerProps>,
 ): FunctionComponent<VoiceCardProps> {
   const { h, t } = rt;
-  const { cardHead, field, toggleCell } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton, toggleCell } = makeUiKit({ h, t });
   // 识别下拉单层、无副标题，直接复用通用下拉；与音色选择器分开造，两者布局不同
   const Select = makeSelect(rt);
 
@@ -71,7 +87,16 @@ export function makeVoiceCard(
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('voiceTitle'), t('voiceHint')),
+        cardHead(
+          t('voiceTitle'),
+          t('voiceHint'),
+          resetButton(
+            () => {
+              if (props.defaults !== null) props.onReset({ ...props.defaults });
+            },
+            props.busy || props.defaults === null,
+          ),
+        ),
         // 第一行四个开关：四类语音各一个，必须相邻，读得出是「同一类」；
         // 后两行是音色、音量与识别实现——每格都要可见标签，只显示当前值读者猜不出是什么。
         h('div', {

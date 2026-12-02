@@ -219,6 +219,9 @@ export const en: Record<Key, string> = {
   environmentDetect: 'Detect',
   environmentDetected: 'Filled in: {city}',
   environmentDetectFailed: 'Detection failed — enter the city name manually',
+  cardReset: 'Restore defaults',
+  confirmReset:
+    'Restore defaults? The fields on this card go back to the built-in defaults and are saved immediately; your changes on this card will be lost.',
   physicsTitle: 'Physics (drag & throw feel)',
   physicsHint:
     'Global default, shared by every pet (a pet pack may override it in its own kind file); written to the user config on "Save" (never written immediately). Applies instantly in the browser; on the desktop it applies once Save reloads the pet windows.',

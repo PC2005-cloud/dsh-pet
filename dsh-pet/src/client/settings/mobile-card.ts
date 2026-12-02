@@ -20,6 +20,25 @@ export interface MobileCardProps {
   physics: PhysicsParams;
   /** 改物理参数的若干字段。 */
   onChange: (patch: Partial<PhysicsParams>) => void;
+  /** 内置默认物理参数；读不到时「恢复默认」按钮禁用。 */
+  defaults: PhysicsParams | null;
+  /** 恢复默认：只带本卡三个开关，外壳先弹确认再填表并保存。 */
+  onReset: (patch: Partial<PhysicsParams>) => void;
+}
+
+/**
+ * 本卡管辖的 physics 字段：只回写这三个开关。
+ * 同一段里的重力 / 弹性 / 摩擦 / 力度 / 顶部反弹 / 互撞 / 弹簧 / 撞击动画 / 飞行倾斜在「物理」卡。
+ *
+ * @param from - 内置默认物理参数。
+ * @returns 只含本卡字段的补丁；缺键按开，与卡里的缺省口径一致。
+ */
+function mobileDefaults(from: PhysicsParams): Partial<PhysicsParams> {
+  return {
+    hapticEnabled: from.hapticEnabled ?? true,
+    tiltGravity: from.tiltGravity ?? true,
+    shakeThrow: from.shakeThrow ?? true,
+  };
 }
 
 /**
@@ -30,14 +49,24 @@ export interface MobileCardProps {
  */
 export function makeMobileCard(rt: SettingsRuntime): FunctionComponent<MobileCardProps> {
   const { h, t } = rt;
-  const { cardHead, toggleCell } = makeUiKit({ h, t });
+  const { cardHead, resetButton, toggleCell } = makeUiKit({ h, t });
 
   return function MobileCard(props: MobileCardProps) {
     const { busy, physics } = props;
+    const defaults = props.defaults;
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('mobileTitle'), t('mobileHint')),
+        cardHead(
+          t('mobileTitle'),
+          t('mobileHint'),
+          resetButton(
+            () => {
+              if (defaults !== null) props.onReset(mobileDefaults(defaults));
+            },
+            busy || defaults === null,
+          ),
+        ),
         h('div', {
           className: 'dsh-pet-cfg__grid3',
           children: [

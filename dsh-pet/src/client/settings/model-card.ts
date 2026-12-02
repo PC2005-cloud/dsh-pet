@@ -22,6 +22,15 @@ export type ChatFlagKey = 'whisperImageEnabled' | 'chatImageEnabled' | 'chatAnim
 /** 三个对话开关的当前值。 */
 export type ChatFlagValues = Record<ChatFlagKey, boolean>;
 
+/** 模型卡的默认值切片：两个模型、两个上限与三个对话开关。 */
+export interface ModelCardDefaults {
+  readonly whisperModel: ModelSelection;
+  readonly chatModel: ModelSelection;
+  readonly chatMemory: number;
+  readonly chatImageLimit: number;
+  readonly flags: ChatFlagValues;
+}
+
 /** 对话开关的展示顺序与文案键。 */
 const CHAT_TOGGLES: Array<{ key: ChatFlagKey; label: string }> = [
   { key: 'whisperImageEnabled', label: 'whisperImageToggle' },
@@ -55,6 +64,10 @@ export interface ModelCardProps {
   values: ChatFlagValues;
   /** 某个对话开关被切换。 */
   onFlagChange: (key: ChatFlagKey, value: boolean) => void;
+  /** 内置默认值；读不到时「恢复默认」按钮禁用。 */
+  defaults: ModelCardDefaults | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  onReset: (next: ModelCardDefaults) => void;
 }
 
 /**
@@ -69,7 +82,7 @@ export function makeModelCard(
   picker: FunctionComponent<ModelPickerProps>,
 ): FunctionComponent<ModelCardProps> {
   const { h, t } = rt;
-  const { cardHead, field, toggleCell } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton, toggleCell } = makeUiKit({ h, t });
 
   return function ModelCard(props: ModelCardProps) {
     const { busy, catalog, failed } = props;
@@ -102,7 +115,16 @@ export function makeModelCard(
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('modelTitle'), t('modelHint')),
+        cardHead(
+          t('modelTitle'),
+          t('modelHint'),
+          resetButton(
+            () => {
+              if (props.defaults !== null) props.onReset({ ...props.defaults, flags: { ...props.defaults.flags } });
+            },
+            busy || props.defaults === null,
+          ),
+        ),
         failed
           ? h('p', {
               className: 'dsh-pet-cfg__note',

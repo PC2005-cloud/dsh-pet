@@ -72,8 +72,21 @@ export interface SettingsUiKit {
   tip: (text: string) => Record<string, string>;
   /** 问号说明入口：气泡的圆形触发元素。 */
   q: (text: string) => ReturnType<typeof jsx>;
-  /** 卡片头：标题与问号说明；右侧动作由调用方自行追加。 */
-  cardHead: (title: string, hint?: string) => ReturnType<typeof jsx>;
+  /**
+   * 卡片头：标题（左）与问号说明；`action` 挂在右侧，用来放「恢复默认」这类整卡操作。
+   *
+   * @param title - 卡片标题，已翻译。
+   * @param hint - 标题后的问号说明；不传就没有问号。
+   * @param action - 右侧动作节点；不传则标题独占一行。
+   */
+  cardHead: (title: string, hint?: string, action?: ReturnType<typeof jsx>) => ReturnType<typeof jsx>;
+  /**
+   * 卡片头右侧的「恢复默认」：点了由外壳先弹确认，再填默认值并立即保存。
+   *
+   * @param onClick - 请求恢复默认。
+   * @param disabled - 保存中，或没取到内置默认值时为 `true`。
+   */
+  resetButton: (onClick: () => void, disabled: boolean) => ReturnType<typeof jsx>;
   /** 一个字段：标签（可带问号）在上、控件在下。 */
   field: (label: string, control: ReturnType<typeof jsx>, hint?: string) => ReturnType<typeof jsx>;
   /** 开关的一格：勾选框、标题与问号；说明挂在问号上，点标题只切开关。 */
@@ -114,13 +127,22 @@ export function makeUiKit(rt: Pick<SettingsRuntime, 'h' | 't'>): SettingsUiKit {
   return {
     tip,
     q,
-    cardHead: (title, hint) =>
+    cardHead: (title, hint, action) =>
       h('div', {
         className: 'dsh-pet-cfg__cardHead',
         children: [
           h('span', { key: 't', className: 'dsh-pet-cfg__cardTitle', children: title }),
           hint ? q(hint) : null,
+          action ? h('div', { key: 'a', className: 'dsh-pet-cfg__cardActs', children: action }) : null,
         ],
+      }),
+    resetButton: (onClick, disabled) =>
+      h('button', {
+        type: 'button',
+        className: 'dsh-pet-cfg__btn is-sm is-ghost',
+        disabled,
+        onClick,
+        children: t('cardReset'),
       }),
     field: (label, control, hint) =>
       h('div', {

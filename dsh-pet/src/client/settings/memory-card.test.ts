@@ -41,6 +41,8 @@ function props(over: Partial<MemoryCardProps> = {}): MemoryCardProps {
     onProviderChange: () => {},
     powercontext: { endpoint: 'http://127.0.0.1:8000', token: 'tk', optimizeQuery: false },
     onPowerContextChange: () => {},
+    defaults: null,
+    onReset: () => {},
     ...over,
   };
 }

@@ -1,7 +1,7 @@
 /**
  * 确认 / 提示弹窗（仿官方视觉：遮罩 + 居中卡片 + 按钮）。
- * 五种场景各有自己的按钮组合：删除要确认、只剩一只（main / 某个种类）只能「知道了」、
- * 同步要确认、配置损坏要确认强行重建。
+ * 六种场景各有自己的按钮组合：删除要确认、只剩一只（main / 某个种类）只能「知道了」、
+ * 同步要确认、恢复某张卡的默认要确认、配置损坏要确认强行重建。
  * 确认后的动作由设置页外壳执行（它才知道怎么删、怎么带 force 存盘），这里只负责问与答。
  * @module dsh-pet/src/client/settings/dialog
  */
@@ -16,6 +16,7 @@ export type DialogState =
   | { kind: 'lastOne' }
   | { kind: 'lastOfKind'; entry: string }
   | { kind: 'sync' }
+  | { kind: 'reset' }
   | { kind: 'corrupt'; path: string };
 
 /** 弹窗的输入。 */
@@ -36,13 +37,15 @@ function bodyText(dialog: Exclude<DialogState, null>, t: (key: string) => string
   if (dialog.kind === 'lastOne') return t('atLeastOne');
   if (dialog.kind === 'lastOfKind') return t('lastOfKind').replace('{entry}', dialog.entry);
   if (dialog.kind === 'corrupt') return t('corruptBody').replace('{path}', dialog.path);
+  if (dialog.kind === 'reset') return t('confirmReset');
   return t('confirmSync');
 }
 
-/** 确认按钮文案：三个可确认场景各一句。 */
-function confirmLabel(kind: 'remove' | 'sync' | 'corrupt', t: (key: string) => string): string {
+/** 确认按钮文案：四个可确认场景各一句。 */
+function confirmLabel(kind: 'remove' | 'sync' | 'reset' | 'corrupt', t: (key: string) => string): string {
   if (kind === 'remove') return t('remove');
   if (kind === 'corrupt') return t('corruptConfirm');
+  if (kind === 'reset') return t('cardReset');
   return t('sync');
 }
 
@@ -119,7 +122,10 @@ export function makeDialog(rt: SettingsRuntime): FunctionComponent<DialogProps> 
                       key: 'confirm',
                       type: 'button',
                       onClick: props.onConfirm,
-                      className: 'dsh-pet-cfg__btn ' + (confirmable.kind === 'sync' ? 'is-primary' : 'is-danger'),
+                      // 删除与强行重建带破坏性，用危险色；同步与恢复默认是主色。
+                      className:
+                        'dsh-pet-cfg__btn ' +
+                        (confirmable.kind === 'remove' || confirmable.kind === 'corrupt' ? 'is-danger' : 'is-primary'),
                       children: confirmLabel(confirmable.kind, t),
                     }),
                   ],

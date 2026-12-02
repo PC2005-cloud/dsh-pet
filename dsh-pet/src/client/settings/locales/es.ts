@@ -223,6 +223,9 @@ export const es: Record<Key, string> = {
   environmentDetect: 'Detectar',
   environmentDetected: 'Rellenado: {city}',
   environmentDetectFailed: 'No se pudo detectar: escribe la ciudad a mano',
+  cardReset: 'Restaurar valores',
+  confirmReset:
+    '¿Restaurar valores? Los campos de esta tarjeta volverán a los valores predeterminados incluidos y se guardarán de inmediato; perderás los cambios de esta tarjeta.',
   physicsTitle: 'Física (sensación al arrastrar y lanzar)',
   physicsHint:
     'Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo); se escribe en la configuración del usuario al "Guardar" (nunca al instante). En el navegador se aplica al instante; en el escritorio se aplica cuando Guardar recarga las ventanas de mascotas.',

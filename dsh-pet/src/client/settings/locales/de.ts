@@ -220,6 +220,9 @@ export const de: Record<Key, string> = {
   environmentDetect: 'Erkennen',
   environmentDetected: 'Eingesetzt: {city}',
   environmentDetectFailed: 'Erkennung fehlgeschlagen – Stadt bitte manuell eintragen',
+  cardReset: 'Auf Standard zurücksetzen',
+  confirmReset:
+    'Auf Standard zurücksetzen? Die Felder dieser Karte werden auf die mitgelieferten Standardwerte zurückgesetzt und sofort gespeichert; Ihre Änderungen an dieser Karte gehen verloren.',
   physicsTitle: 'Physik (Zieh- und Wurfgefühl)',
   physicsHint:
     'Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); wird beim „Speichern" in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben). Im Browser sofort wirksam, im Desktop-Modus, sobald das Speichern die Pet-Fenster neu lädt.',

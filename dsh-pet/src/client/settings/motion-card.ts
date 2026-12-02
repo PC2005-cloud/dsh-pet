@@ -18,6 +18,10 @@ export interface MotionCardProps {
   weights: Weights;
   /** 改其中一项后的完整权重。 */
   onChange: (weights: Weights) => void;
+  /** 内置默认权重；读不到时「恢复默认」按钮禁用。 */
+  defaults: Weights | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  onReset: (next: Weights) => void;
 }
 
 /**
@@ -28,10 +32,11 @@ export interface MotionCardProps {
  */
 export function makeMotionCard(rt: SettingsRuntime): FunctionComponent<MotionCardProps> {
   const { h, t } = rt;
-  const { cardHead, field } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton } = makeUiKit({ h, t });
 
   return function MotionCard(props: MotionCardProps) {
     const { busy, weights } = props;
+    const defaults = props.defaults;
     // 三个可编辑权重：改一项时另两项不动，夹取规则在 weights.withWeight。
     const weightFields = WEIGHT_KEYS.map((key) =>
       field(
@@ -62,7 +67,16 @@ export function makeMotionCard(rt: SettingsRuntime): FunctionComponent<MotionCar
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('motionTitle'), t('motionHint')),
+        cardHead(
+          t('motionTitle'),
+          t('motionHint'),
+          resetButton(
+            () => {
+              if (defaults !== null) props.onReset({ ...defaults });
+            },
+            busy || defaults === null,
+          ),
+        ),
         h('div', { className: 'dsh-pet-cfg__grid4', children: [...weightFields, actionField] }),
       ],
     });

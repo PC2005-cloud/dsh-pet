@@ -2,7 +2,7 @@
  * 确认弹窗（src/client/settings/dialog.ts）的契约测试。
  *
  * 三条契约：
- *   1. 四种场景各有自己的文案与按钮组合：只剩一只时不给「确认」；同步与删除的确认色不同；
+ *   1. 六种场景各有自己的文案与按钮组合：只剩一只时不给「确认」；同步、恢复默认与删除的确认色不同；
  *   2. 点遮罩、取消、「知道了」都只关闭，不触发动作；点确认才回调；
  *   3. 删除文案里带出当前宠物 id，损坏文案里带出真实写入路径（用户要照着去备份）。
  */
@@ -78,6 +78,15 @@ describe('SettingsDialog —— 确认弹窗', () => {
     const all = buttons(tree);
     assert.equal(all[1].props.className, 'dsh-pet-cfg__btn is-primary');
     assert.equal(all[1].props.children, 'sync');
+  });
+
+  test('恢复默认：同样要确认，确认按钮是主色', () => {
+    const { tree } = render({ kind: 'reset' });
+    const all = buttons(tree);
+    assert.equal(all.length, 2, '取消 + 确认');
+    assert.equal(all[1].props.className, 'dsh-pet-cfg__btn is-primary');
+    assert.equal(all[1].props.children, 'cardReset');
+    assert.ok(texts(tree).includes('confirmReset'));
   });
 
   test('损坏：标题与正文都换成损坏那套，正文里带真实路径', () => {

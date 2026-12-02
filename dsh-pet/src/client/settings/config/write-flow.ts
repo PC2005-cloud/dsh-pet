@@ -38,10 +38,21 @@ export interface WriteFlowDeps {
   onRemove: () => void;
 }
 
+/** 保存的可选项。 */
+export interface SaveOptions {
+  /**
+   * 本次要覆盖的字段：点「恢复默认」时表单 state 还没生效，
+   * 保存若只读 state 会把旧值写回磁盘，所以由调用方直接把新值交进来。
+   */
+  readonly override?: Partial<SaveFields>;
+  /** 严格 `true` 才允许重建损坏的用户层文件（用户在损坏弹窗里确认过）。 */
+  readonly force?: boolean;
+}
+
 /** 写路径暴露的三个入口。 */
 export interface WriteFlow {
-  /** 保存全部配置；`force` 严格为 `true` 才允许重建损坏文件。 */
-  save: (force?: boolean) => Promise<void>;
+  /** 保存全部配置；缺省按当前表单值。 */
+  save: (options?: SaveOptions) => Promise<void>;
   /** 请求同步：先弹确认（会覆盖用户层，不能点一下就干）。 */
   requestSync: () => void;
   /** 弹窗确认后的派发。 */
@@ -57,9 +68,9 @@ export interface WriteFlow {
 export function createWriteFlow(deps: WriteFlowDeps): WriteFlow {
   const { setBusy, setMsg, setDialog, t } = deps;
 
-  const save = async (force = false): Promise<void> => {
+  const save = async (options: SaveOptions = {}): Promise<void> => {
     if (deps.busy()) return;
-    const fields = deps.fields();
+    const fields: SaveFields = { ...deps.fields(), ...options.override };
     const invalid = validateForm({
       pets: fields.pets,
       physics: fields.physics,
@@ -76,7 +87,7 @@ export function createWriteFlow(deps: WriteFlowDeps): WriteFlow {
     setBusy(true);
     setMsg({ kind: '', text: '' });
     try {
-      const result = await persistSettings(fields, deps.packWrites(), force, deps.userFile());
+      const result = await persistSettings(fields, deps.packWrites(), options.force === true, deps.userFile());
       if (result.kind === 'ok') {
         setMsg({ kind: 'ok', text: t('saved') });
         return;
@@ -122,7 +133,7 @@ export function createWriteFlow(deps: WriteFlowDeps): WriteFlow {
       if (pending === null) return;
       setDialog(null);
       if (pending.kind === 'remove') deps.onRemove();
-      else if (pending.kind === 'corrupt') void save(true);
+      else if (pending.kind === 'corrupt') void save({ force: true });
       else if (pending.kind === 'sync') void doSync();
     },
   };

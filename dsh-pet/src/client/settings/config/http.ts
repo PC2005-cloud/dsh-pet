@@ -140,6 +140,24 @@ export async function loadConfig(signal?: AbortSignal): Promise<MergedConfig | n
 }
 
 /**
+ * 读内置默认配置：设置页「恢复默认」的取值来源，形状与成品配置同源（顶层是条目名）。
+ *
+ * @returns 默认聚合；非 2xx、网络错误或业务失败时返回 `null`（调用方据此不提供恢复按钮）。
+ */
+export async function loadDefaults(): Promise<MergedConfig | null> {
+  try {
+    const response = await fetch(ROUTE_PATH + '/config/defaults');
+    if (!response.ok) return null;
+    const body = (await response.json()) as MergedConfig & { ok?: unknown };
+    // 业务失败同样是 200：默认文件读不到时不能拿失败体去解析
+    if (body.ok === false) return null;
+    return body;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 读配置文件的路径与存储清单。
  *
  * @returns 元信息；读不到时返回 `null`，调用方据此隐藏「高级配置」与「卸载与存储」两张卡。

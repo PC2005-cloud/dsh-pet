@@ -19,6 +19,10 @@ export interface EnvironmentCardProps {
   readonly city: string;
   /** 改城市覆盖。 */
   readonly onChange: (city: string) => void;
+  /** 内置默认（空串 = 自动定位）；读不到时「恢复默认」按钮禁用。 */
+  readonly defaults: string | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  readonly onReset: (city: string) => void;
 }
 
 /**
@@ -50,7 +54,7 @@ export async function detectEnvironmentCity(): Promise<string | null> {
  */
 export function makeEnvironmentCard(rt: SettingsRuntime): FunctionComponent<EnvironmentCardProps> {
   const { h, t, useState } = rt;
-  const { cardHead, field } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton } = makeUiKit({ h, t });
 
   return function EnvironmentCard(props: EnvironmentCardProps) {
     const [detecting, setDetecting] = useState(false);
@@ -78,7 +82,16 @@ export function makeEnvironmentCard(rt: SettingsRuntime): FunctionComponent<Envi
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('environmentTitle'), t('environmentHint')),
+        cardHead(
+          t('environmentTitle'),
+          t('environmentHint'),
+          resetButton(
+            () => {
+              if (props.defaults !== null) props.onReset(props.defaults);
+            },
+            props.busy || props.defaults === null,
+          ),
+        ),
         field(
           t('environmentCityLabel'),
           h('div', {

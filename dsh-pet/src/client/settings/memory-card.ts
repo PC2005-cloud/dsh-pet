@@ -7,7 +7,7 @@
  */
 import type { FunctionComponent } from 'react';
 import { POWERCONTEXT_MEMORY_ID } from '../../shared/memory.ts';
-import type { PowerContextConfig } from '../../shared/memory.ts';
+import type { MemoryConfig, PowerContextConfig } from '../../shared/memory.ts';
 import { makeSelect } from './panel/select.ts';
 import type { SettingsRuntime } from './runtime.ts';
 import { INPUT_CLASS, makeUiKit } from './ui.ts';
@@ -26,6 +26,10 @@ export interface MemoryCardProps {
   readonly powercontext: PowerContextConfig;
   /** 改 PowerContext 的某一项。 */
   readonly onPowerContextChange: (patch: Partial<PowerContextConfig>) => void;
+  /** 内置默认值；读不到时「恢复默认」按钮禁用。 */
+  readonly defaults: MemoryConfig | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  readonly onReset: (next: MemoryConfig) => void;
 }
 
 /**
@@ -36,7 +40,7 @@ export interface MemoryCardProps {
  */
 export function makeMemoryCard(rt: SettingsRuntime): FunctionComponent<MemoryCardProps> {
   const { h, t } = rt;
-  const { cardHead, field, toggleCell } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton, toggleCell } = makeUiKit({ h, t });
   const Select = makeSelect(rt);
 
   return function MemoryCard(props: MemoryCardProps) {
@@ -46,7 +50,18 @@ export function makeMemoryCard(rt: SettingsRuntime): FunctionComponent<MemoryCar
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('memoryTitle'), t('memoryHint')),
+        cardHead(
+          t('memoryTitle'),
+          t('memoryHint'),
+          resetButton(
+            () => {
+              const defaults = props.defaults;
+              if (defaults !== null)
+                props.onReset({ provider: defaults.provider, powercontext: { ...defaults.powercontext } });
+            },
+            busy || props.defaults === null,
+          ),
+        ),
         field(
           t('memoryProviderLabel'),
           h(Select, {

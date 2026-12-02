@@ -207,6 +207,8 @@ export const zh = {
   environmentDetect: '检测',
   environmentDetected: '已填入：{city}',
   environmentDetectFailed: '检测失败，请手动填写城市名',
+  cardReset: '恢复默认',
+  confirmReset: '恢复默认？这张卡的字段会改回内置默认值并立即保存，你在这张卡上的改动会丢失。',
   physicsTitle: '物理（拖拽抛掷手感）',
   physicsHint:
     '全局默认，所有宠物共用（pet pack 可在自己种类文件里单独覆盖）；随「保存」写入用户配置（不做即时写入）。浏览器保存后即时生效，桌面端由保存重载宠物窗口后生效。',

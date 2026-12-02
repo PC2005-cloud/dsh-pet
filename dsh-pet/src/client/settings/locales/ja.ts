@@ -216,6 +216,9 @@ export const ja: Record<Key, string> = {
   environmentDetect: '検出',
   environmentDetected: '入力しました：{city}',
   environmentDetectFailed: '検出に失敗しました。都市名を手入力してください',
+  cardReset: '既定に戻す',
+  confirmReset:
+    '既定に戻しますか？このカードの項目は内蔵の既定値に戻り、すぐに保存されます。このカードでの変更は失われます。',
   physicsTitle: '物理（ドラッグ＆投げの感触）',
   physicsHint:
     'グローバルデフォルトで、すべてのペットに共通です（pet pack は自身の種類ファイルで個別に上書きできます）。「保存」時にユーザー設定へ書き込まれます（即時書き込みはしません）。ブラウザでは保存後すぐに反映され、デスクトップでは保存でペットウィンドウが再読み込みされてから反映されます。',

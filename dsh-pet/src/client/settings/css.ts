@@ -57,6 +57,8 @@ const SETTINGS_CSS = [
   '.dsh-pet-cfg__card{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px}',
   '.dsh-pet-cfg__cardHead{display:flex;align-items:center;gap:6px;min-height:20px}',
   '.dsh-pet-cfg__cardTitle{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+  // 卡片头右侧动作组：auto margin 挂在这层，标题始终左对齐，动作跟着右边缘。
+  '.dsh-pet-cfg__cardActs{margin-left:auto;display:flex;align-items:center;gap:6px}',
 
   // 折叠卡（高级配置 / 卸载与存储）：标题行常驻，正文收进裁剪层。
   // 卡片自身的 gap 归零，头与正文的间距改由正文内层的 padding-top 提供——收起时随裁剪一起消失，底部不留空缝。

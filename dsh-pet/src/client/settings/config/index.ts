@@ -14,6 +14,7 @@ export {
   buildSaveBody,
   type ConfigMeta,
   loadConfig,
+  loadDefaults,
   loadMeta,
   loadModelCatalog,
   type PetLayerOutcome,

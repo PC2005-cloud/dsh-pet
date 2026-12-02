@@ -19,6 +19,10 @@ export interface FontCardProps {
   font: FontConfig;
   /** 改字体配置的若干字段。 */
   onChange: (patch: Partial<FontConfig>) => void;
+  /** 内置默认字体；读不到时「恢复默认」按钮禁用。 */
+  defaults: FontConfig | null;
+  /** 恢复默认：外壳先弹确认，确认后填表并立即保存。 */
+  onReset: (next: FontConfig) => void;
 }
 
 /**
@@ -29,15 +33,25 @@ export interface FontCardProps {
  */
 export function makeFontCard(rt: SettingsRuntime): FunctionComponent<FontCardProps> {
   const { h, t } = rt;
-  const { cardHead, field, toggleCell } = makeUiKit({ h, t });
+  const { cardHead, field, resetButton, toggleCell } = makeUiKit({ h, t });
   const Select = makeSelect(rt);
 
   return function FontCard(props: FontCardProps) {
     const { busy, font } = props;
+    const defaults = props.defaults;
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
-        cardHead(t('fontTitle'), t('fontHint')),
+        cardHead(
+          t('fontTitle'),
+          t('fontHint'),
+          resetButton(
+            () => {
+              if (defaults !== null) props.onReset({ ...defaults });
+            },
+            busy || defaults === null,
+          ),
+        ),
         h('div', {
           className: 'dsh-pet-cfg__grid2',
           children: [

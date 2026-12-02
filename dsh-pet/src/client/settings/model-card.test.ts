@@ -97,3 +97,34 @@ describe('ModelCard —— 对话开关', () => {
     for (const picker of pickers) assert.equal(picker.props.disabled, true);
   });
 });
+
+describe('ModelCard —— 恢复默认', () => {
+  const DEFAULTS = {
+    whisperModel: { provider: 'p', model: 'm-whisper' },
+    chatModel: { provider: 'p', model: 'm-chat' },
+    chatMemory: 10,
+    chatImageLimit: 20,
+    flags: { whisperImageEnabled: true, chatImageEnabled: true, chatAnimationEnabled: false },
+  };
+
+  /** 标题行右侧动作组里的按钮。 */
+  function resetButton(tree: unknown): Node {
+    const acts = flatten(tree).find((node) => node.props?.className === 'dsh-pet-cfg__cardActs');
+    assert.ok(acts, '标题行应有右侧动作组');
+    const button = flatten(acts).find((node) => node.tag === 'button');
+    assert.ok(button, '动作组里应有一个按钮');
+    return button;
+  }
+
+  test('点击回传两个模型、两个上限与三个开关的默认值', () => {
+    const seen: unknown[] = [];
+    const tree = ModelCard(props(allOff, { defaults: DEFAULTS, onReset: (next: unknown) => seen.push(next) }) as never);
+    (resetButton(tree).props.onClick as () => void)();
+    assert.deepEqual(seen, [DEFAULTS]);
+  });
+
+  test('没有默认值时禁用', () => {
+    const tree = ModelCard(props(allOff, { defaults: null }) as never);
+    assert.equal(resetButton(tree).props.disabled, true);
+  });
+});
