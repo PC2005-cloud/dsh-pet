@@ -105,6 +105,8 @@ Object.assign(PetSprite.prototype, {
       this.throwRef = null;
     }
     this.throwState = null;
+    // 停飞时身体可能还歪着：交给回正缓动，别硬切回直立。
+    this.recoverTilt();
   },
 
   /**
@@ -132,6 +134,7 @@ Object.assign(PetSprite.prototype, {
     let state = { x: px, y: py, vx, vy };
     let last = performance.now();
     let prevGrounded = false; // 落地 Q 弹：只在空中→地面转换帧触发一次
+    let collided = false; // 本帧被别的宠物撞过：速度已改写，atRest 代表不了当前状态
     const step = () => {
       if (this.throwToken !== token) return;
       const now = performance.now();
@@ -145,6 +148,7 @@ Object.assign(PetSprite.prototype, {
       state = { x: res.x, y: res.y, vx: res.vx, vy: res.vy };
       this.throwState = state;
       // 宠物间碰撞（仅 petCollision 开启）：飞行中的自己撞到其它宠物 → 动量弹开
+      collided = false;
       if (this.physics && this.physics.petCollision) {
         const myBody = S.bodyPixelBox({ x: state.x, y: state.y, size: this.size, bottomPad: this.bottomPad });
         for (const pid of Object.keys(this.others)) {
@@ -157,6 +161,7 @@ Object.assign(PetSprite.prototype, {
             { x: o.x, y: o.y, vx: o.vx, vy: o.vy, size: o.size },
           );
           if (hit) {
+            collided = true;
             // 飞行方：按动量结果继续弹开；被撞方：主进程转发给目标窗口 → 目标窗 startThrow
             state.vx = hit.fvx;
             state.vy = hit.fvy;
@@ -172,6 +177,8 @@ Object.assign(PetSprite.prototype, {
         }
       }
       this.sendBounds(res.x, res.y);
+      // 身体倾斜：在动就严格按速度向量，已静止就回正。被互撞改写过速度的那一帧不算静止。
+      this.updateTilt(state.vx, state.vy, res.atRest && !collided);
       // 撞边界：速度过门槛、开关开、且没在播撞击动画才播（与浏览器端同一个判定函数）
       if (res.hit !== null) this.playImpactAnim(res.hit.speed);
       // 落地 Q 弹：本帧触底且未锁定时触发一次；帧末离开当前屏底边容差才解锁，跨屏缝无 floor 不误触。
@@ -296,26 +303,25 @@ Object.assign(PetSprite.prototype, {
   },
 
   /** Q 弹挤压：前台视频垂直压扁（贴地锚定再回弹），曲线在 shared。depth = 下压幅度
-   *  （点击固定 0.55，落地按冲击速度动态取）；reduce-motion 时跳过。 */
+   *  （点击固定 0.55，落地按冲击速度动态取）；reduce-motion 时跳过。
+   *  支点固定为元素中心、不碰 transform-origin：「脚底不动」由 S.petTransform 的 translateY 补偿，
+   *  否则支点在中心与脚底之间切换时，歪着的身体会整块翻到脚底下方再跳回来。 */
   startSquash(el, depth = S.SQ_SQUASH) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const token = ++this.squashToken;
     if (this.squashRef !== null) cancelAnimationFrame(this.squashRef);
-    const origin = el.style.transformOrigin;
-    el.style.transformOrigin = 'bottom';
     const t0 = performance.now();
     const step = () => {
       if (this.squashToken !== token) return;
       const u = Math.min((performance.now() - t0) / S.SQ_DURATION_MS, 1);
       const scale = S.squashScale(u, depth);
-      el.style.transform = (this.facing === 'right' ? 'scaleX(-1) ' : '') + 'scaleY(' + scale + ')';
+      el.style.transform = S.petTransform({ facing: this.facing, tiltDeg: this.tiltDeg, scaleY: scale });
       if (u < 1) {
         this.squashRef = requestAnimationFrame(step);
       } else {
         this.squashRef = null;
-        el.style.transformOrigin = origin;
-        // 恢复纯镜像（若期间 switchTo 重置过 transform，也以镜像为准）
-        el.style.transform = this.facing === 'right' ? 'scaleX(-1)' : '';
+        // 恢复镜像与当前倾斜（若期间换源重置过 transform，也以这串为准）
+        el.style.transform = S.petTransform({ facing: this.facing, tiltDeg: this.tiltDeg });
       }
     };
     this.squashRef = requestAnimationFrame(step);

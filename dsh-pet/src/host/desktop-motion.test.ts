@@ -25,6 +25,8 @@ globals.window = {
   __dshPetDebug: {},
 };
 require('../../runtime/electron-helper/sprite/motion.js');
+// 倾斜是独立 mixin：motion.js 的抛掷循环会调 updateTilt，必须一起加载。
+require('../../runtime/electron-helper/sprite/tilt.js');
 
 const spriteProto = (globals.PetSprite as { prototype: Record<string, unknown> }).prototype;
 const origStartSquash = spriteProto.startSquash as (el: { style: Record<string, string> }, depth?: number) => void;
@@ -109,6 +111,10 @@ function makeMotionSprite(areas: Rect[] = [AREA]) {
     throwState: null,
     squashToken: 0,
     squashRef: null,
+    tiltDeg: 0,
+    tiltRef: null,
+    tiltToken: 0,
+    tiltLast: 0,
     throwSpaceOf: () => space,
     sendBounds(this: { pos: { x: number; y: number } }, x: number, y: number) {
       this.pos = { x: Math.round(x), y: Math.round(y) };
@@ -151,7 +157,10 @@ describe('sprite/motion.js —— 多子步抛掷撞击动画与落地 Q 弹接�
       assert.ok(sprite.pos.y < maxY - 10, '首帧末应已弹离 maxY - 1 容差');
       assert.deepEqual(played, ['碰撞回应-眩晕扶额']);
       assert.deepEqual(squashes, [physics.SQ_MAX_SQUASH]);
-      assert.equal(sprite.videoA.style.transformOrigin, 'bottom');
+      // 支点固定在元素中心：压扁靠 translateY 补偿，不再改 transform-origin。
+      assert.equal(sprite.videoA.style.transformOrigin, '', '不该改支点');
+      frames.tick(16); // 挤压的第一帧才会写出缩小与补偿
+      assert.ok(sprite.videoA.style.transform.includes('translateY('), '压扁应补下移');
 
       for (let i = 0; i < 200 && squashes.length < 2 && frames.queued > 0; i++) frames.tick(16);
       assert.equal(squashes.length, 2, '首帧离地解锁后，再次落回地面应继续触发 startSquash');
