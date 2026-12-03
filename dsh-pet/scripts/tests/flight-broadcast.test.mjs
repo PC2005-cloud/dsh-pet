@@ -127,6 +127,8 @@ test('飞行逐帧更新窗口并捎带速度', () => {
   Object.assign(sprite, {
     stopDragFollow: () => {},
     stopMove: () => {},
+    // 倾斜在 tilt.js 里挂到 PetSprite 原型上，这里只 eval 了 motion.js；本用例只测位置与速度，置空即可。
+    updateTilt: () => {},
     throwToken: 0,
     throwSpaceOf: () => ({ bounds: [{ maxY: 1000 }] }),
     physics: { petCollision: false },
