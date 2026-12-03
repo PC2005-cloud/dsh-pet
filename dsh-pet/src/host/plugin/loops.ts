@@ -5,8 +5,9 @@
  * @module dsh-pet/src/host/plugin/loops
  */
 import { findPetInstance, flattenPetList, readAllConfig } from '../config.ts';
+import { PAGE_VISIBLE_TTL_MS } from '../page-visibility.ts';
 import { isDisplayed } from '../surface.ts';
-import { automaticWhisperSchedule } from '../whisper-policy.ts';
+import { automaticWhisperSchedule, shouldSkipForHiddenPage } from '../whisper-policy.ts';
 import { clampPeriodSec } from './period.ts';
 import type { BalancePoll } from './balance-poll.ts';
 import type { ChatMemory } from './chat-memory.ts';
@@ -37,7 +38,8 @@ export type LoopsInput = {
   Pick<ChatMemory, 'publishSleepTalk'> &
   Pick<BalancePoll, 'refreshBalance'> &
   Pick<HostSetup, 'standaloneAiPolicy'> &
-  Pick<BalancePoll, 'whisperPeriodSec'>;
+  Pick<BalancePoll, 'whisperPeriodSec'> &
+  Pick<HostSetup, 'pageVisibility'>;
 
 /** 注册轮询循环；返回的清理函数由 ctx.effect 收集。 */
 export function registerLoops(deps: LoopsInput): void {
@@ -48,6 +50,7 @@ export function registerLoops(deps: LoopsInput): void {
     lastWhisperAt,
     lock,
     log,
+    pageVisibility,
     publishWhisper,
     publishSleepTalk,
     refreshBalance,
@@ -55,6 +58,22 @@ export function registerLoops(deps: LoopsInput): void {
     standaloneAiPolicy,
     whisperPeriodSec,
   } = deps;
+
+  // 页面可见性只会在「读」的时候才发现过期（没人上报就没有事件可挂），所以过期日志挂在读口上：
+  // 只记「上一拍还可见、这一拍因过期而不可见」那一次，之后由每拍汇总行带上跳过原因。
+  // 两个循环共用这一份观测，免得梦话循环先发现时再记一条。
+  let observedPageVisible = pageVisibility.read().visible;
+
+  /** 读本拍的页面可见性；过期翻转那一拍记一条日志。 */
+  function pageVisibleNow(): boolean {
+    const { visible, expired } = pageVisibility.read();
+    if (observedPageVisible && !visible && expired) {
+      log.info(`[dsh-pet] 页面可见性已过期（${PAGE_VISIBLE_TTL_MS / 1000}s 无上报），自动碎碎念与梦话暂停`);
+    }
+    observedPageVisible = visible;
+    return visible;
+  }
+
   // 余额周期刷新：host 侧唯一定时器。周期每次重新读配置 eventsRefreshSec.balance，改了下一拍跟上。
   // 没有任何启用余额的宠物时跳过查询：尊重配置，不白花外部 API 调用。
   ctx.effect(() => {
@@ -145,6 +164,7 @@ export function registerLoops(deps: LoopsInput): void {
       try {
         const cfg = readAllConfig(configPaths);
         const now = Date.now();
+        const pageVisible = pageVisibleNow();
         let min = Infinity;
         // 每一拍的账：检查几只、到点几只、没到点几只、跳过几只（带原因）。只用于日志，调度行为不变。
         let checked = 0;
@@ -181,6 +201,14 @@ export function registerLoops(deps: LoopsInput): void {
           min = Math.min(min, sec);
           if (now - (lastWhisperAt.get(petId) ?? 0) < sec * 1000) {
             notDue += 1;
+            continue;
+          }
+          // 页面不可见：只有 display=web 会因此停口（桌宠自己的桌面小窗不在这个页面里，不受影响）。
+          // 与上面的 display=none / 占用锁 / 睡觉相反——这里跳过要推进计时：恢复后重新等满一个周期，
+          // 而不是一回到前台就补一句。
+          if (shouldSkipForHiddenPage(display, pageVisible)) {
+            skipped.push(petId + ': 页面不可见');
+            lastWhisperAt.set(petId, now);
             continue;
           }
           // 占用锁：这只宠物被占用时跳过这一拍——不生成也不补（碎碎念是瞬时事件，过期即弃），
@@ -251,6 +279,7 @@ export function registerLoops(deps: LoopsInput): void {
       try {
         const cfg = readAllConfig(configPaths);
         const now = Date.now();
+        const pageVisible = pageVisibleNow();
         let min = Infinity;
         for (const petId of sleep.ids()) {
           const found = findPetInstance(cfg, petId);
@@ -262,6 +291,8 @@ export function registerLoops(deps: LoopsInput): void {
           min = Math.min(min, sec);
           if (now - (lastTalkAt.get(petId) ?? 0) < sec * 1000) continue;
           lastTalkAt.set(petId, now);
+          // 与碎碎念同一口径：页面没人看就不说，跳过也推进计时（恢复后不补一句）。
+          if (shouldSkipForHiddenPage(String(found.pet.display ?? ''), pageVisible)) continue;
           // 不 await：生成要几秒，别把调度拍拖住
           void publishSleepTalk(petId).catch(() => {});
         }

@@ -55,6 +55,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `GET /dsh-pet-7340/memory/providers`   | 记忆实现目录：`{ providers: [{ id, name }] }`，即配置项 `main.memoryProvider` 的取值来源；内置 `native` 恒在首位，其余按注册顺序追加                                                                                                                     |
 | `POST /dsh-pet-7340/balance`           | 立即刷新一次余额（可见效果同样是弹气泡 + 档位动画）；带 `?pet=`（需 `surface=`）时只让这只弹，不带则所有开启余额的宠物都弹 |
 | `POST /dsh-pet-7340/environment`       | **查环境**：城市 + 天气；带 `?pet=`（需 `surface=`）时写进 `sections.env`，`?fresh=1` 跳过缓存 |
+| `POST /dsh-pet-7340/page-visible`      | 渲染端上报「DSH 页面是否被看见」（**内部通道**，第三方不用调）：`{"visible": true\|false}`。页面不可见时 `display=web` 的自动碎碎念与梦话不再调模型；60 秒没上报视为不可见 |
 
 ## 四、让它做动作
 

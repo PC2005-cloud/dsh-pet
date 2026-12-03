@@ -12,6 +12,7 @@ import { takeMenuEvents } from './menu-service.ts';
 import { getStateSnapshot } from './state-service.ts';
 import { dicts, makePetConfigSection, NS, petBridge } from './settings.ts';
 import { initNotify } from './notify.ts';
+import { initVisibilityReport } from './visibility-report.ts';
 import { mountBaifan } from './baifan.ts';
 import { makeBaifanLayer } from './baifan/layer.ts';
 import { installCommandFaces, type CommandFace, type CommandUiLike } from './command-faces.ts';
@@ -114,6 +115,10 @@ export function makeFactory(): (require: (mod: string) => any) => any {
           }),
         'dsh-pet: notifications',
       );
+
+      // 页面可见性回执：宿主据此决定自动碎碎念与梦话要不要停口（页面不可见时不调模型）。
+      // 只报「这一页看不看得见」，与窗口焦点、具体是哪只宠物都无关。
+      ctx.effect(() => initVisibilityReport(), 'dsh-pet: page visibility report');
 
       // /pet 选择框：选中后提交 /pet <id>，由 host 命令落地。
       // commandUi 已是服务依赖，但仍保留缺失时的降级提示。

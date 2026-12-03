@@ -790,6 +790,32 @@ describe('/pet-display —— 业务失败 200 + 实体，协议失败用真实�
   });
 });
 
+describe('/page-visible —— 页面可见性上报接线', () => {
+  test('POST true → 200 回显（说明处理器已进分发链）', async () => {
+    const r = await call('/dsh-pet-7340/page-visible', 'POST', JSON.stringify({ visible: true }));
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.body), { ok: true, visible: true });
+  });
+
+  test('GET → 405 method-not-allowed（方法错是协议失败）', async () => {
+    const r = await call('/dsh-pet-7340/page-visible');
+    assert.equal(r.status, 405);
+    assert.equal((JSON.parse(r.body) as { reason: string }).reason, 'method-not-allowed');
+  });
+
+  test('坏 JSON → 400 invalid-json；非布尔 → 200 bad-request', async () => {
+    const broken = await call('/dsh-pet-7340/page-visible', 'POST', '{ 不是 json');
+    assert.equal(broken.status, 400);
+    assert.equal((JSON.parse(broken.body) as { reason: string }).reason, 'invalid-json');
+
+    const wrong = await call('/dsh-pet-7340/page-visible', 'POST', JSON.stringify({ visible: 'yes' }));
+    assert.equal(wrong.status, 200);
+    const body = JSON.parse(wrong.body) as { ok: boolean; reason: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.reason, 'bad-request');
+  });
+});
+
 describe('/work-status —— 外部写入工作状态', () => {
   type StateBody = { sections: { workStatus: { data: { state: string | null; task: string | null } } } };
   const work = async () => JSON.parse((await call('/dsh-pet-7340/state')).body) as StateBody;

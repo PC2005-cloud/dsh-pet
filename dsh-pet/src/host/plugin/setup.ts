@@ -20,6 +20,7 @@ import {
 import { migrateUserConfig, type ConfigPaths } from '../config.ts';
 import { createFileLogger, isFileLogger, setDefaultLogger, type FileLogger, type LoggerLike } from '../log-file.ts';
 import { MenuRegistry } from '../menu.ts';
+import { PageVisibilityStore } from '../page-visibility.ts';
 import { PACKAGE_MEMES_DIR, PACKAGE_ROOT } from '../paths.ts';
 import { PlaybackStore } from '../playback.ts';
 import { resolveAsset } from '../http.ts';
@@ -77,6 +78,8 @@ export interface HostSetup {
   readonly menuRegistry: MenuRegistry;
   /** 播放记录表 */
   readonly playback: PlaybackStore;
+  /** 页面可见性闸门：由 `POST /page-visible` 写入、周期拍读取；只作用于 `display=web`。 */
+  readonly pageVisibility: PageVisibilityStore;
   /** 工作状态快照 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入的固定会话 id */
@@ -234,6 +237,10 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 塞进 1s 全局广播会让每个窗口为每个功能付流量。
   const playback = new PlaybackStore();
 
+  // 页面可见性：渲染端上报，默认「没人看」；过期在读取时判定，不挂定时器（见 ./page-visibility）。
+  // 进程内存态——页面不报、宿主重启，都回落到没人看，正是省 token 想要的默认。
+  const pageVisibility = new PageVisibilityStore();
+
   // 工作状态联动快照（/work-status 端点响应，浏览器 1s 轮询）：state = 当前活动状态（null = 空闲），
   // task = 当前任务详情。state 与 task 都按会话存——全局单值会让一次任务详情跟着此后所有会话活动
   // 一直显示（issue #59）。气泡文案不在此：浏览器读配置 events.workStatusTexts。
@@ -264,6 +271,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
     state,
     menuRegistry,
     playback,
+    pageVisibility,
     workStatus,
     EXTERNAL_WORK_SESSION,
     nextExternalWorkSeq,

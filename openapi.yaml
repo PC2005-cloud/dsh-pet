@@ -293,6 +293,58 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/page-visible:
+    post:
+      tags: [Action]
+      operationId: reportPageVisible
+      summary: 上报 DSH 页面是否被看见
+      description: |
+        页面级的可见性上报：`true` 表示承载桌宠的 DSH 页面（浏览器标签或 DSH 桌面端窗口）
+        现在有人看着，`false` 表示切走 / 最小化 / 即将关闭。
+
+        - 唯一写入方是渲染端；宿主只存内存，不落盘、不进 `/state` 快照。
+        - 60 秒内没有更新即视为不可见——关标签、崩溃、断网都靠这条兜底。
+        - 只影响 `display=web` 宠物的自动碎碎念与梦话：不可见时不再调用模型。
+          `display=desktop` / `both` 不受影响（桌宠自己的桌面小窗不在这个页面里）。
+        - 不校验 `pet` 与 `surface`：这条上报是页面级的，与哪只宠物无关。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visible]
+              properties:
+                visible:
+                  type: boolean
+                  description: 页面此刻是否被看见。
+      responses:
+        "200":
+          description: |
+            已写入，返回当前生效值。
+
+            `visible` 不是布尔 → 同样是 `200` + `{ "ok": false, "reason": "bad-request", ... }`。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ok, visible]
+                    properties:
+                      ok:
+                        const: true
+                      visible:
+                        type: boolean
+                  - $ref: "#/components/schemas/FailureResponse"
+        "400":
+          description: "请求体不是合法 JSON（`reason: invalid-json`）。"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/balance:
     post:
       tags: [Action]
@@ -1486,7 +1538,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: '`POST /anim` 响应里的 `playbackId`。'
+          description: "`POST /anim` 响应里的 `playbackId`。"
           schema:
             type: string
           example: pb-mfh2k1-1
@@ -1553,7 +1605,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: '`playbackId`。'
+          description: "`playbackId`。"
           schema:
             type: string
           example: pb-mfh2k1-1
@@ -1568,7 +1620,7 @@ paths:
                 status:
                   type: string
                   enum: [playing, ended, failed, cancelled]
-                  description: '只接受这四个——`accepted` 是宿主受理态，上报它回 400。'
+                  description: "只接受这四个——`accepted` 是宿主受理态，上报它回 400。"
                 reason:
                   type: string
                   description: |
@@ -3361,7 +3413,7 @@ paths:
                   example: 1793000000000
       responses:
         "200":
-          description: '新建结果；正文为空 / 超长或 `dueAt` 非法时回 `ok: false` + `bad-request`'
+          description: "新建结果；正文为空 / 超长或 `dueAt` 非法时回 `ok: false` + `bad-request`"
           content:
             application/json:
               schema:
@@ -3429,7 +3481,7 @@ paths:
       tags: [Action]
       operationId: deleteTodo
       summary: 删除一条待办
-      description: '幂等：id 不存在也回 `ok: true`，`removed: 0`。'
+      description: "幂等：id 不存在也回 `ok: true`，`removed: 0`。"
       parameters:
         - $ref: "#/components/parameters/TodoIdPath"
       responses:
@@ -3598,7 +3650,17 @@ components:
 
     EnvironmentWeather:
       type: object
-      required: [city, summary, temperatureC, apparentC, humidityPercent, windKph, code, observedAt]
+      required:
+        [
+          city,
+          summary,
+          temperatureC,
+          apparentC,
+          humidityPercent,
+          windKph,
+          code,
+          observedAt,
+        ]
       properties:
         city:
           type: string
@@ -4913,7 +4975,7 @@ components:
           $ref: "#/components/schemas/Todo"
         reason:
           type: string
-          description: '失败原因（如 `bad-request` / `todo-not-found`）'
+          description: "失败原因（如 `bad-request` / `todo-not-found`）"
         message:
           type: string
 
@@ -4926,5 +4988,3 @@ components:
         removed:
           type: integer
           description: 删掉的条数；0 = 本来就没有（幂等）
-
-

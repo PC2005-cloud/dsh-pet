@@ -234,6 +234,7 @@ export function apply(ctx: any): void {
     lastWhisperAt,
     lock,
     log,
+    pageVisibility: setup.pageVisibility,
     publishWhisper,
     publishSleepTalk,
     refreshBalance,
