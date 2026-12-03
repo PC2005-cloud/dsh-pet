@@ -36,7 +36,7 @@ AI 生成动画的配方     源视频 → 透明动画的管线    运行在 DS
 - **图形化（桌面应用内）**：打开「插件管理」页，在安装框里填 `dsh-pet`，不用开终端。
 - **命令行**：`dsh plugin --profile <profile> add dsh-pet`，`<profile>` 按你在用的界面填——`dsh web` 填 `web`，桌面应用（Electron 版）填 `desktop`。
 
-**不想装 DSH？** Release 里提供 Windows x64 绿色包 `dsh-pet-win-x64.zip`，解压后双击 `dsh-pet.exe` 就能跑——那是独立模式，不依赖 DSH 环境。
+**不想装 DSH？** Release 里提供两个绿色包，解压即用、不依赖 DSH 环境：Windows x64 的 `dsh-pet-win-x64.zip`（双击 `dsh-pet.exe`），Linux x64 的 `dsh-pet-linux-x64.tar.gz`（`tar -xzf` 解开后双击目录里的 `dsh-pet.desktop`，或在终端跑 `./dsh-pet.sh`）。
 
 装完**重开 DSH**（`dsh web` 用户则重启 `dsh web`）才生效——运行中的进程持有内存里的旧插件。宠物默认落在界面右上角。
 

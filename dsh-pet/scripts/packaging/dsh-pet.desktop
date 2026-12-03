@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=dsh-pet
+Comment=DSH 桌面宠物（绿色版，解压即用）
+Comment[zh_CN]=DSH 桌面宠物（绿色版，解压即用）
+# 自定位：%k 是本文件自己的路径，所以整包解压到哪都能启动，不写死绝对路径、也不往系统目录装东西。
+# Exec 有自己的引号规则（只认双引号，且 $ 要写成 \\$）：这行取 %k 所在目录再执行同目录的 dsh-pet.sh。
+Exec=sh -c "exec \\"\\$(dirname \\"\\$1\\")/dsh-pet.sh\\"" sh %k
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+# 不写 Icon：该字段只认主题图标名或绝对路径，而绿色包的解压位置事先未知，写死路径换台机器就失效。
+# 代价只是文件管理器里显示通用图标，双击行为不受影响。

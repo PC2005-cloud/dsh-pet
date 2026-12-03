@@ -70,13 +70,19 @@ dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
 
 ### 直接运行（Release 绿色版）
 
-1. 到 [Releases](https://github.com/PC2005-cloud/dsh-pet/releases) 页面挑一个版本，下载它的 `dsh-pet-win-x64.zip`（固定名）；
-2. 解压到任意目录，例如 `D:\dsh-pet`；
-3. 双击目录里的 `dsh-pet.exe`。
+到 [Releases](https://github.com/PC2005-cloud/dsh-pet/releases) 页面挑一个版本，按平台下载对应资产（固定名）。
+
+**Windows x64**：下载 `dsh-pet-win-x64.zip` → 解压到任意目录（例如 `D:\dsh-pet`）→ 双击目录里的 `dsh-pet.exe`。
+
+**Linux x64**：下载 `dsh-pet-linux-x64.tar.gz` → `tar -xzf dsh-pet-linux-x64.tar.gz` → 在文件管理器里双击解出目录里的 `dsh-pet.desktop`（首次会问是否信任该启动器，选信任/运行即可；也可以把它拖到桌面或任务栏）。没有图形界面时用终端跑 `./dsh-pet.sh`。
 
 不需要 Node.js，也不需要 DSH，Electron 运行时已经打进包里；关闭窗口即退出。
 
-> Release 只提供 **Windows x64**；macOS / Linux 用下面的 npm 形态。
+> Release 提供 **Windows x64** 与 **Linux x64**；macOS 用下面的 npm 形态。
+> Linux 包用 tar.gz 而不是 zip：zip 不保留 Unix 权限位，解压后主程序会丢掉可执行位。
+> `dsh-pet.sh` 先正常启动，沙箱初始化失败时自动改用 `--no-sandbox` 重试一次（Ubuntu 24.04+ 默认限制非特权 user namespace，直接跑解包版 Electron 常在这一步退出）。
+> Linux 托盘图标需要 StatusNotifier/AppIndicator，原生 GNOME 默认不显示——托盘没了不影响桌宠本体与右键菜单，只是少一个入口。
+> Wayland 会话下独立包会自动带 `--ozone-platform=x11` 重启一次再启动：置顶、点击穿透、隐藏任务栏在 Linux 全走 X11 EWMH，原生 Wayland 下不可用。纯 Wayland（没有 XWayland）时这三项能力会退化。
 
 ### 用 npm 全局安装（Node 形态）
 
@@ -99,17 +105,19 @@ npm run build          # 完整 lib：tsdown + 桌面共享核心 + 类型声明
 npm run standalone     # Node 形态启动，等同 dsh-pet-standalone
 ```
 
-### 打包成 exe
+### 打包成绿色包（Windows / Linux）
 
 ```sh
 npm run ensure:electron   # 首次：解析本机 Electron 解压目录（没有则下载到 ~/.dsh/electron）
-npm run dist              # electron-builder 打包
+npm run dist              # electron-builder 打包当前平台
+npm run dist -- linux     # 显式指定平台（win32 / linux，缺省为当前平台）
 ```
 
-产物在 `dist-app/win-unpacked/`，双击其中的 `dsh-pet.exe` 即可运行。**只出「解包目录」一种形态**（绿色版），不出 nsis 安装包——要分发就把整个目录压成 zip。
+产物在 `dist-app/win-unpacked/`（Windows，双击 `dsh-pet.exe`）或 `dist-app/linux-unpacked/`（Linux，运行 `./dsh-pet.sh`）。**只出「解包目录」一种形态**（绿色版），不出 nsis/deb 安装包——要分发就把整个目录压成 zip（Windows）或 tar.gz（Linux，必须用 tar 才能保留可执行位）。
 
 - 本机找不到 Electron 解压目录时 `dist` 会直接失败并提示先跑 `ensure:electron`（可用 `DSH_PET_ELECTRON_DIST` 指向现成目录）；CI 里设 `DSH_PET_ALLOW_ELECTRON_DOWNLOAD=1` 让它自行下载。
-- 发版由 `v*` tag 触发 `.github/workflows/release-app.yml`：构建后把固定名 `dsh-pet-win-x64.zip` 挂到该 tag 的 Release 上（不创建 Release、不改更新日志）。
+- Linux 包额外带两个文件：`dsh-pet.sh` 启动脚本（源文件 `scripts/packaging/linux-launcher.sh`）与 `dsh-pet.desktop` 启动器（源文件 `scripts/packaging/dsh-pet.desktop`）。前者在沙箱起不来时按宿主同款策略加 `--no-sandbox` 重试一次；后者用 `%k` 自定位，双击即开，不往系统目录写任何东西。两者的可执行位由 `dist.mjs` 在打包后补。
+- 发版由 `v*` tag 触发 `.github/workflows/release-app.yml`：Windows job 挂 `dsh-pet-win-x64.zip`、Linux job 挂 `dsh-pet-linux-x64.tar.gz`，都挂到该 tag 的 Release 上（不创建 Release、不改更新日志）。
 
 ### 能力边界
 

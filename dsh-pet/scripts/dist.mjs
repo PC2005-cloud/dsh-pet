@@ -3,13 +3,14 @@
  * 打包双击可运行的桌宠应用，是 electron-builder 的薄封装，产物只有「解包目录」一种形态。
  * 只出解包目录：portable 是 NSIS 自解压壳，每次启动都要把整个应用目录解压到 %TEMP%，对 Electron 体量得不偿失；
  * nsis 安装包对自用与绿色分发没有增量价值，故不提供。
+ * 平台取第一个命令行参数（win32 / linux），缺省为当前平台；macOS 未提供（没有签名与分发链）。
  * 不下载 Electron：默认只认本机已解压目录，找不到就明确失败，避免本地开发被静默拉走一百多兆；
  * 只有设了 DSH_PET_ALLOW_ELECTRON_DOWNLOAD=1 才交回 electron-builder 自行下载（CI 用）。
  * 打包二进制统一走 npmmirror 镜像，因为本机 github.com 不通。
  * @module dsh-pet/scripts/dist
  */
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,11 +55,24 @@ function resolveElectronDist() {
   process.exit(1);
 }
 
-const target = process.argv[2] ?? 'dir';
-if (target !== 'dir') {
-  console.error(`[dist] 未知目标：${target}（只出解包目录，直接运行 node scripts/dist.mjs）`);
+/** 支持出包的平台：electron-builder 旗标、解包目录名，以及打包后需要补可执行位的入口。 */
+const PLATFORMS = {
+  win32: { flag: '--win', unpacked: 'win-unpacked', executables: [] },
+  // extraFiles 拷进来的启动脚本、桌面启动器与 Electron 二进制都要保证可执行，否则用户解压后跑不起来。
+  linux: {
+    flag: '--linux',
+    unpacked: 'linux-unpacked',
+    executables: ['dsh-pet', 'dsh-pet.sh', 'dsh-pet.desktop'],
+  },
+};
+
+const platform = process.argv[2] ?? process.platform;
+const spec = PLATFORMS[platform];
+if (!spec) {
+  console.error(`[dist] 不支持的平台：${platform}（可选 ${Object.keys(PLATFORMS).join(' / ')}，缺省为当前平台）`);
   process.exit(2);
 }
+const target = 'dir';
 
 const electronDist = resolveElectronDist();
 /** mirror 默认 npmmirror：本机 github.com 不通；CI 上可用环境变量覆盖成官方源 */
@@ -80,15 +94,31 @@ if (electronDist) {
 }
 
 console.log(`[dist] electron dist: ${electronDist ?? '(无 → 由 electron-builder 下载)'}`);
-console.log(`[dist] target:        win:${target}`);
+console.log(`[dist] platform:      ${platform}`);
+console.log(`[dist] target:        ${target}`);
+console.log(`[dist] 输出目录:      dist-app/${spec.unpacked}`);
 // 直接调用 electron-builder 的 CLI 文件而不经 `pnpm exec`：安装路径可能含单引号，
 // 走 shell 传参会被切碎；node 直接 spawn 没有这层转义问题。
 const cli = join(root, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
-const args = [cli, '--win', target];
+const args = [cli, spec.flag, target];
 if (electronDist) args.push(`--config.electronDist=${electronDist}`);
 const child = spawn(process.execPath, args, {
   cwd: root,
   env,
   stdio: 'inherit',
 });
-child.on('exit', (code) => process.exit(code ?? 0));
+child.on('exit', (code) => {
+  // 打包成功后再补权限位：extraFiles 与解包目录的权限不受我们控制，npm 侧也保证不了。
+  if (code === 0) {
+    for (const name of spec.executables) {
+      const file = join(root, 'dist-app', spec.unpacked, name);
+      try {
+        chmodSync(file, 0o755);
+      } catch (error) {
+        console.error(`[dist] 无法给 ${file} 补可执行位：${error instanceof Error ? error.message : String(error)}`);
+        process.exit(1);
+      }
+    }
+  }
+  process.exit(code ?? 0);
+});

@@ -50,3 +50,21 @@ win:
   icon: assets/logo.png
   target:
     - dir
+
+# Linux 与 Windows 同构：只出解包目录（绿色包），分发时整个压成 tar.gz。
+# 必须用 tar 而不是 zip：zip 不保留 Unix 权限位，解压后 `dsh-pet` 没有 +x，用户只会看到「双击没反应」。
+linux:
+  icon: assets/logo.png
+  category: Utility
+  executableName: dsh-pet
+  target:
+    - dir
+  # 绿色包没有宿主兜底，随包带一个启动脚本：默认正常启动，沙箱失败才加 --no-sandbox 重试一次。
+  # 权限位由 scripts/dist.mjs 在打包后补（extraFiles 拷贝不保证保留 +x）。
+  # 再带一个自定位的 .desktop：Linux 没有「双击任意二进制即运行」的约定，双击启动器才是常态；
+  # 它只用 %k 找自己所在目录，不写系统目录，整包挪到哪都能用。
+  extraFiles:
+    - from: scripts/packaging/linux-launcher.sh
+      to: dsh-pet.sh
+    - from: scripts/packaging/dsh-pet.desktop
+      to: dsh-pet.desktop

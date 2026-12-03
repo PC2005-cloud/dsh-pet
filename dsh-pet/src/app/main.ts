@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { flattenPetList, readAllConfig } from '../host/config.ts';
+import { shouldForceXWayland } from '../host/helper/electron.ts';
 import { dshHomeDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
 import { createFileLogger, setDefaultLogger } from '../host/log-file.ts';
@@ -38,6 +39,12 @@ interface ElectronApp {
   whenReady(): Promise<void>;
   requestSingleInstanceLock(): boolean;
   exit(code?: number): void;
+  commandLine: {
+    appendSwitch(name: string, value?: string): void;
+    hasSwitch(name: string): boolean;
+    getSwitchValue(name: string): string;
+  };
+  relaunch(options?: { args?: string[] }): void;
   on(event: 'web-contents-created', listener: (event: unknown, contents: WebContentsLike) => void): void;
   on(event: 'second-instance', listener: () => void): void;
   on(event: 'will-quit', listener: () => void): void;
@@ -53,6 +60,18 @@ const packageRoot = resolve(here, '..');
 const helperMain = join(packageRoot, 'runtime', 'electron-helper', 'main.js');
 
 const log = (message: string): void => console.log(`[dsh-pet-app] ${message}`);
+
+// 独立包没有宿主替它加开关：Wayland 原生下小窗的置顶、点击穿透、隐藏任务栏都不可用——这些能力在 Linux
+// 全走 X11 EWMH，判据与宿主同一份 shouldForceXWayland。
+//
+// 只能走命令行参数，不能 appendSwitch：Chromium 在 JS 执行前就选好了 ozone 平台，实测 appendSwitch
+// 为时已晚。带参数重启一次即可；重启后读到的值就是 x11，不会循环。
+const ozonePlatform = app.commandLine.getSwitchValue('ozone-platform');
+if (shouldForceXWayland() && ozonePlatform !== 'x11') {
+  log('Wayland 会话：带 --ozone-platform=x11 重新启动');
+  app.relaunch({ args: ['--ozone-platform=x11', ...process.argv.slice(1)] });
+  app.exit(0);
+}
 
 /** 单实例：第二次双击直接退出（共用 userData 的 Chromium profile 会互踢） */
 const locked = app.requestSingleInstanceLock();

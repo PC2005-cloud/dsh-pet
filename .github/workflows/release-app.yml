@@ -1,7 +1,7 @@
 # ============================================================================
-# 桌宠应用发版流水线（Windows x64）
+# 桌宠应用发版流水线（Windows x64 / Linux x64）
 #
-# 职责只有一件事：**构建，并把 zip 挂到「该 tag 已经存在的 Release」上**。
+# 职责只有一件事：**构建，并把压缩包挂到「该 tag 已经存在的 Release」上**。
 # 更新日志由人写（在 GitHub 网页上发布 Release 时填），本流水线不创建 Release、
 # 也不改 Release 正文——只用 `gh release upload --clobber` 传资产，避免把人工写好的
 # 日志覆盖成模板。
@@ -10,10 +10,13 @@
 #   ① push tag v*        —— 推 v0.3.9 / 或在网页发布带新 tag 的 Release 时触发
 #   ② workflow_dispatch  —— 手动输入 tag，重跑构建并重挂资产（检出该 tag 的代码）
 #
-# 产物：dsh-pet-win-x64.zip（固定名，内含 dsh-pet-<版本>-win-x64/ 目录）
-#   固定名是为了让 releases/latest/download/dsh-pet-win-x64.zip 这条永久链接成立。
+# 产物（两个 job 各出一份，固定名）：
+#   dsh-pet-win-x64.zip         内含 dsh-pet-<版本>-win-x64/ 目录，解压后双击 dsh-pet.exe
+#   dsh-pet-linux-x64.tar.gz    内含 dsh-pet-<版本>-linux-x64/ 目录，解压后跑 ./dsh-pet.sh
+#   固定名是为了让 releases/latest/download/<资产名> 这条永久链接成立。
+#   Linux 必须用 tar.gz 而不是 zip：zip 不保留 Unix 权限位，解压后可执行文件丢掉 +x。
 #
-# 前置：该 tag 的 Release 必须已经存在，否则第「确认 Release」步会失败并给出提示。
+# 前置：该 tag 的 Release 必须已经存在，否则「确认 Release」步会失败并给出提示。
 # 权限：只需要内置 GITHUB_TOKEN 的 contents: write，不需要配置任何 secret。
 # ============================================================================
 
@@ -163,3 +166,120 @@ jobs:
           if (-not (Test-Path $zip)) { Write-Error "找不到待上传的 zip：$zip"; exit 1 }
           "上传 {0}（{1:N1} MB）→ release {2}" -f $zip, ((Get-Item $zip).Length / 1MB), $env:TAG
           gh release upload $env:TAG $zip --clobber
+
+  # Linux 与 Windows 同构：同样先出解包目录，再压成固定名资产挂到同一个 Release。
+  # 与 Windows 的差别只有三处：runner、压缩格式（tar.gz 保权限位）、启动入口（dsh-pet.sh）。
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dsh-pet
+
+    steps:
+      - name: 检出目标 tag 的代码
+        uses: actions/checkout@v4
+        with:
+          # 手动重跑旧版本时也要拿到那版代码，不能用 main
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 校验版本一致性
+        run: |
+          if [[ "$TAG" != v* ]]; then
+            echo "tag 必须以 v 开头，收到：$TAG" >&2
+            exit 1
+          fi
+          # 测试标签：v<version>-test / v<version>-test.N —— 只用于联调流水线，只校验基础版本，
+          # 不要求等于 package.json（与 Windows job 同一规则）。
+          base=$(printf '%s' "$TAG" | sed -E 's/-test(\.[0-9]+)?$//')
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$base" ]; then
+            echo "tag $TAG 的基础版本（$base）与 package.json 的 version（v$version）不一致：先对齐版本号再打 tag。" >&2
+            exit 1
+          fi
+          if [ "$base" != "$TAG" ]; then echo "测试标签：$TAG（基础版本 $base 一致）"; else echo "版本一致：$TAG"; fi
+
+      - name: 构建 lib（四个入口）
+        run: pnpm run bundle
+
+      # 同 Windows job：shared-core.js 被 .gitignore 排除、不入库，只跑 bundle 会缺它。
+      - name: 构建桌面共享核心（shared-core）
+        run: pnpm run build:desktop-core
+
+      - name: 类型检查
+        run: pnpm run typecheck
+
+      - name: 脚本测试
+        run: npm run test:scripts
+
+      - name: 打包解包目录（CI 无本机 Electron，允许下载）
+        env:
+          DSH_PET_ALLOW_ELECTRON_DOWNLOAD: "1"
+        run: npm run dist
+
+      - name: 压缩为固定名 tar.gz
+        run: |
+          version=$(node -p "require('./package.json').version")
+          inner="dsh-pet-$version-linux-x64"
+          out="$GITHUB_WORKSPACE/dsh-pet-linux-x64.tar.gz"
+          stage="$GITHUB_WORKSPACE/stage"
+
+          rm -rf "$stage"
+          mkdir -p "$stage/$inner"
+          # -a 保留权限位与符号链接（Electron 目录里有指向版本号目录的链接）
+          cp -a dist-app/linux-unpacked/. "$stage/$inner/"
+          # 不依赖 electron-builder 是否保留 +x：这里补一次，tar 才能把权限位带进包
+          chmod +x "$stage/$inner/dsh-pet" "$stage/$inner/dsh-pet.sh"
+          # 不带 --owner/--group：解压方以自己的身份落盘，避免出现陌生的数字属主
+          tar -czf "$out" -C "$stage" "$inner"
+
+          size=$(( $(stat -c %s "$out") / 1024 / 1024 ))
+          echo "tar.gz: $out（${size} MB）"
+          if [ "$size" -lt 50 ]; then echo "tar.gz 体积异常（${size} MB），疑似打包缺失" >&2; exit 1; fi
+          tar -tzf "$out" | grep -qx "$inner/dsh-pet" || { echo "包里缺 dsh-pet 主程序" >&2; exit 1; }
+          tar -tzf "$out" | grep -qx "$inner/dsh-pet.sh" || { echo "包里缺 dsh-pet.sh 启动脚本" >&2; exit 1; }
+
+      - name: 上传构建产物（发布失败也能下载排查）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-pet-linux-x64
+          path: dsh-pet-linux-x64.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: 确认该 tag 的 Release 已存在
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 网页发布 Release 时 GitHub 会同时创建 tag，CI 启动比 Release 落库晚几秒：
+          # 最多重试 6 次、每次 10 秒，吃掉这个竞态。
+          for i in 1 2 3 4 5 6; do
+            if gh release view "$TAG" >/dev/null 2>&1; then echo "release $TAG 已就绪"; exit 0; fi
+            echo "尚未发现 release $TAG（第 $i 次），10 秒后重试…"
+            sleep 10
+          done
+          echo "找不到 tag $TAG 的 Release。请先在 GitHub 上发布该版本的 Release（写更新日志），再手动重跑本流水线。" >&2
+          exit 1
+
+      - name: 挂载资产（只传文件，不改更新日志）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$GITHUB_WORKSPACE/dsh-pet-linux-x64.tar.gz"
+          if [ ! -f "$out" ]; then echo "找不到待上传的 tar.gz：$out" >&2; exit 1; fi
+          echo "上传 $out → release $TAG"
+          gh release upload "$TAG" "$out" --clobber
