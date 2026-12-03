@@ -57,10 +57,15 @@ describe('mainPetsOf —— PUT /config 的提交内容', () => {
 });
 
 /**
- * 极简 hook 运行时：状态按调用槽位保存，每次 `render()` 重跑一遍 hook 取最新视图。
- * 只实现 `usePetList` 用到的三个 hook，不对齐 React 的批处理与依赖比较。
+ * 在给定列表上跑一段用例：换入 `petBridge.current` 供 `usePetList` 取初值，结束后还原。
+ *
+ * 极简 hook 运行时：状态按调用槽位保存，每次 `render()` 重跑一遍 hook 取最新视图；
+ * 只实现用到的三个 hook，不对齐 React 的批处理与依赖比较。
+ * @param initial - 本次用例的初始列表，相当于容器拍平的成品。
+ * @param body - 用 `render()` 取最新视图后执行断言。
  */
-function harness(initial: readonly Pet[]): () => ReturnType<typeof usePetList> {
+function harness(initial: readonly Pet[], body: (render: () => ReturnType<typeof usePetList>) => void): void {
+  const saved = petBridge.current;
   petBridge.current = initial.map((item) => ({ ...item, position: { ...item.position } }));
   const states: unknown[] = [];
   const refs: { current: unknown }[] = [];
@@ -85,24 +90,29 @@ function harness(initial: readonly Pet[]): () => ReturnType<typeof usePetList> {
       return fn;
     },
   };
-  return () => {
-    cursor = 0;
-    return usePetList(rt as never, () => {});
-  };
+  try {
+    body(() => {
+      cursor = 0;
+      return usePetList(rt as never, () => {});
+    });
+  } finally {
+    petBridge.current = saved;
+  }
 }
 
 describe('usePetList —— 删除后的选中项', () => {
   test('删除角色包实例：选中同种类剩余实例，不跨到内置条目', () => {
-    const render = harness([pet('m1', 'main'), pet('d1', 'daily'), pet('d2', 'daily')]);
-    let list = render();
-    list.selectKind('daily');
-    list = render();
-    assert.equal(list.selId, 'd1', '切到角色包后应选中它的第一只');
+    harness([pet('m1', 'main'), pet('d1', 'daily'), pet('d2', 'daily')], (render) => {
+      let list = render();
+      list.selectKind('daily');
+      list = render();
+      assert.equal(list.selId, 'd1', '切到角色包后应选中它的第一只');
 
-    list.remove();
-    list = render();
-    assert.equal(list.kind, 'daily', '删除不应切走种类标签');
-    assert.equal(list.selId, 'd2', '应选中同一角色包里剩下的那只');
-    assert.equal(list.pets.find((item) => item.id === list.selId)?.assetRoot, 'daily', '选中项仍属于角色包');
+      list.remove();
+      list = render();
+      assert.equal(list.kind, 'daily', '删除不应切走种类标签');
+      assert.equal(list.selId, 'd2', '应选中同一角色包里剩下的那只');
+      assert.equal(list.pets.find((item) => item.id === list.selId)?.assetRoot, 'daily', '选中项仍属于角色包');
+    });
   });
 });

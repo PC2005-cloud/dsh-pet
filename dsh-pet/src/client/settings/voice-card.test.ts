@@ -8,7 +8,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { jsx } from 'react/jsx-runtime';
 
-import { makeVoiceCard, type VoiceCardDefaults } from './voice-card.ts';
+import { makeVoiceCard, type VoiceCardDefaults, type VoiceCardProps } from './voice-card.ts';
 
 interface Node {
   tag: string;
@@ -47,7 +47,7 @@ const DEFAULTS: VoiceCardDefaults = {
 };
 
 /** 一张卡的完整输入；未覆盖的字段给固定值。 */
-function props(over: Record<string, unknown> = {}): Record<string, unknown> {
+function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
   return {
     busy: false,
     enabled: false,
