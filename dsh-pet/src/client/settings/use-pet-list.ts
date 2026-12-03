@@ -147,7 +147,8 @@ export function usePetList(
   const remove = (): void => {
     const list = pets.filter((pet) => pet.id !== selId);
     setPets(list);
-    setSelId(list[0]?.id ?? '');
+    // 选中项必须留在当前种类：跨到别的种类会让种类条与下方表单指向不同条目。
+    setSelId(list.find((pet) => (pet.assetRoot ?? 'main') === kind)?.id ?? '');
   };
 
   // 只有 setState，跨渲染稳定：放进 applyConfig 的依赖里不会反复重拉配置。

@@ -1,14 +1,16 @@
 /**
- * 种类归纳（petKinds）的契约测试。
+ * 种类归纳（petKinds）与宠物列表状态的契约测试。
  *
- * 两条契约：
+ * 三条契约：
  *   1. 按首次出现顺序去重，并统计每种有多少只实例（标签上的括注）；
- *   2. 没有 `assetRoot` 的实例算 main —— 老数据 / 容器拍平缺字段时不能凭空造出一个种类。
+ *   2. 没有 `assetRoot` 的实例算 main —— 老数据 / 容器拍平缺字段时不能凭空造出一个种类；
+ *   3. 删除实例后仍留在当前种类：选中项跨到别的种类会让种类条与下方表单错位。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mainPetsOf, petKinds } from './use-pet-list.ts';
+import { mainPetsOf, petKinds, usePetList } from './use-pet-list.ts';
+import { petBridge } from './bridge.ts';
 import type { Pet } from '../../shared/types.ts';
 
 /** 一只最小实例；`assetRoot` 省略时模拟「没打标的实例」。 */
@@ -51,5 +53,56 @@ describe('mainPetsOf —— PUT /config 的提交内容', () => {
       ['m1', 'x1'],
       '没有 assetRoot 的老实例算 main，pack 实例必须排除',
     );
+  });
+});
+
+/**
+ * 极简 hook 运行时：状态按调用槽位保存，每次 `render()` 重跑一遍 hook 取最新视图。
+ * 只实现 `usePetList` 用到的三个 hook，不对齐 React 的批处理与依赖比较。
+ */
+function harness(initial: readonly Pet[]): () => ReturnType<typeof usePetList> {
+  petBridge.current = initial.map((item) => ({ ...item, position: { ...item.position } }));
+  const states: unknown[] = [];
+  const refs: { current: unknown }[] = [];
+  let cursor = 0;
+  const rt = {
+    useState<T>(init: T): [T, (next: T | ((prev: T) => T)) => void] {
+      const slot = cursor++;
+      if (!(slot in states)) states[slot] = init;
+      return [
+        states[slot] as T,
+        (next) => {
+          states[slot] = typeof next === 'function' ? (next as (prev: T) => T)(states[slot] as T) : next;
+        },
+      ];
+    },
+    useRef<T>(init: T): { current: T } {
+      const slot = cursor++;
+      if (!(slot in refs)) refs[slot] = { current: init };
+      return refs[slot] as { current: T };
+    },
+    useCallback<T>(fn: T): T {
+      return fn;
+    },
+  };
+  return () => {
+    cursor = 0;
+    return usePetList(rt as never, () => {});
+  };
+}
+
+describe('usePetList —— 删除后的选中项', () => {
+  test('删除角色包实例：选中同种类剩余实例，不跨到内置条目', () => {
+    const render = harness([pet('m1', 'main'), pet('d1', 'daily'), pet('d2', 'daily')]);
+    let list = render();
+    list.selectKind('daily');
+    list = render();
+    assert.equal(list.selId, 'd1', '切到角色包后应选中它的第一只');
+
+    list.remove();
+    list = render();
+    assert.equal(list.kind, 'daily', '删除不应切走种类标签');
+    assert.equal(list.selId, 'd2', '应选中同一角色包里剩下的那只');
+    assert.equal(list.pets.find((item) => item.id === list.selId)?.assetRoot, 'daily', '选中项仍属于角色包');
   });
 });
