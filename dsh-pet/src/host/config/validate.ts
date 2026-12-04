@@ -15,6 +15,9 @@ const ACTIVITY_SLOTS = 5;
 /** 天气城市覆盖的最大长度：再长不可能是个地名。 */
 const ENVIRONMENT_CITY_MAX_LENGTH = 32;
 
+/** 唤起协议名：只认 `scheme` 本身，不接受整条 URL——这个配置项不能变成「打开任意 URL」的开关。 */
+const REVEAL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
+
 /** 动画名池校验：数组里每项都得是非空字符串；空数组合法（= 该功能关闭）。 */
 function animNamePoolValid(value: unknown): boolean {
   return Array.isArray(value) && value.every((name) => typeof name === 'string' && name.length > 0);
@@ -247,6 +250,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
       // 天气城市覆盖：空串合法（= 跟随 IP 自动定位），所以不判非空；
       // 只限长度——再长不可能是个地名，而地名能不能查到是上游的事，不该在这里预判
       return typeof value === 'string' && value.trim().length <= ENVIRONMENT_CITY_MAX_LENGTH;
+    case 'revealScheme':
+      // 唤起协议名（全局，只读 main）：写协议名，不写 `dsh://open` 整条 URL
+      return typeof value === 'string' && REVEAL_SCHEME_PATTERN.test(value);
     case 'chatImageEnabled':
       return typeof value === 'boolean';
     case 'chatAnimationEnabled':

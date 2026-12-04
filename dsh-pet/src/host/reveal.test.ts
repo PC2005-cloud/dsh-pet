@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import {
   openerEnv,
   openerSpawnOptions,
+  revealCommand,
   revealDesktopWindow,
+  revealUrl,
   spawnOpener,
-  spawnSelfCommand,
   type RevealLogger,
 } from './reveal.ts';
 import { handleRevealRoutes } from './routes/reveal.ts';
@@ -34,23 +35,25 @@ function input(rest: string, method: string): RouteInput {
   return { url: new URL(`http://127.0.0.1/dsh-pet-7340/${rest}`), rest, method };
 }
 
-describe('spawnSelfCommand —— 唤起命令是宿主自己', () => {
-  test('命令恒为 execPath、参数为空：接管聚焦的是主实例的单实例锁', () => {
-    assert.deepEqual(spawnSelfCommand('C:\\Apps\\LobsterAI.exe'), {
-      command: 'C:\\Apps\\LobsterAI.exe',
-      args: [],
+describe('revealCommand —— 经 shell 打开唤起协议', () => {
+  test('win32 走 explorer，参数是 <scheme>://open', () => {
+    assert.deepEqual(revealCommand('win32', 'dsh', 'C:\\Windows'), {
+      command: 'C:\\Windows\\explorer.exe',
+      args: ['dsh://open'],
     });
   });
 
-  test('不做平台分支：不同宿主各自指回自己的 exe', () => {
-    for (const execPath of [
-      'C:\\Apps\\DeepSeek Harness.exe',
-      '/Applications/DSH.app/Contents/MacOS/DSH',
-      '/usr/bin/dsh',
-    ]) {
-      assert.equal(spawnSelfCommand(execPath).command, execPath);
-      assert.deepEqual(spawnSelfCommand(execPath).args, []);
-    }
+  test('协议名原样进 URL：二创宿主靠它区分唤谁', () => {
+    assert.equal(revealUrl('lobsterai'), 'lobsterai://open');
+    assert.deepEqual(revealCommand('darwin', 'lobsterai'), { command: 'open', args: ['lobsterai://open'] });
+    assert.deepEqual(revealCommand('linux', 'lobsterai'), {
+      command: 'xdg-open',
+      args: ['lobsterai://open'],
+    });
+  });
+
+  test('win32 的 explorer 用系统目录拼绝对路径：PATH 里未必有 C:\\Windows', () => {
+    assert.equal(revealCommand('win32', 'dsh', 'D:\\SYSTEM').command, 'D:\\SYSTEM\\explorer.exe');
   });
 });
 
@@ -102,7 +105,13 @@ describe('spawnOpener —— 只看 spawn 事件', () => {
 
 describe('revealDesktopWindow —— 非桌面宿主不 spawn', () => {
   test('dsh web 直接给 not-desktop', async () => {
-    const outcome = await revealDesktopWindow();
+    const outcome = await revealDesktopWindow(undefined);
+    assert.equal(outcome.revealed, false);
+    if (!outcome.revealed) assert.equal(outcome.reason, 'not-desktop');
+  });
+
+  test('配了协议名也一样：非桌面宿主不 spawn', async () => {
+    const outcome = await revealDesktopWindow('lobsterai');
     assert.equal(outcome.revealed, false);
     if (!outcome.revealed) assert.equal(outcome.reason, 'not-desktop');
   });
@@ -126,5 +135,13 @@ describe('POST /reveal —— 路由契约', () => {
       assert.equal(result.status, 200);
       assert.deepEqual(result.obj, { revealed: false, reason: 'not-desktop' });
     }
+  });
+
+  test('配置读不到也不抛：仍回 200', async () => {
+    // 没有 configPaths＝配置读取会抛，路由必须自己吞掉并交给唤起侧按缺省协议处理。
+    const deps = { log: recordingLogger().logger } as unknown as PetRouteDeps;
+    const result = await handleRevealRoutes(deps, input('reveal', 'POST'));
+    assert.equal(result?.kind, 'json');
+    if (result?.kind === 'json') assert.equal(result.status, 200);
   });
 });

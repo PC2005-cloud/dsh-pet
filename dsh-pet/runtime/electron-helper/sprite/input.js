@@ -378,8 +378,9 @@ Object.assign(PetSprite.prototype, {
       this.stopThrow();
       this.stopMove();
       // 与菜单首项同一条分派：桌面形态叫回宿主主窗口，其余形态打开已鉴权地址。
-      if (S.chooseOpenAction(OPEN_TARGET) === 'reveal') void S.revealHost(BASE);
-      else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
+      if (S.chooseOpenAction(OPEN_TARGET) === 'reveal') {
+        if (window.petBridge) window.petBridge.focusDshHost(config.revealScheme);
+      } else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
       return;
     }
     // 积分判定已在 onPointerDown（按下即触发）完成：已触发过就只收手停住，不再播普通点击动画

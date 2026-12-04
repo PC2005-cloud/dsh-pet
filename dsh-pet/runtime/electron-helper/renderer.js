@@ -56,6 +56,9 @@ async function loadConfig() {
     voiceName: (merged && merged.main && merged.main.voiceName) || '',
     // 音量只在播放入口用，缺省由共享层按最大音量处理，这里不兜 1
     voiceVolume: merged && merged.main ? merged.main.voiceVolume : undefined,
+    // 唤窗口用的协议名（全局一份，只读 main 条目）：点「打开软件」/ 工作气泡时随 IPC 交给主进程。
+    // 缺键传空串，由主进程按空值回落成打开站点——这里不复制默认协议名。
+    revealScheme: (merged && merged.main && merged.main.revealScheme) || '',
   };
 }
 

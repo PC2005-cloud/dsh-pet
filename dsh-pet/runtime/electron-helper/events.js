@@ -101,8 +101,9 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
   else this.switchTo(name, false); // 进行中循环播（单动画/单候选档位）
 };
 
-// 点工作气泡：发「切到这条会话」的意图，再请宿主把主窗口提到前台。
-// 提窗口与右键「打开软件」同一条 /reveal：桌面宠物是独立渲染进程，唤不动被挡住的窗口。
+// 点工作气泡：发「切到这条会话」的意图，再请主进程把 DSH 主窗口提到前台。
+// 提窗口与右键「打开软件」同一条路（应用自注册的协议，协议名来自配置）：桌面宠物是独立渲染进程，
+// 唤不动被挡住的窗口，跨进程这一跳只能经主进程。
 // 会话意图只能写叶子（契约见 openapi 的 /focus-session）：渲染进程拿不到页面的会话服务。
 PetSprite.prototype.openWorkSession = function openWorkSession() {
   const sessionId = this.workSessionId;
@@ -110,7 +111,7 @@ PetSprite.prototype.openWorkSession = function openWorkSession() {
   S.postAction(FOCUS_SESSION_URL, { sessionId }).then((ok) => {
     if (!ok) console.warn('[dsh-pet] 跳会话：宿主未接受 pet=' + this.pet.id);
   });
-  void S.revealHost(BASE);
+  if (window.petBridge) window.petBridge.focusDshHost(config.revealScheme);
 };
 
 // 余额事件：自动轮询按 balanceEnabled 门控，手动请求无条件。

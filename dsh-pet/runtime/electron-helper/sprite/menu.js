@@ -116,9 +116,10 @@ Object.assign(PetSprite.prototype, {
       return;
     }
     if (leaf.action === 'open-site') {
-      // 桌面形态叫回宿主主窗口（宿主重新拉起自己，见 host/reveal.ts）；其余形态交给系统默认浏览器打开已鉴权地址。
-      if (S.chooseOpenAction(OPEN_TARGET) === 'reveal') void S.revealHost(BASE);
-      else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
+      // 桌面形态叫回宿主主窗口（经协议，协议名来自配置）；其余形态交给系统默认浏览器打开已鉴权地址。
+      if (S.chooseOpenAction(OPEN_TARGET) === 'reveal') {
+        if (window.petBridge) window.petBridge.focusDshHost(config.revealScheme);
+      } else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
       return;
     }
     if (leaf.action === 'show-balance') {

@@ -546,6 +546,32 @@ describe('readAllConfig —— 天气城市覆盖（只读 main）', () => {
   });
 });
 
+describe('readAllConfig —— 唤起协议名（只读 main）', () => {
+  test('用户层写了协议名 → 取用户层的值', () => {
+    const merged = readAllConfig(withBase({ revealScheme: 'dsh' }, { revealScheme: 'lobsterai' }));
+    assert.equal(merged.main.revealScheme, 'lobsterai');
+  });
+
+  test('用户层没写 → 取内置默认 dsh', () => {
+    const merged = readAllConfig(withBase({ revealScheme: 'dsh' }));
+    assert.equal(merged.main.revealScheme, 'dsh');
+  });
+
+  test('整条 URL / 大写 / 空串 / 非字符串 → 告警并回退默认', () => {
+    for (const bad of ['dsh://open', 'Dsh', 'dsh open', '', 42]) {
+      const merged = readAllConfig(withBase({ revealScheme: 'dsh' }, { revealScheme: bad }));
+      assert.equal(merged.main.revealScheme, 'dsh', `非法值 ${JSON.stringify(bad)} 应回退默认`);
+    }
+  });
+});
+
+describe('saveUserConfig —— 唤起协议名不是白名单字段', () => {
+  test('请求体没带 → 从磁盘原样透传（设置页保存不得抹掉手改的键）', () => {
+    const out = saveUserConfig({ pets: PETS }, { revealScheme: 'lobsterai' }) as Record<string, unknown>;
+    assert.equal(out.revealScheme, 'lobsterai');
+  });
+});
+
 describe('saveUserConfig —— 长期记忆（memory 整段）', () => {
   const MEMORY = {
     provider: 'powercontext',

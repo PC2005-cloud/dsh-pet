@@ -12,7 +12,7 @@
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
 //   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / eventsRefreshSec.balance /
-//     environmentCity（天气城市覆盖）
+//     environmentCity（天气城市覆盖）/ revealScheme（窗口唤起协议名）
 // 合并口径：所有顶层字段都是**整段替换**——写了就整段用自己的，缺的子键不会从本文件补回来
 //   （消费端各自兜底：余额周期读不到按 1800、碎碎念按 300）。
 {
@@ -212,6 +212,14 @@
   // 「扬州」「扬州市」两种写法都可以，上游会自己归一化。清空 = 恢复自动定位。
   // 设置页「环境与定位」卡的输入框与「检测」按钮写的就是它（检测按钮取当前 IP 定位结果回填）。
   "environmentCity": "",
+  // ===================== 窗口唤起协议名（只读 main 条目） =====================
+  // 点系统通知、右键「打开软件」、点工作状态气泡时，用哪个协议把 DSH 窗口叫回前台。
+  // 宿主是后台进程，直接调窗口 API 会被 Windows 前台锁拒掉，所以经系统 shell 打开
+  // `<revealScheme>://open`，由 shell 把前台权限转交给协议处理器。
+  // 默认 "dsh"。二创宿主（内嵌 dsh 运行时、或自己注册了别的协议）把它改成自己那份协议名，
+  // 否则唤起的会是机器上真正注册了 dsh 的那个应用。只写协议名，不要写整条 URL。
+  // 不在设置页显示：不常改，需要时手改本文件或 main-config.jsonc。
+  "revealScheme": "dsh",
   // ===================== 工作状态联动文案（条目级，与 animations/physics 同级；种类文件 pet/<名>-config.json 顶层可覆盖） =====================
   // 工作状态气泡文本（pets[].workStatusEnabled 开启时展示；仅在 events.workStatus 动画触发时弹）。
   // 结构 = 二维数组，外层索引即档位（与 events.workStatus 动画索引一一对应，勿在中间插入新档）：

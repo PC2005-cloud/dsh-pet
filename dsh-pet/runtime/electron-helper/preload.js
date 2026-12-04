@@ -50,8 +50,13 @@ contextBridge.exposeInMainWorld('petBridge', {
     ipcRenderer.send('pet:request-keyboard-focus');
   },
   // 右键菜单「打开网站」：去向由主进程按宿主形态决定——桌面应用宿主唤起主窗口，否则用系统浏览器打开站点。
-  openDshSite(url) {
-    ipcRenderer.send('pet:open-site', { url });
+  openDshSite(url, scheme) {
+    ipcRenderer.send('pet:open-site', { url, scheme });
+  },
+  // 只把 DSH 主窗口提到前台：走应用自注册的协议（单实例锁会让它聚焦），被别的窗口挡住也有效。
+  // 协议名由渲染端给（成品配置的 main.revealScheme）；主进程按宿主形态门控，只有桌面应用宿主才真发。
+  focusDshHost(scheme) {
+    ipcRenderer.send('pet:focus-host', { scheme });
   },
   // 截一帧桌面（宠物所在那块屏）：一次性读取，不建流、不留存。
   // 返回 { mediaType, data, width, height, bytes } 或 null（取不到画面）。
