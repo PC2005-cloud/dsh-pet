@@ -8,6 +8,7 @@
  */
 
 const path = require('node:path');
+const autostart = require('./autostart.js');
 
 /**
  * 造托盘能力。
@@ -83,8 +84,13 @@ function createTray({
     }
   }
 
-  /** 读系统里的登录项状态：系统是唯一真源，不另存配置文件。 */
+  // Linux 没有 Electron 登录项实现，自启落在 XDG autostart 目录的一个 .desktop 里；
+  // 其余平台仍用系统登录项。两边的读法都只认系统现状，不另存一份开关状态。
+  const usesAutostartFile = process.platform === 'linux';
+
+  /** 读系统里的自启状态：系统是唯一真源，不另存配置文件。 */
   function isAutostartOn() {
+    if (usesAutostartFile) return autostart.isEnabled();
     try {
       return app.getLoginItemSettings().openAtLogin === true;
     } catch (e) {
@@ -94,11 +100,20 @@ function createTray({
   }
 
   /**
-   * 翻转登录项后重建菜单。
+   * 翻转自启后重建菜单。
    *
    * 成败都以系统回读为准：写失败时菜单显示原值，不假装已经打开。
    */
   async function toggleAutostart() {
+    if (usesAutostartFile) {
+      try {
+        autostart.setEnabled(!isAutostartOn());
+      } catch (e) {
+        console.error('[dsh-pet-desktop-helper] write autostart entry failed:', String(e && e.message ? e.message : e));
+      }
+      await refreshTray();
+      return;
+    }
     try {
       app.setLoginItemSettings({ openAtLogin: !isAutostartOn() });
     } catch (e) {
@@ -131,9 +146,12 @@ function createTray({
       .filter((pet) => pet.id);
     if (!pets.length) return null; // 配置里没有任何宠物：没有可切换的对象，不建托盘
     const canQuit = await canQuitSelf();
-    // 只给独立应用：bridge 下 helper 由宿主拉起，自己起来会被存活检查判死；
-    // Linux 上 Electron 没有登录项实现，不自己写 .desktop。
-    const canAutostart = appMode && !isBridge && (process.platform === 'win32' || process.platform === 'darwin');
+    // 只给独立应用：bridge 下 helper 由宿主拉起，自己起来会被存活检查判死。
+    // 三个平台都有自己的落地方式：win/mac 用系统登录项，Linux 用 XDG autostart 条目。
+    const canAutostart =
+      appMode &&
+      !isBridge &&
+      (process.platform === 'linux' || process.platform === 'win32' || process.platform === 'darwin');
     const quitApp = () => {
       if (!isBridge || appMode) {
         app.quit();
