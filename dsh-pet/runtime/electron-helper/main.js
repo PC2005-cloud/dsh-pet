@@ -68,6 +68,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 const APP_MODE = process.env.DSH_PET_APP_MODE === '1';
 // 只供同进程应用自己的请求使用，绝不出现在渲染端地址或日志里。
 const APP_TOKEN = APP_MODE ? process.env.DSH_PET_APP_TOKEN : undefined;
+// 宿主注入的退出令牌：校验 POST /quit 的请求头，只有宿主能请本进程优雅退出（销毁托盘图标）。
+const CALLBACK_TOKEN = process.env.DSH_PET_CALLBACK_TOKEN;
 app.setName('dsh-pet-electron-helper');
 // Windows 任务栏分组：不设 AppUserModelID 时窗口归到 electron.exe 名下，任务栏按钮意外出现就显示
 // Electron 默认图标。必须在 ready 之前调用；独立应用与 DSH 内 helper 用不同 ID，避免被合成一组。
@@ -87,10 +89,14 @@ const DPI_MARK = 'dsh-pet-primary-scale:';
 // 上层真的写时触发）；② 宿主探测，每 HOST_POLL_MS 用 kill(pid, 0) 问一次，ESRCH 即退（渲染端
 // 崩了或根本没起来时一次写都不会发生，只有它能收敛）。两条路都只经 exitForDeadHost()，且只退一次。
 let hostGone = false;
+/** 销毁托盘图标的唯一入口；建托盘之前是空函数（管道守卫可能早于托盘就绪就触发退出）。 */
+let destroyTrayIcon = () => {};
 /** 宿主没了 → 立刻退出。这里不能再打日志：管道已断，写只会再踩同一个错误。 */
 function exitForDeadHost() {
   if (hostGone) return;
   hostGone = true;
+  // app.exit() 跳过 before-quit：不在这里显式删图标，通知区就会留一个「鼠标划过才消失」的幽灵
+  destroyTrayIcon();
   app.exit(0); // 宿主消失是"环境要求我退"，不是自身崩溃，退出码 0
 }
 
@@ -207,7 +213,15 @@ const ORIGIN = new URL(process.env.DSH_PET_CONFIG_URL || 'http://127.0.0.1:3080/
 const TRAY_PLATFORM = trayPlatform(process.platform);
 
 /** 与宿主的通道：bridge 走管道 + 本地回调，否则 HTTP 直连。 */
-const bridge = createBridge({ isBridge: BRIDGE, prefix: BRIDGE_PREFIX, origin: ORIGIN, token: APP_TOKEN });
+const bridge = createBridge({
+  isBridge: BRIDGE,
+  prefix: BRIDGE_PREFIX,
+  origin: ORIGIN,
+  token: APP_TOKEN,
+  callbackToken: CALLBACK_TOKEN,
+  // 宿主请退时必须走 app.quit()：before-quit 才会销毁托盘图标（TerminateProcess 硬杀不会）
+  onQuit: () => app.quit(),
+});
 
 /** 窗口能力：建窗、整窗穿透镜像、宠物状态广播、两条实时泵。 */
 const petWindows = createWindows({
@@ -238,6 +252,16 @@ const tray = createTray({
   platform: TRAY_PLATFORM,
   helperDir: __dirname,
 });
+
+// 与 before-quit / exitForDeadHost 共用：托盘图标必须显式销毁，进程一死它不会自己从通知区消失。
+destroyTrayIcon = () => {
+  if (!tray.exists()) return;
+  try {
+    tray.destroy();
+  } catch (e) {
+    console.error('[dsh-pet-desktop-helper] tray destroy failed:', String(e && e.message ? e.message : e));
+  }
+};
 
 /**
  * 应用模式的重建钩子：同进程里没有「重启 helper 进程」这条路，宿主改完显示位置会调它——
@@ -318,15 +342,11 @@ app.whenReady().then(() => {
 });
 
 // 退出时销毁托盘图标：不销毁会在 Windows 通知区留下「幽灵图标」（鼠标划过才消失）。
-// 宿主改 display 时是 SIGTERM/SIGKILL 硬杀，Windows 上拦不到，所以这条只覆盖优雅退出。
+// 三条退出路径都要覆盖：① 用户/宿主请退走这里的 before-quit；② 宿主已死走 exitForDeadHost（app.exit
+// 跳过 before-quit，那里单独销毁）；③ 宿主改 display/保存配置则是先 POST /quit 请本进程自己退。
 app.on('before-quit', () => {
   petWindows.stopTaskbarWatchdog();
-  if (!tray.exists()) return;
-  try {
-    tray.destroy();
-  } catch (e) {
-    console.error('[dsh-pet-desktop-helper] tray destroy failed:', String(e && e.message ? e.message : e));
-  }
+  destroyTrayIcon();
 });
 
 app.on('window-all-closed', () => {

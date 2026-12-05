@@ -17,8 +17,10 @@ const { parseRange } = require('../range.js');
  * @param deps.prefix - 协议行前缀（与宿主 helper-process 的 prefix 一致）。
  * @param deps.origin - 非 bridge 模式下的宿主 HTTP 源。
  * @param deps.token - 独立应用的访问凭据（只进请求头）。
+ * @param deps.callbackToken - 宿主注入的退出令牌：只有带同值请求头的 /quit 才受理。
+ * @param deps.onQuit - 收到合法 /quit 后调它（main.js 传 app.quit，走 before-quit 销毁托盘）。
  */
-function createBridge({ isBridge, prefix, origin, token }) {
+function createBridge({ isBridge, prefix, origin, token, callbackToken, onQuit }) {
   let bridgeSeq = 0;
   /** id -> {resolve, reject}：一个请求对应宿主的一次回调应答 */
   const bridgePending = new Map();
@@ -52,6 +54,21 @@ function createBridge({ isBridge, prefix, origin, token }) {
   function startBridgeCallback() {
     const http = require('node:http');
     const server = http.createServer((req, res) => {
+      // 宿主请退：走 app.quit() 而不是被 TerminateProcess 硬杀，before-quit 才有机会销毁托盘图标
+      // （否则 Windows 通知区会留下「鼠标划过才消失」的幽灵图标，重启几次就多几个）。
+      // 令牌不匹配一律 403：本机任何进程都能连 127.0.0.1，不能让它们随手关掉桌宠。
+      if (req.method === 'POST' && req.url === '/quit') {
+        if (!callbackToken || req.headers['x-dsh-pet-helper-token'] !== callbackToken) {
+          res.writeHead(403, { 'content-type': 'text/plain' });
+          res.end('dsh-pet: forbidden');
+          return;
+        }
+        // 先回 200 再退：宿主在等这个状态码，进程先死会让它看到 ECONNRESET
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.end('ok');
+        if (typeof onQuit === 'function') setTimeout(() => onQuit(), 20);
+        return;
+      }
       if (req.method !== 'POST' || req.url !== '/respond') {
         res.writeHead(404, { 'content-type': 'text/plain' });
         res.end('dsh-pet: not found');
