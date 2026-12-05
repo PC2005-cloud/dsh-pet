@@ -1,0 +1,16 @@
+{
+  "name": "dsh-pet-balance-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "description": "Registers every get-it-for-free channel (19 providers) into the dsh-pet balance registry, following the active session model",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.4"
+  }
+}
