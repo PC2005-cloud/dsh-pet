@@ -198,6 +198,12 @@ export const fr: Record<Key, string> = {
   optimizeQuery: 'Optimisation des requêtes',
   optimizeQueryHint:
     'Activé, un modèle réécrit votre phrase en requête de recherche et joint les deux derniers tours pour résoudre les références. Désactivé par défaut : les références visent en général ce qui vient d’être dit, déjà présent dans l’historique.',
+  balanceTitle: 'Solde',
+  balanceHint: 'Quel fournisseur interroge le solde ; suit par défaut le fournisseur de discussion.',
+  balanceProviderLabel: 'Fournisseur du solde',
+  balanceProviderHint:
+    'Quel fournisseur interroge le solde. Par défaut, il suit le fournisseur de discussion et réutilise sa clé enregistrée ; en choisir un précis utilise la clé enregistrée pour celui-ci. Les options viennent des fournisseurs enregistrés : il en apparaît davantage avec des greffons de solde tiers.',
+  balanceProviderFollow: 'Suivre le fournisseur de discussion',
   speechProviderLabel: 'Reconnaissance vocale',
   speechProviderHint:
     "Quelle implémentation transcrit l'enregistrement. Plusieurs options n'apparaissent qu'avec un plugin de saisie vocale installé ; le choix est enregistré et un fournisseur absent échoue au lieu de basculer.",

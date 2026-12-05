@@ -196,6 +196,12 @@ export const pt: Record<Key, string> = {
   optimizeQuery: 'Otimização de consulta',
   optimizeQueryHint:
     'Ativado, um modelo reescreve sua frase como consulta de busca e anexa os dois últimos turnos para resolver referências. Desativado por padrão: referências costumam apontar para o que acabou de ser dito, e esses turnos já estão no histórico.',
+  balanceTitle: 'Saldo',
+  balanceHint: 'Qual provedor consulta o saldo; por padrão segue o provedor de conversa atual.',
+  balanceProviderLabel: 'Provedor do saldo',
+  balanceProviderHint:
+    'Qual provedor consulta o saldo. Por padrão segue o provedor de conversa e reutiliza a chave salva dele; ao escolher um específico, usa a chave salva desse provedor. As opções vêm dos provedores registrados, então só aparecem mais com plugins de saldo de terceiros.',
+  balanceProviderFollow: 'Seguir o provedor de conversa',
   speechProviderLabel: 'Reconhecimento de voz',
   speechProviderHint:
     'Qual implementação transcreve a gravação. Mais de uma opção aparece apenas com o plugin de entrada de voz instalado; a escolha é salva e um provedor ausente falha em vez de trocar sozinho.',

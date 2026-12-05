@@ -99,6 +99,12 @@ async function loadVoiceCatalog() {
   } catch {
     /* 回落空列表：下拉只显示当前值 */
   }
+  try {
+    const body = await callApi('GET', '/balance/providers');
+    if (body && Array.isArray(body.providers)) state.balanceProviders = body.providers;
+  } catch {
+    /* 回落空列表：下拉只剩「跟随当前对话服务商」 */
+  }
 }
 
 async function loadPets() {

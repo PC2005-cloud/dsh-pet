@@ -60,6 +60,8 @@ export interface SaveFields {
   voiceNotifyEnabled: boolean;
   /** 语音识别实现 id；缺省表示不提交这一项，服务端保留原值。 */
   speechProvider?: string;
+  /** 余额服务商 id：空串 = 跟随当前对话服务商，是有效值，所以必填并总是提交。 */
+  balanceProvider: string;
   /** 长期记忆段（实现 id + PowerContext 参数）；缺省表示不提交这一项，服务端保留原值。 */
   memory?: MemoryConfig;
   /** 天气城市覆盖：空串 = 跟随 IP 自动定位，是有效值，所以必填而不是可选（清空必须能写回）。 */
@@ -108,6 +110,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     voiceTodoEnabled: fields.voiceTodoEnabled,
     voiceNotifyEnabled: fields.voiceNotifyEnabled,
     speechProvider: fields.speechProvider,
+    balanceProvider: fields.balanceProvider,
     memory: fields.memory,
     environmentCity: fields.environmentCity,
     physics: fields.physics,

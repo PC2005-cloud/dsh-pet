@@ -184,6 +184,12 @@ export const zh = {
   optimizeQuery: '查询优化',
   optimizeQueryHint:
     '开启后用模型把这句话改写成检索查询，并带上最近两轮还原指代。默认关闭：指代通常指向刚说过的话，那些轮次本来就在对话历史里，不必为此每轮多花一次模型调用。',
+  balanceTitle: '余额',
+  balanceHint: '查余额用哪个服务商；默认跟随当前对话服务商。',
+  balanceProviderLabel: '余额服务商',
+  balanceProviderHint:
+    '查余额用哪个服务商。默认「跟随当前对话服务商」，用的就是那一家已保存的密钥；指定某一家时改用那一家那一栏的密钥。选项来自已注册的服务商，装了第三方余额插件才会出现更多。',
+  balanceProviderFollow: '跟随当前对话服务商',
   speechProviderLabel: '语音识别',
   speechProviderHint:
     '按住录音后交给哪个实现转写。只有装了对应的语音输入插件才会出现多个选项；选中的值写进用户配置，识别不到就报错，不会自动换一个。',

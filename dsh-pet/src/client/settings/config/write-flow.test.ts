@@ -54,6 +54,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     voiceWhisperEnabled: true,
     voiceTodoEnabled: true,
     voiceNotifyEnabled: true,
+    balanceProvider: '',
     environmentCity: '',
     physics,
     whisperModel: { provider: '', model: '' },

@@ -196,6 +196,12 @@ export const en: Record<Key, string> = {
   optimizeQuery: 'Query optimization',
   optimizeQueryHint:
     'When on, a model rewrites your sentence into a search query and attaches the last two turns to resolve references. Off by default: references usually point at what was just said, and those turns are already in the chat history.',
+  balanceTitle: 'Balance',
+  balanceHint: 'Which provider checks your balance; follows the current chat provider by default.',
+  balanceProviderLabel: 'Balance provider',
+  balanceProviderHint:
+    'Which provider checks your balance. The default follows the current chat provider and reuses its saved key; picking a specific one uses the key stored for that provider. Options come from registered providers, so more appear only with third-party balance plugins.',
+  balanceProviderFollow: 'Follow the current chat provider',
   speechProviderLabel: 'Speech recognition',
   speechProviderHint:
     'Which implementation transcribes a held recording. More than one option appears only when a matching voice-input plugin is installed; the choice is saved to your config and a missing provider fails explicitly instead of falling back.',

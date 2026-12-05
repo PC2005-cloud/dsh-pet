@@ -197,6 +197,12 @@ export const de: Record<Key, string> = {
   optimizeQuery: 'Abfrage-Optimierung',
   optimizeQueryHint:
     'Aktiviert schreibt ein Modell den Satz in eine Suchabfrage um und hängt die letzten zwei Runden an, um Bezüge aufzulösen. Standardmäßig aus: Bezüge meinen meist das eben Gesagte, und diese Runden stehen schon im Verlauf.',
+  balanceTitle: 'Guthaben',
+  balanceHint: 'Welcher Anbieter das Guthaben abfragt; folgt standardmäßig dem aktuellen Chat-Anbieter.',
+  balanceProviderLabel: 'Guthaben-Anbieter',
+  balanceProviderHint:
+    'Welcher Anbieter das Guthaben abfragt. Standardmäßig folgt er dem aktuellen Chat-Anbieter und nutzt dessen gespeicherten Schlüssel; eine feste Auswahl nutzt den für diesen Anbieter gespeicherten Schlüssel. Die Auswahl stammt aus den registrierten Anbietern, mehr erscheinen erst mit Guthaben-Plugins von Drittanbietern.',
+  balanceProviderFollow: 'Aktuellem Chat-Anbieter folgen',
   speechProviderLabel: 'Spracherkennung',
   speechProviderHint:
     'Welche Implementierung die Aufnahme transkribiert. Mehrere Optionen erscheinen nur mit installiertem Spracheingabe-Plugin; die Auswahl wird gespeichert, ein fehlender Anbieter führt zu einem Fehler statt zu einem stillen Wechsel.',

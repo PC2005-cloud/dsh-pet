@@ -62,6 +62,8 @@ function pickGlobals(main) {
     voiceName: typeof source.voiceName === 'string' && source.voiceName ? source.voiceName : DEFAULT_VOICE_ID,
     // 识别实现：独立模式只有内置几家，缺值时留空——空值不提交，服务端保留原值
     speechProvider: typeof source.speechProvider === 'string' ? source.speechProvider : '',
+    // 余额服务商：空串是有效值（= 跟随当前对话服务商），与上面 speechProvider 的空值语义不同，照常提交
+    balanceProvider: typeof source.balanceProvider === 'string' ? source.balanceProvider : '',
     // 长期记忆：整段读，缺段或空实现都表示「还没配」
     memory: pickMemory(source.memory),
     // 天气城市覆盖：空串是有效值（= 跟随 IP 自动定位），与上面 speechProvider 的空值语义不同，照常提交
@@ -161,6 +163,8 @@ function petsBody() {
     voiceNotifyEnabled: state.globals.voiceNotifyEnabled,
     // 空串 = 还没读到成品值：不提交，免得用一个本地猜的实现覆盖配置
     ...(state.globals.speechProvider ? { speechProvider: state.globals.speechProvider } : {}),
+    // 余额服务商与语音识别不同：空串是有效值（= 跟随当前对话服务商），必须照常提交
+    balanceProvider: state.globals.balanceProvider || '',
     // 记忆段整段提交；provider 或地址为空 = 还没读到成品值，不提交，免得覆盖配置
     ...(state.globals.memory.provider && state.globals.memory.powercontext.endpoint ? { memory: state.globals.memory } : {}),
     // 城市覆盖与上面不同：空串是有效值（= 恢复自动定位），必须照常提交

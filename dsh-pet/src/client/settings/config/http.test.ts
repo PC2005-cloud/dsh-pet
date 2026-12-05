@@ -247,6 +247,7 @@ describe('buildSaveBody —— 请求体字段', () => {
     assert.deepEqual(Object.keys(buildSaveBody(fields)).sort(), [
       'animationWeights',
       'automationSilent',
+      'balanceProvider',
       'chatAnimationEnabled',
       'chatImageEnabled',
       'chatImageLimit',

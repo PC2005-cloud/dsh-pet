@@ -10,7 +10,7 @@
 export function globalsScript(): string {
   return `
 function globalCards() {
-  return [globalFlagsCard, voiceCard, fontCard, physicsCard, motionCard, modelCard, memoryCard, environmentCard, advancedCard];
+  return [globalFlagsCard, voiceCard, balanceCard, fontCard, physicsCard, motionCard, modelCard, memoryCard, environmentCard, advancedCard];
 }
 
 function setGlobal(key, value) {
@@ -92,6 +92,18 @@ function voiceCard() {
     toggleRow('g-voice-todo', '待办提醒也念出来', '到点的待办提醒念出来。', g.voiceTodoEnabled, (value) => setGlobal('voiceTodoEnabled', value)),
     toggleRow('g-voice-notify', '通知播报', '任务完成、出错、等你确认时念一句配置的工作状态文案；页面被藏起来也照样念。', g.voiceNotifyEnabled, (value) => setGlobal('voiceNotifyEnabled', value)),
     selectField('g-speech-provider', '语音识别', g.speechProvider, speechProviders.map((item) => ({ value: item.id, label: item.name })), (value) => setGlobal('speechProvider', value), '按住录音后交给哪个实现转写。装了对应插件才会出现多个选项；选中的实现不可用时识别会明确报错，不会自动换一个。'),
+  ]);
+}
+
+function balanceCard() {
+  const g = state.globals;
+  const providers = state.balanceProviders || [];
+  // 「跟随」是空值选项：它就是默认，所以这张卡没有单独的「恢复默认」
+  const options = [{ value: '', label: '跟随当前对话服务商' }].concat(
+    providers.map((item) => ({ value: item.id, label: item.name })),
+  );
+  return card('余额', '查余额用哪个服务商。默认跟随当前对话服务商，用同一家的密钥。', [
+    selectField('g-balance-provider', '余额服务商', g.balanceProvider, options, (value) => setGlobal('balanceProvider', value), '指定某一家时改用那一栏已保存的密钥；选项来自已注册的服务商，装了第三方余额插件才会出现更多。'),
   ]);
 }
 

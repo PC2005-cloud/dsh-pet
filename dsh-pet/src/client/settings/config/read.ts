@@ -49,6 +49,8 @@ export interface MainConfigPatch {
   voiceNotifyEnabled?: boolean;
   /** 语音识别实现 id；缺省表示这次响应里没有可信值。 */
   speechProvider?: string;
+  /** 余额服务商 id；空串 = 跟随当前对话服务商，是有效值。缺省表示这次响应里没有可信值。 */
+  balanceProvider?: string;
   /** 长期记忆段（实现 id + PowerContext 参数）；缺省表示这次响应里没有可信值。 */
   memory?: MemoryConfig;
   /** 天气城市覆盖；空串 = 跟随 IP 自动定位（与缺省不同，空串是可信值）。 */
@@ -130,6 +132,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (typeof main.voiceTodoEnabled === 'boolean') patch.voiceTodoEnabled = main.voiceTodoEnabled;
   if (typeof main.voiceNotifyEnabled === 'boolean') patch.voiceNotifyEnabled = main.voiceNotifyEnabled;
   if (typeof main.speechProvider === 'string') patch.speechProvider = main.speechProvider;
+  if (typeof main.balanceProvider === 'string') patch.balanceProvider = main.balanceProvider;
   const memory = readMemory(main.memory);
   if (memory) patch.memory = memory;
   if (typeof main.environmentCity === 'string') patch.environmentCity = main.environmentCity;

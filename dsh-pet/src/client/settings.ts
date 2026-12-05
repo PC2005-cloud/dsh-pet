@@ -24,6 +24,7 @@ import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings
 import { makeMenuCard } from './settings/menu-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
 import { makeMemoryCard } from './settings/memory-card.ts';
+import { makeBalanceCard } from './settings/balance-card.ts';
 import {
   makeModelCard,
   type ChatFlagKey,
@@ -90,6 +91,7 @@ export function makePetConfigSection(
   const MenuCard = makeMenuCard(rt);
   const EnvironmentCard = makeEnvironmentCard(rt);
   const MemoryCard = makeMemoryCard(rt);
+  const BalanceCard = makeBalanceCard(rt);
   const VoiceCard = makeVoiceCard(rt, VoicePicker);
   const FontCard = makeFontCard(rt);
   const ModelCard = makeModelCard(rt, ModelPicker);
@@ -192,6 +194,21 @@ export function makePetConfigSection(
       };
     }, []);
 
+    // 余额服务商列表：与记忆实现同构的一次性拉取，选项来自宿主注册表，不在前端硬编码 id。
+    useEffect(() => {
+      let alive = true;
+      void fetch(ROUTE_PATH + '/balance/providers')
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: { providers?: { id: string; name: string }[] } | null) => {
+          if (!alive || !body || !Array.isArray(body.providers)) return;
+          setBalanceProviders(body.providers);
+        })
+        .catch(() => undefined);
+      return () => {
+        alive = false;
+      };
+    }, []);
+
     // 系统通知总开关：与其余全局开关同构，切换只改本地状态、随「保存」整包写入。
     // 不做即时写入：PUT /config 会重启桌面 Helper，全部桌面宠物窗口重建（拖拽落点清空、宠物跳回角落）。
     // 引擎重读放在保存成功后（persist 里调 reloadNotifications），保存后即时生效、无需刷新。
@@ -238,6 +255,10 @@ export function makePetConfigSection(
     });
     // 可选记忆实现：来自宿主 /memory/providers，拉不到就留空。
     const [memoryProviders, setMemoryProviders] = useState<{ id: string; name: string }[]>([]);
+    // 余额服务商（全局，只读 main）：空串 = 跟随当前对话服务商，是有效值，所以总是提交。
+    const [balanceProvider, setBalanceProvider] = useState('');
+    // 可选余额服务商：来自宿主 /balance/providers，拉不到就只剩「跟随」一项。
+    const [balanceProviders, setBalanceProviders] = useState<{ id: string; name: string }[]>([]);
     // 天气城市覆盖（全局，只读 main）：空串是有效值 = 跟随 IP 自动定位，所以初值就是空串。
     const [environmentCity, setEnvironmentCity] = useState('');
     // 物理参数（全局）：只改本地状态，随「保存」整包写入；初值仅占位，成品加载成功后才允许编辑与保存。
@@ -284,6 +305,7 @@ export function makePetConfigSection(
         if (patch.voiceTodoEnabled !== undefined) setVoiceTodoEnabled(patch.voiceTodoEnabled);
         if (patch.voiceNotifyEnabled !== undefined) setVoiceNotifyEnabled(patch.voiceNotifyEnabled);
         if (patch.speechProvider !== undefined) setSpeechProvider(patch.speechProvider);
+        if (patch.balanceProvider !== undefined) setBalanceProvider(patch.balanceProvider);
         if (patch.memory !== undefined) setMemory(patch.memory);
         if (patch.environmentCity !== undefined) setEnvironmentCity(patch.environmentCity);
         if (patch.physics !== undefined) setPhysics(patch.physics);
@@ -418,6 +440,8 @@ export function makePetConfigSection(
         voiceNotifyEnabled,
         // 空串 = 还没加载到成品值：不提交，免得用一个本地猜的识别实现覆盖配置
         ...(speechProvider === '' ? {} : { speechProvider }),
+        // 余额服务商与上面两项不同：空串是有效值（= 跟随当前对话服务商），必须照常提交
+        balanceProvider,
         // 记忆实现与参数整段提交；provider 或地址为空 = 还没加载到成品值，不提交，免得覆盖配置
         ...(memory.provider === '' || memory.powercontext.endpoint === '' ? {} : { memory }),
         // 城市覆盖与上面两项不同：空串是有效值（= 恢复自动定位），必须照常提交
@@ -693,6 +717,12 @@ export function makePetConfigSection(
           onPowerContextChange: patchPowerContext,
           defaults: defaults?.memory ?? null,
           onReset: resetMemory,
+        }),
+        h(BalanceCard, {
+          busy,
+          provider: balanceProvider,
+          providers: balanceProviders,
+          onProviderChange: setBalanceProvider,
         }),
         h(PhysicsCard, {
           busy,

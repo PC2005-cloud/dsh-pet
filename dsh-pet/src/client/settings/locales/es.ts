@@ -200,6 +200,12 @@ export const es: Record<Key, string> = {
   optimizeQuery: 'Optimización de consultas',
   optimizeQueryHint:
     'Al activarlo, un modelo reescribe tu frase como consulta de búsqueda y adjunta los dos últimos turnos para resolver referencias. Desactivado por defecto: las referencias suelen apuntar a lo que se acaba de decir y esos turnos ya están en el historial.',
+  balanceTitle: 'Saldo',
+  balanceHint: 'Qué proveedor consulta el saldo; por defecto sigue al proveedor de chat actual.',
+  balanceProviderLabel: 'Proveedor del saldo',
+  balanceProviderHint:
+    'Qué proveedor consulta el saldo. Por defecto sigue al proveedor de chat y reutiliza su clave guardada; si eliges uno concreto, usa la clave guardada de ese proveedor. Las opciones salen de los proveedores registrados, así que solo aparecen más con plugins de saldo de terceros.',
+  balanceProviderFollow: 'Seguir el proveedor de chat',
   speechProviderLabel: 'Reconocimiento de voz',
   speechProviderHint:
     'Qué implementación transcribe la grabación. Solo aparecen varias opciones si hay un complemento de entrada de voz instalado; la elección se guarda y un proveedor ausente falla en vez de cambiarse solo.',
