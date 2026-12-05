@@ -8,8 +8,12 @@
  *
  * @module dsh-pet/src/host/balance/providers/commandcode
  */
-import { fetchWithRetry, looseNum, num, obj, queryString, readWindow } from '../internal.ts';
+import { fetchWithRetry, looseNum, num, obj, QUERY_BUDGET_MS, queryString, readWindow } from '../internal.ts';
+import { registerBalanceProvider, resolveBalanceProvider } from '../registry.ts';
 import type { BalanceProvider, BalanceSuccess, BalanceUsage, WindowsUsage } from '../types.ts';
+
+/** Command Code 的 id；配置项 `balanceProvider` 的取值之一。 */
+export const COMMANDCODE_PROVIDER_ID = 'commandcode';
 
 /** 控制面基址（/alpha/* 固定在根域名）。 */
 const API_BASE = 'https://api.commandcode.ai';
@@ -108,8 +112,10 @@ export function parseCommandCode(
 
 /** Command Code 的内置定义。 */
 export const commandCode: BalanceProvider = {
-  id: 'commandcode',
+  id: COMMANDCODE_PROVIDER_ID,
+  name: 'commandcode',
   credential: { mode: 'ref', ref: 'COMMANDCODE_API_KEY' },
+  timeoutMs: QUERY_BUDGET_MS,
   async fetch({ key, provider }) {
     const whoami = obj(
       await fetchJson(API_BASE + '/alpha/whoami' + queryString({ limits: '1' }), key, '/alpha/whoami'),
@@ -147,3 +153,13 @@ export const commandCode: BalanceProvider = {
     return parseCommandCode(credits, subscription, summary, provider);
   },
 };
+
+/**
+ * 确保内置实现在注册表里；重复调用无副作用（多次装配、热重载都会经过这里）。
+ *
+ * 已经注册过时直接返回，不去覆盖同 id 的另一份。
+ */
+export function ensureCommandCodeProvider(): void {
+  if (resolveBalanceProvider(COMMANDCODE_PROVIDER_ID)) return;
+  registerBalanceProvider(commandCode);
+}

@@ -40,9 +40,9 @@ export interface HostSetupContext {
 
 /** 独立模式余额查询要用的服务商与密钥（由 standalone 的 standaloneAi 服务提供）。 */
 export interface StandaloneBalanceAuth {
-  /** 设置页选中的余额服务商 id；空串表示未选择。 */
+  /** 这把密钥所属的服务商 id；空串表示没有服务商。 */
   provider: string;
-  /** 设置页保存的密钥；空串表示未保存。 */
+  /** 该服务商那一栏的密钥；空串表示未保存。 */
   apiKey: string;
 }
 
@@ -68,8 +68,8 @@ export interface HostSetup {
   readonly optionalService: (name: string) => unknown;
   /** 独立模式的碎碎念授权策略 */
   readonly standaloneAiPolicy: () => StandaloneWhisperPolicy | undefined;
-  /** 独立模式的余额凭证；DSH 宿主里是 undefined → 余额走 currentSelection 与 credential store。 */
-  readonly standaloneAiBalance: () => StandaloneBalanceAuth | undefined;
+  /** 独立模式的余额凭证；传 provider 取该服务那一栏，缺省取当前服务。DSH 宿主里是 undefined。 */
+  readonly standaloneAiBalance: (provider?: string) => StandaloneBalanceAuth | undefined;
   /** 独立模式单独保存的 DeepSeek 语音密钥；DSH 模式下为 undefined。 */
   readonly standaloneDeepseekKey: () => string | undefined;
   /** 轮询快照 */
@@ -144,10 +144,12 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   const standaloneAiPolicy = (): StandaloneWhisperPolicy | undefined =>
     optionalService('standaloneAi') as StandaloneWhisperPolicy | undefined;
 
-  /** 独立模式的余额凭证（可选能力）：DSH 宿主里是 undefined → 回落到模型服务商与 credential store。 */
-  const standaloneAiBalance = (): StandaloneBalanceAuth | undefined => {
-    const service = optionalService('standaloneAi') as { balanceAuth?: () => StandaloneBalanceAuth } | undefined;
-    return service?.balanceAuth?.();
+  /** 独立模式的余额凭证（可选能力）：DSH 宿主里是 undefined → 回落到模型服务商与 credential store。
+   *  传 provider 时取该服务那一栏的密钥——余额服务商可以与对话服务商不同。 */
+  const standaloneAiBalance = (provider?: string): StandaloneBalanceAuth | undefined => {
+    const service = optionalService('standaloneAi') as
+      { balanceAuth?: (provider?: string) => StandaloneBalanceAuth } | undefined;
+    return service?.balanceAuth?.(provider);
   };
 
   /** 独立模式单独保存的 DeepSeek 语音密钥：对话与语音可以用不同服务商。 */
@@ -205,8 +207,8 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   const menuRegistry = new MenuRegistry();
 
   // 对外 Cordis 服务（宿主半侧）：与页面侧的 petApi7340 同名，但分属两个容器，互不可见也互不覆盖。
-  // 只暴露 register（返回注销函数，配合 ctx.effect 在卸载时自动清理）与 list（排障用）；
-  // 不暴露 unregister：注销走返回值，避免任何插件都能注销别人的 provider。
+  // 只暴露 register（返回注销函数，配合 ctx.effect 在卸载时自动清理）与 list（服务商目录：
+  // 设置页下拉与排障共用），不暴露 unregister：注销走返回值，避免任何插件都能注销别人的 provider。
   ctx.provide('petApi7340', {
     balance: {
       register: registerBalanceProvider,

@@ -15,6 +15,9 @@ const ACTIVITY_SLOTS = 5;
 /** 天气城市覆盖的最大长度：再长不可能是个地名。 */
 const ENVIRONMENT_CITY_MAX_LENGTH = 32;
 
+/** 服务商 id 的最大长度：注册要求小写 kebab-case，再长不可能是一个 id。 */
+const PROVIDER_ID_MAX_LENGTH = 64;
+
 /** 唤起协议名：只认 `scheme` 本身，不接受整条 URL——这个配置项不能变成「打开任意 URL」的开关。 */
 const REVEAL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 
@@ -243,6 +246,10 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'speechProvider':
       // 识别实现 id；只验形态，存在性由 hear 解析时判——配置校验拿不到运行时注册表
       return typeof value === 'string' && value.trim().length > 0;
+    case 'balanceProvider':
+      // 余额服务商 id；空串合法（= 跟随当前对话用的服务商），所以不判非空。
+      // 只验形态与长度，存在性由余额查询解析时判——配置校验拿不到运行时注册表
+      return typeof value === 'string' && value.trim() === value && value.length <= PROVIDER_ID_MAX_LENGTH;
     case 'memory':
       // 长期记忆段：整段校验，形状不对就整段回默认（不逐子键补）
       return memoryValid(value);

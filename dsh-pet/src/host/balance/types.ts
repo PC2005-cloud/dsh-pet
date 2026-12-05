@@ -1,9 +1,9 @@
 /**
  * 余额查询的契约层（host 半侧）：服务商定义、取数上下文、路由结果与展示形态。
  *
- * 只有形状，不含具体服务商知识：接口地址、额度与解析各在 ./providers/<名>.ts。
+ * 只有形状与注册校验，不含具体服务商知识：接口地址、额度与解析各在 ./providers/<名>.ts。
  * 不 import 展示层（DSH 单文件加载约束），因此与 src/shared 各声明一份同构类型。
- * 始终成立：失败必须显式，0 余额只能来自接口。契约见 openapi.yaml。
+ * 始终成立：失败必须显式，0 余额只能来自接口。
  *
  * @module dsh-pet/src/host/balance/types
  */
@@ -14,45 +14,48 @@
  */
 export type CredentialSpec = { mode: 'ref'; ref: string } | { mode: 'none' };
 
-/** 内置服务商取数时收到的上下文。 */
+/** 服务商取数时收到的上下文。 */
 export interface BalanceFetchContext {
   /** 命中的 provider id，原样回填进结果。 */
   provider: string;
-  /** 已解析的 API Key；none 路由为空串。 */
+  /** 已解析的 API Key；未声明 credential 与 none 路由为空串。 */
   key: string;
   /** 账号余额查询；仅 none 路由使用。 */
   resolveAccount?: () => Promise<AccountBalanceSnapshot | null | undefined>;
 }
 
 /**
- * 第三方注册的 provider：只有 id 与取数。
- * 拿不到宿主解析的 key，也拿不到 resolveAccount；凭证由注册方自行解决。
- */
-export interface PluginProvider {
-  /** 命中的 provider id（必须与 agentDefaultModel 报告的 id 完全一致）。 */
-  id: string;
-  /** 取数并解析；只走成功路径，失败抛错，由 queryBalance 统一落成 fetch-error。 */
-  fetch(ctx: PluginFetchContext): Promise<BalanceSuccess>;
-}
-
-/** 第三方取数上下文：只有 provider。 */
-export interface PluginFetchContext {
-  /** 命中的 provider id，原样回填进结果。 */
-  provider: string;
-}
-
-/**
- * 一个内置服务商的余额查询定义：一个文件即一个自包含服务商。
+ * 一个余额服务商的完整定义：内置与第三方注册进同一张表，形状与路径完全一致。
  * 接口地址、业务常量与响应解析都在 ./providers/ 下它自己的文件里。
  */
 export interface BalanceProvider {
-  /** 可命中的 provider id（agentDefaultModel 报告的 id）。 */
-  id: string;
-  /** 凭证来源，决定 queryBalance 是解析凭证还是调服务。 */
-  credential: CredentialSpec;
-  /** 取数并解析；只走成功路径，失败抛错，由 queryBalance 统一落成 fetch-error。 */
+  /** 全局唯一，小写 kebab-case；重复注册会被拒绝。 */
+  readonly id: string;
+  /** 展示名，设置页下拉里的文字。 */
+  readonly name: string;
+  /** 凭证来源；缺省表示不做凭证解析，{@link BalanceProvider.fetch} 只拿到 provider。 */
+  readonly credential?: CredentialSpec;
+  /** 单次查询超时（ms）；缺省 {@link DEFAULT_BALANCE_TIMEOUT_MS}。 */
+  readonly timeoutMs?: number;
+  /**
+   * 取数并解析。
+   *
+   * 只走成功路径，失败必须抛错——`queryBalance` 统一落成 `fetch-error` 并记日志；
+   * 自己吞掉会让上层把失败当成成功。
+   *
+   * @param ctx - 命中的 provider id、已解析的 API Key 与可选的账号查询。
+   * @returns 成功结果；展示形态由本服务商自己的响应决定。
+   */
   fetch(ctx: BalanceFetchContext): Promise<BalanceSuccess>;
 }
+
+/** 服务商目录；Cordis `list()` 与 `GET /balance/providers` 返回同一份。 */
+export interface BalanceCatalog {
+  readonly providers: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+}
+
+/** 服务商的缺省超时（ms）：等的是境外端点，比语音那几条更宽。 */
+export const DEFAULT_BALANCE_TIMEOUT_MS = 20_000;
 
 /**
  * 展示形态：windows 为三窗口用量，money 为账户金额，points 为积分，custom 为第三方声明式布局。
@@ -183,3 +186,54 @@ export type BalanceSuccess =
 export type BalanceResult =
   | BalanceSuccess
   | { ok: false; provider: string; reason: 'unsupported' | 'credential-missing' | 'fetch-error'; message?: string };
+
+/** provider id 的形状：kebab-case，避免配置里出现空白、斜杠这类需要转义的形态。 */
+const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** 非空字符串：`trim` 之后仍有内容。 */
+function isFilledString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * 校验一个注册定义；不合法即抛出，调用方在写入注册表之前调用。
+ *
+ * @param def - 注册方传入的原始值。
+ * @throws {TypeError} 任一字段缺失、类型不符或 id 形态非法时。
+ */
+export function validateBalanceProvider(def: unknown): asserts def is BalanceProvider {
+  if (!def || typeof def !== 'object') throw new TypeError('余额 provider 定义必须是对象');
+  const provider = def as Record<string, unknown>;
+
+  if (typeof provider.id !== 'string' || !PROVIDER_ID_PATTERN.test(provider.id)) {
+    throw new TypeError(`provider id 必须是小写 kebab-case，收到 ${JSON.stringify(provider.id)}`);
+  }
+  if (!isFilledString(provider.name)) {
+    throw new TypeError(`provider ${provider.id} 的 name 必须是非空字符串`);
+  }
+  if (typeof provider.fetch !== 'function') {
+    throw new TypeError(`provider ${provider.id} 的 fetch 必须是函数`);
+  }
+
+  const credential = provider.credential;
+  if (credential !== undefined) {
+    if (!credential || typeof credential !== 'object') {
+      throw new TypeError(`provider ${provider.id} 的 credential 必须是对象`);
+    }
+    const spec = credential as Record<string, unknown>;
+    if (spec.mode === 'ref') {
+      if (!isFilledString(spec.ref)) {
+        throw new TypeError(`provider ${provider.id} 的 credential.ref 必须是非空字符串`);
+      }
+    } else if (spec.mode !== 'none') {
+      throw new TypeError(
+        `provider ${provider.id} 的 credential.mode 必须是 ref 或 none，收到 ${JSON.stringify(spec.mode)}`,
+      );
+    }
+  }
+
+  const timeoutMs = provider.timeoutMs;
+  if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
+    throw new TypeError(`provider ${provider.id} 的 timeoutMs 必须是正有限数，收到 ${JSON.stringify(timeoutMs)}`);
+  }
+}

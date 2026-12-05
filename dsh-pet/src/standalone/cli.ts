@@ -118,15 +118,26 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
   apply(context.ctx);
 
   let pets: Record<string, unknown>[] = [];
+  let merged: Record<string, Record<string, unknown>> = {};
   let configSource = paths.userFile;
   try {
-    pets = flattenPetList(readAllConfig(paths));
+    merged = readAllConfig(paths);
+    pets = flattenPetList(merged);
     if (!existsSync(paths.userFile)) configSource = `${paths.userFile}（不存在 → 用包内默认）`;
   } catch (error) {
     logger.warn(
       `读配置失败（服务照常运行，相关端点会显式报错）：${error instanceof Error ? error.message : String(error)}`,
     );
   }
+  /** 余额那一行：显式指定的服务商优先，否则说明跟随谁。 */
+  const describeBalance = (configured: string, chat: string): string => {
+    if (configured) return `使用指定的服务商 ${serviceLabel(configured)}，设置页点「查询余额」取数`;
+    if (chat === 'custom') {
+      return '自定义服务商没有余额接口；要查余额就把服务商换成 DeepSeek 官方 / opencode Go / commandcode';
+    }
+    return `跟随服务商 ${serviceLabel(chat)}，设置页点「查询余额」取数`;
+  };
+  const configuredBalance = typeof merged.main?.balanceProvider === 'string' ? merged.main.balanceProvider.trim() : '';
   const desktopVisible = pets.filter(isDesktopVisible);
   for (const line of [
     '',
@@ -141,9 +152,7 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
     ai.isReady()
       ? '  AI          本机 API 已启用；自动碎碎念遵循设置页开关'
       : '  AI          未配置或未启用，不发送模型请求；右键“打开 AI 设置”后在本机填写',
-    ai.getSettings().service === 'custom'
-      ? '  余额        自定义服务商没有余额接口；要查余额就把服务商换成 DeepSeek 官方 / opencode Go / commandcode'
-      : `  余额        跟随服务商 ${serviceLabel(ai.getSettings().service)}，设置页点「查询余额」取数`,
+    '  余额        ' + describeBalance(configuredBalance, ai.getSettings().service),
     '  不可用      会话工作状态 / DSH 系统通知',
     '  退出        Ctrl+C、POST /shutdown，或桌面托盘菜单的「退出」',
     '',

@@ -131,12 +131,16 @@ if (res.ok) {
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `id` | string | 服务商 id，必须与 DSH 报告的 provider 一致 |
-| `fetch` | function | 取数；入参只有 `{ provider }`（没有 key、没有 resolveAccount） |
+| `id` | string | 服务商 id，小写 kebab-case，必须与 DSH 报告的 provider 一致 |
+| `name` | string | 展示名，设置页下拉里的文字 |
+| `credential` | `{ mode: 'ref', ref }` \| `{ mode: 'none' }` | 可选。声明 `ref`：宿主按这个名字解析出一把 API Key 交给 `fetch`；声明 `none`：宿主交给 `fetch` 一个 `resolveAccount()`，由它去问 DSH 账号服务。不声明则 `fetch` 只拿到 `provider` |
+| `timeoutMs` | number | 可选，单次查询超时（ms），缺省 20000 |
+| `fetch` | function | 取数；入参 `{ provider, key, resolveAccount? }`，后两者取决于上面声明的 `credential` |
 
 **返回**：`() => void`，注销函数。配合 `ctx.effect` 使用，插件卸载时自动注销。
 
-**抛错**：`id` 为空、`fetch` 不是函数、与内置 id 冲突、已被其他第三方注册。
+**抛错**：`TypeError` —— `id` 非法或已被注册、`name` 为空、`fetch` 不是函数、`credential` 形态非法、
+`timeoutMs` 不是正数。四个内置服务商在插件启动时先登记，各自的 id 已被占用。
 
 **`fetch` 返回**：`ok` 恒为 `true`，失败一律 `throw`（宿主统一落成 `fetch-error`）。
 
@@ -154,6 +158,7 @@ export function apply(ctx) {
   ctx.effect(() =>
     ctx.get('petApi7340').balance.register({
       id: 'my-gateway',
+      name: '我的网关',
       async fetch({ provider }) {
         const res = await fetch('http://127.0.0.1:8080/v1/credits', { signal: AbortSignal.timeout(20_000) });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -165,7 +170,8 @@ export function apply(ctx) {
 }
 ```
 
-宿主不替 `fetch` 加超时或重试。
+宿主按 `timeoutMs`（缺省 20 秒）给每次查询套一层超时。到点只结束宿主的等待，**不会**取消你的请求；
+要不要自己重试、请求超时多长，仍由你决定（内置那四家的预算来自它们各自的重试策略）。
 
 #### `custom` 形态：自己画气泡
 
@@ -198,6 +204,7 @@ export function apply(ctx) {
 ctx.effect(() =>
   ctx.get('petApi7340').balance.register({
     id: 'my-gateway',
+    name: '我的网关',
     async fetch({ provider }) {
       return {
         ok: true,
@@ -229,16 +236,20 @@ ctx.effect(() =>
 
 **参数**：无。
 
-**返回**：`{ builtin, external }`
+**返回**：`{ providers: [{ id, name }] }`，与 `GET /balance/providers` 是同一份数据。
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `builtin` | string[] | 内置服务商 id |
-| `external` | string[] | 第三方已注册 id |
+内置四个在插件启动时先登记，因此排在前面；第三方按注册顺序追加。列表**不区分**内置与第三方——
+它只回答"现在有谁能查余额"，`id` 之外只带一个给人看的 `name`。
 
 ```js
 ctx.get('petApi7340').balance.list();
-// { builtin: ['opencode-go', 'commandcode', 'deepseek-official', 'deepseek-account'], external: ['my-gateway'] }
+// { providers: [
+//   { id: 'opencode-go', name: 'opencode Go' },
+//   { id: 'commandcode', name: 'commandcode' },
+//   { id: 'deepseek-official', name: 'DeepSeek 官方' },
+//   { id: 'deepseek-account', name: 'DSH 账号' },
+//   { id: 'my-gateway', name: '我的网关' },
+// ] }
 ```
 
 ### voice.register

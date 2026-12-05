@@ -8,7 +8,8 @@
  * @module dsh-pet/src/host/balance/providers/deepseek-official
  */
 import { deepseekFullBalance, deepseekPricingTier } from '../deepseek-common.ts';
-import { fetchWithRetry, obj, str } from '../internal.ts';
+import { fetchWithRetry, obj, QUERY_BUDGET_MS, str } from '../internal.ts';
+import { registerBalanceProvider, resolveBalanceProvider } from '../registry.ts';
 import type { BalanceProvider } from '../types.ts';
 
 /** 官方 API Key 路由的 id；独立模式据此判断余额那把 key 是不是 DeepSeek 的。 */
@@ -17,7 +18,9 @@ export const DEEPSEEK_OFFICIAL_PROVIDER_ID = 'deepseek-official';
 /** DeepSeek 官方 API Key 路由的内置定义。 */
 export const deepseekOfficial: BalanceProvider = {
   id: DEEPSEEK_OFFICIAL_PROVIDER_ID,
+  name: 'DeepSeek 官方',
   credential: { mode: 'ref', ref: 'DEEPSEEK_API_KEY' },
+  timeoutMs: QUERY_BUDGET_MS,
   async fetch({ key, provider }) {
     const res = await fetchWithRetry('https://api.deepseek.com/user/balance', key);
     if (!res.ok) throw new Error('deepseek balance HTTP ' + res.status);
@@ -45,3 +48,13 @@ export const deepseekOfficial: BalanceProvider = {
     };
   },
 };
+
+/**
+ * 确保内置实现在注册表里；重复调用无副作用（多次装配、热重载都会经过这里）。
+ *
+ * 已经注册过时直接返回，不去覆盖同 id 的另一份——那会让已选的服务商在背后换实现。
+ */
+export function ensureDeepseekOfficialProvider(): void {
+  if (resolveBalanceProvider(DEEPSEEK_OFFICIAL_PROVIDER_ID)) return;
+  registerBalanceProvider(deepseekOfficial);
+}

@@ -10,8 +10,16 @@
 
 /** 单次抓取超时（ms）。 */
 const FETCH_TIMEOUT_MS = 20_000;
-/** 单次抓取失败后的重试次数（间隔 0.8s）。 */
+/** 单次抓取失败后的重试次数。 */
 const RETRIES = 3;
+/** 两次重试之间的间隔（ms）。 */
+const RETRY_DELAY_MS = 800;
+
+/**
+ * 一轮查询的最坏耗时（ms）：全部尝试都超时再加中间的重试间隔，留一秒余量。
+ * 内置 HTTP 服务商把它声明成自己的 `timeoutMs`，免得外层再掐一个更短的超时。
+ */
+export const QUERY_BUDGET_MS = FETCH_TIMEOUT_MS * (RETRIES + 1) + RETRY_DELAY_MS * RETRIES + 1_000;
 
 /** 发起一次带超时的 fetch；失败抛错，是否重试由调用方决定。 */
 async function fetchOnce(url: string, key: string): Promise<Response> {
@@ -29,7 +37,7 @@ export async function fetchWithRetry(url: string, key: string): Promise<Response
       return await fetchOnce(url, key);
     } catch (e) {
       last = e;
-      if (i < RETRIES) await new Promise((r) => setTimeout(r, 800));
+      if (i < RETRIES) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     }
   }
   throw last instanceof Error ? last : new Error(String(last));

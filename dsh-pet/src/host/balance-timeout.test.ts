@@ -15,6 +15,7 @@ test('a pending external balance query times out and the next refresh can succee
   let calls = 0;
   const dispose = registerBalanceProvider({
     id: 'timeout-recovery',
+    name: 'timeout-recovery 服务商',
     fetch: ({ provider }) => {
       calls++;
       return calls === 1 ? new Promise(() => {}) : Promise.resolve(success(provider));
@@ -48,6 +49,7 @@ for (const late of ['resolve', 'reject'] as const) {
     let reject!: (error: Error) => void;
     const dispose = registerBalanceProvider({
       id,
+      name: id + ' 服务商',
       fetch: () =>
         new Promise<BalanceSuccess>((res, rej) => {
           resolve = res;
@@ -73,6 +75,7 @@ for (const late of ['resolve', 'reject'] as const) {
 test('external query synchronous failures retain their existing fetch-error result', async (t) => {
   const dispose = registerBalanceProvider({
     id: 'timeout-sync-error',
+    name: 'timeout-sync-error 服务商',
     fetch() {
       throw new Error('provider failed immediately');
     },

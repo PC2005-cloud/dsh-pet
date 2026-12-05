@@ -98,6 +98,7 @@ const statCell = (name, value, color) => ({
 /** 三窗口用量：滚动 31% / 周 8% / 月 72%，最紧迫的是月窗口。 */
 export const mockWindows = {
   id: 'mock-windows',
+  name: 'Mock 三窗口',
   async fetch({ provider }) {
     return {
       ok: true,
@@ -122,6 +123,7 @@ export const mockWindows = {
 /** 双币种余额 + 峰谷装饰：CNY 有余、USD 少量。 */
 export const mockMoney = {
   id: 'mock-money',
+  name: 'Mock 双币种',
   async fetch({ provider }) {
     return {
       ok: true,
@@ -141,6 +143,7 @@ export const mockMoney = {
 /** 积分余额：800 / 1000（基准由数据带出，驱动档位）。 */
 export const mockPoints = {
   id: 'mock-points',
+  name: 'Mock 积分',
   async fetch({ provider }) {
     return {
       ok: true,
@@ -215,6 +218,7 @@ const kindsPageSummary = {
 /** 4 页自定义：三种内置形态各复刻一页 + 一页汇总。percent 驱动档位动画（月窗口 72%）。 */
 export const mockCustomKinds = {
   id: 'mock-custom-kinds',
+  name: 'Mock 自定义·四页',
   async fetch({ provider }) {
     return {
       ok: true,
@@ -281,6 +285,7 @@ const fancyPageStats = {
 /** 3 页自定义：结构最复杂的一组，用来压"任意布局"这条能力。percent 驱动档位动画（余额已用 65%）。 */
 export const mockCustomFancy = {
   id: 'mock-custom-fancy',
+  name: 'Mock 自定义·三页',
   async fetch({ provider }) {
     return {
       ok: true,

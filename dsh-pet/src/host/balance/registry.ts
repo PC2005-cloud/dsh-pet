@@ -1,53 +1,53 @@
 /**
- * 余额服务商注册表：内置（编译期）与第三方（运行时）的名录与查找。
+ * 余额服务商注册表：内置与第三方共用一张多槽表。
  *
- * 不含服务商知识，内置定义都在 ./providers/；不负责取数与凭证解析。
- * 新增内置服务商：加一个 provider 文件，并在本表登记一行。
- * 始终成立：内置优先，第三方不得占用内置 id；同一 id 重复注册抛错；注销只删自己登记的那份。
- *
+ * 插入顺序即注册顺序，目录按它输出；注销只删自己那条，迟到的注销不会顶掉后来者。
+ * 只登记与查找：不取数、不解析凭证、不读配置。内置也走这里注册，注册表里没有它的分支。
  * @module dsh-pet/src/host/balance/registry
  */
-import { commandCode } from './providers/commandcode.ts';
-import { deepseekAccount } from './providers/deepseek-account.ts';
-import { deepseekOfficial } from './providers/deepseek-official.ts';
-import { opencodeGo } from './providers/opencode-go.ts';
-import type { BalanceProvider, PluginProvider } from './types.ts';
+import { validateBalanceProvider, type BalanceCatalog, type BalanceProvider } from './types.ts';
 
-/** 内置服务商：编译期登记，顺序即优先级。 */
-export const BUILTIN_PROVIDERS: BalanceProvider[] = [opencodeGo, commandCode, deepseekOfficial, deepseekAccount];
-
-/** 第三方运行时登记表：provider id → 定义。 */
-const external = new Map<string, PluginProvider>();
+/** 已注册的服务商：provider id → 定义；Map 的插入顺序就是对外顺序。 */
+const providers = new Map<string, BalanceProvider>();
 
 /**
- * 注册一个第三方服务商。
- * @param def - 服务商定义；id 必须与 agentDefaultModel 报告的 id 一致。
- * @returns 注销函数；同一 id 被重新注册后，旧注销函数不会误删新的那份。
- * @throws 定义非法、id 与内置冲突或已被第三方注册时
+ * 注册一个余额服务商。
+ *
+ * @param def - 定义；`id` 已被占用时拒绝，不做覆盖。
+ * @returns 注销函数；只在「当前仍是这一份」时才清空自己那条。
+ * @throws {TypeError} 定义不合法或 `id` 已被注册时。
  */
-export function registerBalanceProvider(def: PluginProvider): () => void {
-  if (!def || typeof def !== 'object') throw new TypeError('provider 定义必须是对象');
-  if (typeof def.id !== 'string' || def.id.length === 0) throw new TypeError('id 必须是非空字符串');
-  if (typeof def.fetch !== 'function') throw new TypeError('fetch 必须是函数');
-  if (BUILTIN_PROVIDERS.some((p) => p.id === def.id)) throw new Error('不能覆盖内置服务商: ' + def.id);
-  if (external.has(def.id)) throw new Error('该服务商 id 已被注册: ' + def.id);
-
-  external.set(def.id, def);
+export function registerBalanceProvider(def: BalanceProvider): () => void {
+  validateBalanceProvider(def);
+  if (providers.has(def.id)) throw new TypeError(`provider id 已被注册: ${def.id}`);
+  providers.set(def.id, def);
   return () => {
-    // 只删仍属于自己的那份，防止迟到的注销顶掉后来者。
-    if (external.get(def.id) === def) external.delete(def.id);
+    if (providers.get(def.id) === def) providers.delete(def.id);
   };
 }
 
 /**
- * 列出当前可用的服务商 id，用于排障「当前服务商为何不支持」。
- * @returns builtin 为内置 id，external 为第三方已注册 id（每次调用返回新数组）。
+ * 按 id 查找定义。
+ *
+ * @param provider - 配置里写的 provider id。
+ * @returns 命中时给出定义；未注册返回 `undefined`。
  */
-export function listBalanceProviders(): { builtin: string[]; external: string[] } {
-  return { builtin: BUILTIN_PROVIDERS.map((p) => p.id), external: [...external.keys()] };
+export function resolveBalanceProvider(provider: string): BalanceProvider | undefined {
+  return providers.get(provider);
 }
 
-/** 按 id 查找定义：先内置再第三方，都找不到即不支持。 */
-export function matchBalanceProvider(provider: string): BalanceProvider | PluginProvider | undefined {
-  return BUILTIN_PROVIDERS.find((p) => p.id === provider) ?? external.get(provider);
+/**
+ * 当前可用的服务商目录；Cordis `list()` 与 `GET /balance/providers` 共用这一份。
+ * @returns 按注册顺序排列；没有注册时 `providers` 为空数组。
+ */
+export function listBalanceProviders(): BalanceCatalog {
+  return { providers: [...providers.values()].map((provider) => ({ id: provider.id, name: provider.name })) };
+}
+
+/**
+ * 清空注册，供测试隔离用例；内置由装配层重新 ensure。
+ * @internal
+ */
+export function resetBalanceProviders(): void {
+  providers.clear();
 }

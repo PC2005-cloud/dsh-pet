@@ -124,6 +124,10 @@ export function saveUserConfig(
   // 识别实现（全局）：只验形态，存在性由 hear 解析时判——配置校验拿不到运行时注册表
   const sp = o.speechProvider;
   if (sp !== undefined && !topFieldValid('speechProvider', sp)) return null;
+  // 余额服务商（全局，可空）：空串是有效值（= 跟随当前对话服务商），因此判 undefined 而不是真值，
+  // 与 environmentCity 同一口径——清空下拉必须能写回空串。
+  const bp = o.balanceProvider;
+  if (bp !== undefined && !topFieldValid('balanceProvider', bp)) return null;
   // 长期记忆（全局默认，整段）：与 physics 同一套语义——传了就整段校验后进白名单，
   // 没传则走下面的透传保留。provider 与 powercontext 三个子键都 trim 后落盘，请求体多带的键不写进用户层。
   const mem = o.memory;
@@ -217,6 +221,7 @@ export function saveUserConfig(
   if (vte !== undefined) outConfig.voiceTodoEnabled = vte;
   if (vne !== undefined) outConfig.voiceNotifyEnabled = vne;
   if (sp !== undefined) outConfig.speechProvider = sp;
+  if (bp !== undefined) outConfig.balanceProvider = bp;
   if (mem !== undefined) outConfig.memory = cleanMemory(mem as Record<string, unknown>);
   if (ec !== undefined) outConfig.environmentCity = String(ec).trim();
   if (te !== undefined) outConfig.trayEnabled = te;
@@ -250,6 +255,7 @@ export function saveUserConfig(
   if (vte !== undefined) bodyOwned.add('voiceTodoEnabled');
   if (vne !== undefined) bodyOwned.add('voiceNotifyEnabled');
   if (sp !== undefined) bodyOwned.add('speechProvider');
+  if (bp !== undefined) bodyOwned.add('balanceProvider');
   if (mem !== undefined) bodyOwned.add('memory');
   if (ec !== undefined) bodyOwned.add('environmentCity');
   if (te !== undefined) bodyOwned.add('trayEnabled');

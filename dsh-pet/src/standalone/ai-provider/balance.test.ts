@@ -2,10 +2,24 @@
  * 独立模式余额查询的契约测试：只钉住不联网的两条短路，真实取数由 host 半侧的 balance.test.ts 覆盖。
  *
  * 这样测试不依赖公网与真实账号，也不会因为服务商接口变动而红。
+ * 内置服务商由装配层登记（host/index.ts 的 ensure*），这里显式补上。
  */
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetBalanceProviders } from '../../host/balance/index.ts';
+import { ensureCommandCodeProvider } from '../../host/balance/providers/commandcode.ts';
+import { ensureDeepseekAccountProvider } from '../../host/balance/providers/deepseek-account.ts';
+import { ensureDeepseekOfficialProvider } from '../../host/balance/providers/deepseek-official.ts';
+import { ensureOpencodeGoProvider } from '../../host/balance/providers/opencode-go.ts';
 import { queryStandaloneBalance } from './balance.ts';
+
+beforeEach(() => {
+  resetBalanceProviders();
+  ensureOpencodeGoProvider();
+  ensureCommandCodeProvider();
+  ensureDeepseekOfficialProvider();
+  ensureDeepseekAccountProvider();
+});
 
 test('未选服务商：直接 unsupported，不解析密钥也不发请求', async () => {
   assert.deepEqual(await queryStandaloneBalance('', 'some-key'), {

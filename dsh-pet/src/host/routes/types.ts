@@ -7,6 +7,7 @@
  * @module dsh-pet/src/host/routes/types
  */
 import type { ChatMemoryMessage } from '../chat.ts';
+import type { BalanceCatalog } from '../balance/types.ts';
 import type { MemoryCatalog } from '../chat-memory-provider.ts';
 import type { ConfigPaths } from '../config.ts';
 import type { EnvironmentFacts } from '../environment.ts';
@@ -171,4 +172,6 @@ export interface PetRouteDeps {
   readonly speech: HearService;
   /** 长期记忆实现目录（配置项 `memoryProvider` 的取值来源）。 */
   readonly memory: { list: () => MemoryCatalog };
+  /** 余额服务商目录（配置项 `balanceProvider` 的取值来源）。 */
+  readonly balance: { list: () => BalanceCatalog };
 }

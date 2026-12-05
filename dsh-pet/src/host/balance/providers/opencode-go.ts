@@ -7,8 +7,12 @@
  *
  * @module dsh-pet/src/host/balance/providers/opencode-go
  */
-import { fetchWithRetry, num, str } from '../internal.ts';
+import { fetchWithRetry, num, QUERY_BUDGET_MS, str } from '../internal.ts';
+import { registerBalanceProvider, resolveBalanceProvider } from '../registry.ts';
 import type { BalanceProvider } from '../types.ts';
+
+/** OpenCode Go 的 id；配置项 `balanceProvider` 的取值之一。 */
+export const OPENCODE_GO_PROVIDER_ID = 'opencode-go';
 
 /** 各窗口满额度（USD）：滚动 12、周 30、月 60；接口不回传，属业务常量。 */
 const QUOTA_USD = {
@@ -22,8 +26,10 @@ const ROLLING_LABEL = '5h';
 
 /** OpenCode Go 的内置定义。 */
 export const opencodeGo: BalanceProvider = {
-  id: 'opencode-go',
+  id: OPENCODE_GO_PROVIDER_ID,
+  name: 'opencode Go',
   credential: { mode: 'ref', ref: 'OPENCODE_GO_API_KEY' },
+  timeoutMs: QUERY_BUDGET_MS,
   async fetch({ key, provider }) {
     const res = await fetchWithRetry('https://opencode.ai/zen/go/v1/usage', key);
     if (!res.ok) throw new Error('opencode usage HTTP ' + res.status);
@@ -54,3 +60,13 @@ export const opencodeGo: BalanceProvider = {
     };
   },
 };
+
+/**
+ * 确保内置实现在注册表里；重复调用无副作用（多次装配、热重载都会经过这里）。
+ *
+ * 已经注册过时直接返回，不去覆盖同 id 的另一份。
+ */
+export function ensureOpencodeGoProvider(): void {
+  if (resolveBalanceProvider(OPENCODE_GO_PROVIDER_ID)) return;
+  registerBalanceProvider(opencodeGo);
+}

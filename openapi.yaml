@@ -351,8 +351,9 @@ paths:
       operationId: refreshBalance
       summary: 立即刷新一次余额
       description: |
-        用**当前对话的服务商**（`ctx.agentDefaultModel.currentSelection()`）查一次余额，
-        并把结果写进 `sections.balance`。这是 `POST` 动作端点，**不返回余额数据**。
+        用**配置项 `main.balanceProvider` 指定的服务商**查一次余额，并把结果写进 `sections.balance`；
+        该配置为空（默认）时跟随当前对话的服务商（`ctx.agentDefaultModel.currentSelection()`）。
+        这是 `POST` 动作端点，**不返回余额数据**。可选的服务商见 `/balance/providers`。
 
         - 余额不可用时（服务商不支持 / 缺凭证 / 抓取失败）同样写入 S，
           以 `{ ok: false, reason, message }` 形式表达；此时本端点**依然返回 `ok: true`**，
@@ -388,6 +389,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OkResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/balance/providers:
+    get:
+      tags: [Action]
+      operationId: getBalanceProviders
+      summary: 列出可用的余额服务商
+      description: |
+        与配置项 `main.balanceProvider` 同源；内置服务商按登记顺序排在前面，第三方随后。
+        前端据此渲染选择器，不要硬编码 id。
+
+        「跟随当前对话服务商」是配置空值的语义，**不是**目录里的一项。
+      responses:
+        "200":
+          description: 服务商目录，按注册顺序。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, providers]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id:
+                          type: string
+                          description: provider id，如 `commandcode`；写进配置 `main.balanceProvider` 的就是它。
+                        name:
+                          type: string
+                          description: 展示名，用于选择器。
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 

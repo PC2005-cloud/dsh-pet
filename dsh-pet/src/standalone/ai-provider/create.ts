@@ -7,7 +7,7 @@
  */
 import { type StandaloneLogger } from '../context.ts';
 import { createAiConfig, type StandaloneAiSettings, type StandaloneAiPublicSettings } from '../ai-config.ts';
-import { BUILTIN_SERVICES, CUSTOM_SERVICE, builtinService, sameEndpoint } from '../services.ts';
+import { BUILTIN_SERVICES, CUSTOM_SERVICE, builtinService, sameEndpoint, serviceKeyName } from '../services.ts';
 import type {
   AiRuntime,
   AiStore,
@@ -129,7 +129,11 @@ export function createStandaloneAi(
     getSettings: () => withCatalog(store.publicSettings()),
     saveSettings: async (input) => withCatalog(await saveSettings(runtime, store, input)),
     isReady: () => runtime.ready(),
-    balanceAuth: () => ({ provider: store.current().service, apiKey: store.current().apiKey }),
+    balanceAuth: (provider?: string) => {
+      // 传了就以该服务为准：余额服务商可以与对话服务商不同，密钥也就得取那一栏。
+      const service = provider ?? store.current().service;
+      return { provider: service, apiKey: store.current().keys[serviceKeyName(service)] };
+    },
     deepseekKey: () => store.current().deepseekApiKey,
     testConnection: (input) =>
       runtime.disposed

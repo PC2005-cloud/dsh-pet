@@ -9,7 +9,11 @@
  */
 import { deepseekFullBalance, deepseekPricingTier } from '../deepseek-common.ts';
 import { money, obj, sumMoney } from '../internal.ts';
+import { registerBalanceProvider, resolveBalanceProvider } from '../registry.ts';
 import type { AccountBalanceSnapshot, BalanceProvider, BalanceSuccess } from '../types.ts';
+
+/** DSH 账号路由的 id；配置项 `balanceProvider` 的取值之一。 */
+export const DEEPSEEK_ACCOUNT_PROVIDER_ID = 'deepseek-account';
 
 /**
  * 账号余额快照 → 成功结果（纯函数，测试可直接喂真实结构）。
@@ -75,7 +79,8 @@ export function parseAccountBalance(
 
 /** DSH 账号路由的内置定义。 */
 export const deepseekAccount: BalanceProvider = {
-  id: 'deepseek-account',
+  id: DEEPSEEK_ACCOUNT_PROVIDER_ID,
+  name: 'DSH 账号',
   credential: { mode: 'none' },
   async fetch({ provider, resolveAccount }) {
     // 上游已保证 none 路由的 resolveAccount 在场；此处只在不变量被破坏时触发。
@@ -83,3 +88,13 @@ export const deepseekAccount: BalanceProvider = {
     return parseAccountBalance(await resolveAccount(), provider);
   },
 };
+
+/**
+ * 确保内置实现在注册表里；重复调用无副作用（多次装配、热重载都会经过这里）。
+ *
+ * 已经注册过时直接返回，不去覆盖同 id 的另一份。
+ */
+export function ensureDeepseekAccountProvider(): void {
+  if (resolveBalanceProvider(DEEPSEEK_ACCOUNT_PROVIDER_ID)) return;
+  registerBalanceProvider(deepseekAccount);
+}
