@@ -1,15 +1,16 @@
 /**
  * 对话图片的压缩与编码：把一张文件或一块画布压进宿主可接受的预算，产出可发送的 base64。
  * 纯计算（尺寸换算、字节反推）与 DOM（解码、canvas）分开，前者可单测。
- * 预算依据：宿主按 1 MiB 请求体拒绝，base64 膨胀 4/3，所以解码后上限取 640 KiB。
+ * 预算依据：宿主单张图片上限 5 MiB（对应 base64 上限 7,000,000 字符），请求体上限 10 MiB；
+ * 原图在预算内就不重编码，超出才缩到长边上限、按质量阶梯压。
  * 解码与 base64 编码两个小件（{@link loadImage}、{@link bytesToBase64}）也供设置页的头像上传感复用——
  * 头像的预算与质量阶梯不同，但「怎么把文件读成图、怎么读成规范 base64」只有这一份实现。
  * @module dsh-pet/src/shared/chat/encode
  */
 import { type PetImageMediaType, imageMediaTypeOf } from './image-pick.ts';
 
-/** 单张图片的字节上限（解码后）。 */
-export const IMAGE_MAX_BYTES = 640 * 1024;
+/** 单张图片的字节上限（解码后）：与宿主 5 MiB 的图片上限对齐，超出才缩边重编码。 */
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** 长边上限：再大对"看清报错文字"没有收益，只会挤占请求体。 */
 export const IMAGE_MAX_SIDE = 2048;
 /** 质量阶梯：从高到低，第一档进预算就停。 */

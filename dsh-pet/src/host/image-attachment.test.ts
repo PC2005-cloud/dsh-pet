@@ -70,7 +70,7 @@ describe('parseImageAttachment', () => {
   });
 
   test('超出字符上限 → 拒绝且提示压缩', () => {
-    const parsed = parseImageAttachment({ mediaType: 'image/png', data: 'A'.repeat(900_001) });
+    const parsed = parseImageAttachment({ mediaType: 'image/png', data: 'A'.repeat(7_000_001) });
     assert.equal(parsed.ok, false);
     assert.match(parsed.ok ? '' : parsed.message, /过长/);
   });

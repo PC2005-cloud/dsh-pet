@@ -43,9 +43,9 @@ describe('预算不变量', () => {
     }
   });
 
-  test('640 KiB 换成 base64 后仍在宿主 900000 字符上限内', () => {
-    // 宿主侧 MAX_BASE64_CHARS = 900_000，这里用 4/3 膨胀后比较，留出 JSON 结构余量
+  test('5 MiB 换成 base64 后仍在宿主 7000000 字符上限内', () => {
+    // 宿主侧 MAX_BASE64_CHARS = 7_000_000（5 MiB 解码后），这里用 4/3 膨胀后比较
     const base64Chars = Math.ceil(IMAGE_MAX_BYTES / 3) * 4;
-    assert.ok(base64Chars < 900_000, String(base64Chars));
+    assert.ok(base64Chars < 7_000_000, String(base64Chars));
   });
 });
