@@ -18,6 +18,12 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 /** 蒲福风级 0–12 级的风速区间中值（km/h）；表外的级别按 12 级兜底。 */
 const WIND_KPH_BY_LEVEL: readonly number[] = [0.5, 3, 8.5, 15.5, 24.5, 34.5, 44.5, 55.5, 68, 81, 94, 108, 118];
 
+/** 中文蒲福风级名 → 级数；UAPI 带 city 查询时 wind_power 返回中文（微风/和风/…），不是数字。 */
+const WIND_LEVEL_CN: Readonly<Record<string, number>> = {
+  无风: 0, 软风: 1, 轻风: 2, 微风: 3, 和风: 4, 清风: 5, 强风: 6,
+  疾风: 7, 大风: 8, 烈风: 9, 狂风: 10, 暴风: 11, 飓风: 12,
+};
+
 /**
  * UAPI 图标码 → 既有 WMO 码；前端那 27 个图标按 WMO 画，所以换算在宿主完成。
  *
@@ -185,12 +191,36 @@ function toEnvironment(body: Record<string, unknown>, nowMs: number): UapiEnviro
   };
 }
 
-/** 风级文本（「2级」/「Level 3」）→ 风速（km/h 区间中值）；认不出时 0。 */
+/** 蒲福级数（可带小数，如范围中值 4.5）→ km/h，区间线性插值并夹在表内。 */
+function windLevelToKph(level: number): number {
+  if (!Number.isFinite(level)) return 0;
+  const clamped = Math.max(0, Math.min(level, WIND_KPH_BY_LEVEL.length - 1));
+  const lo = Math.floor(clamped);
+  const hi = Math.ceil(clamped);
+  if (lo === hi) return WIND_KPH_BY_LEVEL[lo] ?? 0;
+  const a = WIND_KPH_BY_LEVEL[lo] ?? 0;
+  const b = WIND_KPH_BY_LEVEL[hi] ?? 0;
+  return a + (b - a) * (clamped - lo);
+}
+
+/**
+ * 风级文本 → 风速（km/h）。兼容 UAPI 的四种真实写法：
+ * 「2级」/「Level 3」（数字级数）、「4-5」/「3-4级」（范围取中值）、
+ * 「微风」/「和风」（中文蒲福名）、「东南风微风」（带风向前缀）。
+ * 认不出时 0。
+ */
 function windKphOf(text: string | undefined): number {
-  const level = text === undefined ? undefined : /(\d+)/.exec(text);
-  if (level === undefined || level === null) return 0;
-  const index = Math.min(Number(level[1]), WIND_KPH_BY_LEVEL.length - 1);
-  return WIND_KPH_BY_LEVEL[index] ?? 0;
+  if (text === undefined || text.trim() === '') return 0;
+  const s = text.trim();
+  const nums = [...s.matchAll(/\d+/g)].map((m) => Number(m[0])).filter(Number.isFinite);
+  if (nums.length > 0) {
+    const level = nums.length >= 2 ? (Math.min(...nums) + Math.max(...nums)) / 2 : nums[0];
+    return windLevelToKph(level);
+  }
+  for (const [name, level] of Object.entries(WIND_LEVEL_CN)) {
+    if (s.includes(name)) return windLevelToKph(level);
+  }
+  return 0;
 }
 
 /** 图标码 → WMO 码；表外一律按「阴」。 */
