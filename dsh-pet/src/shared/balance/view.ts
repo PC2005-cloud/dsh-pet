@@ -11,6 +11,48 @@ import { HANDLERS } from './handlers/index.ts';
 import type { BalanceBubbleRow, BalanceState, BalanceUnavailable, CustomNode } from './types.ts';
 
 /**
+ * 余额气泡的渠道显示名。id → 中文/通用名，缺项回落到 id 本身。
+ * 内置四家 + get-it-for-free 桥接的 19 家在这里都能对上号；新增渠道没登记时仍显示 id，不会空。
+ */
+const PROVIDER_LABELS: Record<string, string> = {
+  'opencode-go': 'opencode Go',
+  commandcode: 'commandcode',
+  'deepseek-official': 'DeepSeek 官方',
+  'deepseek-account': 'DSH 账号',
+  'meoo-web': '秒悟 · 网页版',
+  qwenwork: '千问办公',
+  doubao: '豆包',
+  mimo: 'MiMo',
+  workbuddy: 'WorkBuddy',
+  'workbuddy-global': 'WorkBuddy Global',
+  trae: 'TRAE',
+  codearts: 'CodeArts',
+  buddy: 'CodeBuddy',
+  lobsterai: 'LobsterAI',
+  qoder: 'Qoder',
+  qodercn: 'Qoder CN',
+  cline: 'Cline',
+  loomy: 'Loomy',
+  raccoon: 'Raccoon',
+  minimax: 'MiniMax',
+  zcode: 'ZCode',
+  gemini: 'Gemini',
+  opencode: 'OpenCode',
+};
+
+function providerLabel(id: string): string {
+  return PROVIDER_LABELS[id] || id || '未知渠道';
+}
+
+/** 成功态气泡末尾补一行渠道名；custom 走节点树不在此列，已带渠道行则不重复补。 */
+function withProvider(rows: BalanceBubbleRow[], provider: string): BalanceBubbleRow[] {
+  // custom 形态走节点树，行数据通道返回空；保持 [] 契约，不往里塞渠道行。
+  if (rows.length === 0) return rows;
+  if (rows.some((r) => r.role === 'sub' && r.text.startsWith('渠道：'))) return rows;
+  return [...rows, { role: 'sub', text: '渠道：' + providerLabel(provider) }];
+}
+
+/**
  * 不可用状态的气泡行：显式给出原因，绝不伪造数字。
  *
  * 次要行为空的会被剔除——空 div 在气泡里会白占一行高度。
@@ -43,7 +85,7 @@ function unavailableRows(state: BalanceUnavailable): BalanceBubbleRow[] {
  */
 export function balanceBubbleView(state: BalanceState): BalanceBubbleRow[] {
   if (!state.ok) return unavailableRows(state);
-  return HANDLERS[state.shape].rows(state);
+  return withProvider(HANDLERS[state.shape].rows(state), state.provider);
 }
 
 /**
@@ -55,7 +97,7 @@ export function balanceBubbleView(state: BalanceState): BalanceBubbleRow[] {
 export function balanceDetailView(state: BalanceState): BalanceBubbleRow[] {
   if (!state.ok) return unavailableRows(state);
   const handler = HANDLERS[state.shape];
-  return handler.detail ? handler.detail(state) : handler.rows(state);
+  return withProvider(handler.detail ? handler.detail(state) : handler.rows(state), state.provider);
 }
 
 /**
@@ -79,9 +121,9 @@ export function balancePageCount(state: BalanceState): number {
 export function balancePageView(state: BalanceState, page: number): BalanceBubbleRow[] {
   if (!state.ok) return unavailableRows(state);
   const handler = HANDLERS[state.shape];
-  if (state.shape !== 'windows' || page <= 0) return handler.rows(state);
+  if (state.shape !== 'windows' || page <= 0) return withProvider(handler.rows(state), state.provider);
   if (page === 1 || !state.usage) return balanceDetailView(state);
-  return handler.usage?.(state) ?? balanceDetailView(state);
+  return withProvider(handler.usage?.(state) ?? handler.rows(state), state.provider);
 }
 
 // 自定义气泡（custom 形态）走节点树这条并行通道：行数据由插件定好长什么样，只填文案；

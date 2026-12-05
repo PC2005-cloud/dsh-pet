@@ -75,6 +75,34 @@ describe('fetchUapiWeather —— 字段换算', () => {
     assert.equal(hit?.weather.windKph, 3);
   });
 
+  test('中文蒲福风级名也能认：「微风」→ 15.5 km/h（带 city 查询时 UAPI 返回中文）', async () => {
+    resetUapiCache();
+    const fake = fakeFetch([() => json({ ...UAPI_OK, wind_power: '微风' })]);
+    const hit = await fetchUapiWeather({ fetchImpl: fake.impl, sleep: NO_SLEEP, now: () => NOW_MS });
+    assert.equal(hit?.weather.windKph, 15.5);
+  });
+
+  test('带风向前缀的中文写法也能认：「东南风微风」→ 15.5 km/h', async () => {
+    resetUapiCache();
+    const fake = fakeFetch([() => json({ ...UAPI_OK, wind_power: '东南风微风' })]);
+    const hit = await fetchUapiWeather({ fetchImpl: fake.impl, sleep: NO_SLEEP, now: () => NOW_MS });
+    assert.equal(hit?.weather.windKph, 15.5);
+  });
+
+  test('范围写法取中值并线性插值：「4-5」→ 29.5 km/h', async () => {
+    resetUapiCache();
+    const fake = fakeFetch([() => json({ ...UAPI_OK, wind_power: '4-5' })]);
+    const hit = await fetchUapiWeather({ fetchImpl: fake.impl, sleep: NO_SLEEP, now: () => NOW_MS });
+    assert.equal(hit?.weather.windKph, 29.5);
+  });
+
+  test('范围写法带「级」后缀：「3-4级」→ 20 km/h', async () => {
+    resetUapiCache();
+    const fake = fakeFetch([() => json({ ...UAPI_OK, wind_power: '3-4级' })]);
+    const hit = await fetchUapiWeather({ fetchImpl: fake.impl, sleep: NO_SLEEP, now: () => NOW_MS });
+    assert.equal(hit?.weather.windKph, 20);
+  });
+
   test('图标码映射成既有 WMO 码：305（小雨）→ 61；未知码回落成 3（阴）', async () => {
     resetUapiCache();
     const fake = fakeFetch([() => json(UAPI_OK)]);

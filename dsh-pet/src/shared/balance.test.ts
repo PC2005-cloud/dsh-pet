@@ -119,7 +119,10 @@ describe('balanceBubbleView —— 不可用状态必须给出可读的文字说
       shape: 'money',
       wallets: [{ currency: 'CNY', total: '8.79', granted: '0.00', toppedUp: '8.79' }],
     });
-    assert.deepEqual(rows, [{ role: 'label', text: '余额 ¥8.79' }]);
+    assert.deepEqual(rows, [
+      { role: 'label', text: '余额 ¥8.79' },
+      { role: 'sub', text: '渠道：some-wallet' },
+    ]);
   });
 
   test('windows：滚动窗展示名由数据带出，缺省回落 5h', () => {
@@ -584,7 +587,10 @@ describe('points 形态 —— 积分/点数余额（非货币）', () => {
         ok: true,
         points: { unit: '积分', total: '800', full: '1000' },
       }),
-      [{ role: 'label', text: '余额 800 积分' }],
+      [
+        { role: 'label', text: '余额 800 积分' },
+        { role: 'sub', text: '渠道：local-gateway' },
+      ],
     );
     // 单位换了也不会退化成 ¥
     assert.deepEqual(
@@ -594,7 +600,10 @@ describe('points 形态 —— 积分/点数余额（非货币）', () => {
         ok: true,
         points: { unit: '点数', total: '12' },
       }),
-      [{ role: 'label', text: '余额 12 点数' }],
+      [
+        { role: 'label', text: '余额 12 点数' },
+        { role: 'sub', text: '渠道：local-gateway' },
+      ],
     );
   });
 
