@@ -23,6 +23,7 @@ import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
+import { registerPetLaunchTools } from './plugin/pet-launch.ts';
 import {
   DEEPSEEK_OFFICIAL_PROVIDER_ID,
   ensureDeepseekOfficialProvider,
@@ -287,7 +288,7 @@ export function apply(ctx: any): void {
     stopHelper,
     stopWorkStatusFlush,
   });
-
+  registerPetLaunchTools(deps);
   // 路由就绪后拉起桌面 Helper（Electron 缺失时仅告警，不影响 DSH 与浏览器 overlay）
   startHelper();
 }
