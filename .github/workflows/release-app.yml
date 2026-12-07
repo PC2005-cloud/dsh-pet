@@ -1,5 +1,5 @@
 # ============================================================================
-# 桌宠应用发版流水线（Windows x64 / Linux x64）
+# 桌宠应用发版流水线（Windows x64 / Linux x64 / macOS arm64）
 #
 # 职责只有一件事：**构建，并把压缩包挂到「该 tag 已经存在的 Release」上**。
 # 更新日志由人写（在 GitHub 网页上发布 Release 时填），本流水线不创建 Release、
@@ -10,14 +10,16 @@
 #   ① push tag v*        —— 推 v0.3.9 / 或在网页发布带新 tag 的 Release 时触发
 #   ② workflow_dispatch  —— 手动输入 tag，重跑构建并重挂资产（检出该 tag 的代码）
 #
-# 产物（两个 job 各出一份，固定名）：
+# 产物（三个 job 各出一份，固定名）：
 #   dsh-pet-win-x64.zip         内含 dsh-pet-<版本>-win-x64/ 目录，解压后双击 dsh-pet.exe
 #   dsh-pet-linux-x64.tar.gz    内含 dsh-pet-<版本>-linux-x64/ 目录，解压后跑 ./dsh-pet.sh
+#   dsh-pet-mac-arm64.zip       内含 dsh-pet-<版本>-mac-arm64/dsh-pet.app，解压后双击打开
 #   固定名是为了让 releases/latest/download/<资产名> 这条永久链接成立。
 #   Linux 必须用 tar.gz 而不是 zip：zip 不保留 Unix 权限位，解压后可执行文件丢掉 +x。
+#   macOS 必须用 ditto 压 zip：普通 zip 会拆坏 .app 的签名和资源叉。
 #
 # 前置：该 tag 的 Release 必须已经存在，否则「确认 Release」步会失败并给出提示。
-# 权限：只需要内置 GITHUB_TOKEN 的 contents: write，不需要配置任何 secret。
+# 权限：contents: write 覆盖创建 Release 与上传、覆盖资产；不需要配置任何 secret。
 # ============================================================================
 
 name: release-app
@@ -32,6 +34,7 @@ on:
         required: true
         type: string
 
+# contents: write：创建 Release，并上传或覆盖 Release 资产。
 permissions:
   contents: write
 
@@ -281,5 +284,125 @@ jobs:
         run: |
           out="$GITHUB_WORKSPACE/dsh-pet-linux-x64.tar.gz"
           if [ ! -f "$out" ]; then echo "找不到待上传的 tar.gz：$out" >&2; exit 1; fi
+          echo "上传 $out → release $TAG"
+          gh release upload "$TAG" "$out" --clobber
+
+  # macOS 与另外两端同构。runner 是 Apple Silicon，只出 arm64。
+  # 压缩必须用 ditto：普通 zip 会拆坏 .app 的临时签名和资源叉，解压后系统拒绝打开。
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dsh-pet
+
+    steps:
+      - name: 检出目标 tag 的代码
+        uses: actions/checkout@v4
+        with:
+          # 手动重跑旧版本时也要拿到那版代码，不能用 main
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 校验版本一致性
+        run: |
+          if [[ "$TAG" != v* ]]; then
+            echo "tag 必须以 v 开头，收到：$TAG" >&2
+            exit 1
+          fi
+          # 测试标签：v<version>-test / v<version>-test.N —— 只用于联调流水线，只校验基础版本，
+          # 不要求等于 package.json（与 Windows / Linux job 同一规则）。
+          base=$(printf '%s' "$TAG" | sed -E 's/-test(\.[0-9]+)?$//')
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$base" ]; then
+            echo "tag $TAG 的基础版本（$base）与 package.json 的 version（v$version）不一致：先对齐版本号再打 tag。" >&2
+            exit 1
+          fi
+          if [ "$base" != "$TAG" ]; then echo "测试标签：$TAG（基础版本 $base 一致）"; else echo "版本一致：$TAG"; fi
+
+      - name: 构建 lib（四个入口）
+        run: pnpm run bundle
+
+      # 同 Windows job：shared-core.js 被 .gitignore 排除、不入库，只跑 bundle 会缺它。
+      - name: 构建桌面共享核心（shared-core）
+        run: pnpm run build:desktop-core
+
+      - name: 类型检查
+        run: pnpm run typecheck
+
+      - name: 脚本测试
+        run: npm run test:scripts
+
+      - name: 打包解包目录（CI 无本机 Electron，允许下载）
+        env:
+          DSH_PET_ALLOW_ELECTRON_DOWNLOAD: "1"
+        run: |
+          if [ "$(uname -m)" != "arm64" ]; then
+            echo "macOS 发版 runner 应为 arm64，当前是 $(uname -m)" >&2
+            exit 1
+          fi
+          npm run dist
+
+      - name: 压缩为固定名 zip
+        run: |
+          version=$(node -p "require('./package.json').version")
+          inner="dsh-pet-$version-mac-arm64"
+          out="$GITHUB_WORKSPACE/dsh-pet-mac-arm64.zip"
+          stage="$GITHUB_WORKSPACE/stage"
+          app="dist-app/mac-arm64/dsh-pet.app"
+
+          if [ ! -d "$app" ]; then echo "找不到 $app" >&2; exit 1; fi
+          rm -rf "$stage"
+          mkdir -p "$stage/$inner"
+          cp -a "$app" "$stage/$inner/"
+          # ditto 保留 .app 的签名、资源叉与权限位
+          ditto -c -k --sequesterRsrc --keepParent "$stage/$inner" "$out"
+
+          size=$(( $(stat -f %z "$out") / 1024 / 1024 ))
+          echo "zip: $out（${size} MB）"
+          if [ "$size" -lt 50 ]; then echo "zip 体积异常（${size} MB），疑似打包缺失" >&2; exit 1; fi
+          unzip -l "$out" | grep -q "$inner/dsh-pet.app/Contents/MacOS/dsh-pet" || { echo "包里缺 dsh-pet.app 主程序" >&2; exit 1; }
+
+      - name: 上传构建产物（发布失败也能下载排查）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-pet-mac-arm64
+          path: dsh-pet-mac-arm64.zip
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: 确认该 tag 的 Release 已存在
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 网页发布 Release 时 GitHub 会同时创建 tag，CI 启动比 Release 落库晚几秒：
+          # 最多重试 6 次、每次 10 秒，吃掉这个竞态。
+          for i in 1 2 3 4 5 6; do
+            if gh release view "$TAG" >/dev/null 2>&1; then echo "release $TAG 已就绪"; exit 0; fi
+            echo "尚未发现 release $TAG（第 $i 次），10 秒后重试…"
+            sleep 10
+          done
+          echo "找不到 tag $TAG 的 Release。请先在 GitHub 上发布该版本的 Release（写更新日志），再手动重跑本流水线。" >&2
+          exit 1
+
+      - name: 挂载资产（只传文件，不改更新日志）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$GITHUB_WORKSPACE/dsh-pet-mac-arm64.zip"
+          if [ ! -f "$out" ]; then echo "找不到待上传的 zip：$out" >&2; exit 1; fi
           echo "上传 $out → release $TAG"
           gh release upload "$TAG" "$out" --clobber
