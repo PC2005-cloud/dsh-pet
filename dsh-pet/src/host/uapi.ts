@@ -18,6 +18,23 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 /** 蒲福风级 0–12 级的风速区间中值（km/h）；表外的级别按 12 级兜底。 */
 const WIND_KPH_BY_LEVEL: readonly number[] = [0.5, 3, 8.5, 15.5, 24.5, 34.5, 44.5, 55.5, 68, 81, 94, 108, 118];
 
+/** 国标风名 → 蒲福级数；上游会返回「微风」这类纯中文写法。 */
+const WIND_LEVEL_BY_NAME: ReadonlyMap<string, number> = new Map([
+  ['无风', 0],
+  ['软风', 1],
+  ['轻风', 2],
+  ['微风', 3],
+  ['和风', 4],
+  ['清风', 5],
+  ['强风', 6],
+  ['疾风', 7],
+  ['大风', 8],
+  ['烈风', 9],
+  ['狂风', 10],
+  ['暴风', 11],
+  ['飓风', 12],
+]);
+
 /**
  * UAPI 图标码 → 既有 WMO 码；前端那 27 个图标按 WMO 画，所以换算在宿主完成。
  *
@@ -185,12 +202,29 @@ function toEnvironment(body: Record<string, unknown>, nowMs: number): UapiEnviro
   };
 }
 
-/** 风级文本（「2级」/「Level 3」）→ 风速（km/h 区间中值）；认不出时 0。 */
+/**
+ * 风级文本 → 风速（km/h）。
+ *
+ * 上游三种写法：国标风名（「微风」）、数字级（「2级」「Level 1」）、区间（「4-5」）。
+ * @param text - 上游 wind_power；缺失或空白按认不出处理。
+ * @returns 0–118；认不出时为 0（「无风」走 0.5，两者不混）。
+ */
 function windKphOf(text: string | undefined): number {
-  const level = text === undefined ? undefined : /(\d+)/.exec(text);
-  if (level === undefined || level === null) return 0;
-  const index = Math.min(Number(level[1]), WIND_KPH_BY_LEVEL.length - 1);
-  return WIND_KPH_BY_LEVEL[index] ?? 0;
+  const raw = text?.trim() ?? '';
+  if (raw === '') return 0;
+  const named = WIND_LEVEL_BY_NAME.get(raw);
+  if (named !== undefined) return WIND_KPH_BY_LEVEL[named] ?? 0;
+  const range = /(\d+)\s*[-~～至到]\s*(\d+)/.exec(raw);
+  if (range !== null) {
+    return (kphOfLevel(Number(range[1])) + kphOfLevel(Number(range[2]))) / 2;
+  }
+  const single = /(\d+)/.exec(raw);
+  return single === null ? 0 : kphOfLevel(Number(single[1]));
+}
+
+/** 级数 → 风速；越界按 0–12 夹取。 */
+function kphOfLevel(level: number): number {
+  return WIND_KPH_BY_LEVEL[Math.min(Math.max(level, 0), WIND_KPH_BY_LEVEL.length - 1)] ?? 0;
 }
 
 /** 图标码 → WMO 码；表外一律按「阴」。 */
