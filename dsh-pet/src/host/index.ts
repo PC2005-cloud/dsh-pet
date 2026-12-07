@@ -121,7 +121,7 @@ export function apply(ctx: any): void {
     // 惰性取用：handlePetRoute 在下方装配，Helper 只在启动/收请求时才真正调用它
     getHandlePetRoute: () => httpRoute.handlePetRoute,
   });
-  const { startHelper, stopHelper, markDisposed } = desktopHelper;
+  const { startHelper, stopHelperAndWait, markDisposed } = desktopHelper;
 
   // 内置余额服务商与第三方走同一条注册路径：先登记，查询与目录才解析得到。
   // 登记顺序即 `GET /balance/providers` 的展示顺序，内置因此排在第三方前面。
@@ -284,7 +284,7 @@ export function apply(ctx: any): void {
     playback,
     state,
     stopDownloadSlotTimer,
-    stopHelper,
+    stopHelperAndWait,
     stopWorkStatusFlush,
   });
 

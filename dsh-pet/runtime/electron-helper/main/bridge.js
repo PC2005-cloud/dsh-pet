@@ -8,7 +8,19 @@
  */
 
 const fsPromises = require('node:fs/promises');
+const { timingSafeEqual } = require('node:crypto');
 const { parseRange } = require('../range.js');
+
+/** 先回 200 再退出：给连接收尾的时间，避免宿主把「进程先死」看成 ECONNRESET。 */
+const QUIT_FLUSH_DELAY_MS = 20;
+
+/** 定长比较：避免按字符提前返回泄露令牌前缀（本机回环也照做）。 */
+function tokenMatches(header, expected) {
+  if (!expected) return false;
+  const got = Buffer.from(String(header ?? ''), 'utf8');
+  const want = Buffer.from(expected, 'utf8');
+  return got.length === want.length && timingSafeEqual(got, want);
+}
 
 /**
  * 造 bridge 通道。
@@ -58,7 +70,7 @@ function createBridge({ isBridge, prefix, origin, token, callbackToken, onQuit }
       // （否则 Windows 通知区会留下「鼠标划过才消失」的幽灵图标，重启几次就多几个）。
       // 令牌不匹配一律 403：本机任何进程都能连 127.0.0.1，不能让它们随手关掉桌宠。
       if (req.method === 'POST' && req.url === '/quit') {
-        if (!callbackToken || req.headers['x-dsh-pet-helper-token'] !== callbackToken) {
+        if (!tokenMatches(req.headers['x-dsh-pet-helper-token'], callbackToken)) {
           res.writeHead(403, { 'content-type': 'text/plain' });
           res.end('dsh-pet: forbidden');
           return;
@@ -66,7 +78,9 @@ function createBridge({ isBridge, prefix, origin, token, callbackToken, onQuit }
         // 先回 200 再退：宿主在等这个状态码，进程先死会让它看到 ECONNRESET
         res.writeHead(200, { 'content-type': 'text/plain' });
         res.end('ok');
-        if (typeof onQuit === 'function') setTimeout(() => onQuit(), 20);
+        // 受理了才打：这一行是「请退到了没有」的唯一证据；403 不打，避免误调刷屏
+        console.error('[dsh-pet-desktop-helper] quit requested, exiting');
+        if (typeof onQuit === 'function') setTimeout(() => onQuit(), QUIT_FLUSH_DELAY_MS);
         return;
       }
       if (req.method !== 'POST' || req.url !== '/respond') {

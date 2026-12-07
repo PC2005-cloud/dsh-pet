@@ -24,6 +24,7 @@ export function createDesktopHelper(deps: DesktopHelperDeps) {
   return {
     startHelper: spawn.startHelper,
     stopHelper: spawn.stopHelper,
+    stopHelperAndWait: spawn.stopHelperAndWait,
     requestRestart: sync.requestRestart,
     assetRootFor: spawn.assetRootFor,
     userRootFor: spawn.userRootFor,

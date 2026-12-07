@@ -182,3 +182,26 @@ export function waitForChildExit(
     child.once('exit', done);
   });
 }
+
+/**
+ * 等子进程在 timeoutMs 内退出；到点仍未退出就 resolve，由调用方决定下一步。
+ *
+ * 与 {@link waitForChildExit} 的差别：不调用 onTimeout、不再追加 SIGKILL 宽限——
+ * 「请退后等它自己退」只需要一个普通超时，借用为强制终止设计的等待会白多等 1s。
+ */
+export function waitChildExitWithin(
+  child: import('node:child_process').ChildProcess,
+  timeoutMs: number,
+): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      child.removeListener('exit', done);
+      resolve();
+    };
+    const timer = setTimeout(done, Math.max(0, timeoutMs));
+    timer.unref?.();
+    child.once('exit', done);
+  });
+}

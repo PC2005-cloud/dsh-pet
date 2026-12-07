@@ -254,14 +254,8 @@ const tray = createTray({
 });
 
 // 与 before-quit / exitForDeadHost 共用：托盘图标必须显式销毁，进程一死它不会自己从通知区消失。
-destroyTrayIcon = () => {
-  if (!tray.exists()) return;
-  try {
-    tray.destroy();
-  } catch (e) {
-    console.error('[dsh-pet-desktop-helper] tray destroy failed:', String(e && e.message ? e.message : e));
-  }
-};
+// tray.destroy() 自身已判空、兜错并置 null，这里只补「tray 还没建好」的空函数占位。
+destroyTrayIcon = tray.destroy;
 
 /**
  * 应用模式的重建钩子：同进程里没有「重启 helper 进程」这条路，宿主改完显示位置会调它——

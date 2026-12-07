@@ -20,12 +20,13 @@ export type LifecycleInput = {
   Pick<HostSetup, 'playback'> &
   Pick<HostSetup, 'state'> &
   Pick<DownloadReport, 'stopDownloadSlotTimer'> &
-  Pick<DesktopHelper, 'stopHelper'> &
+  Pick<DesktopHelper, 'stopHelperAndWait'> &
   Pick<WorkStatusBridge, 'stopWorkStatusFlush'>;
 
 /** 注册卸载清理；返回的清理函数由 ctx.effect 收集。 */
 export function registerLifecycle(deps: LifecycleInput): void {
-  const { ctx, lock, markDisposed, playback, state, stopDownloadSlotTimer, stopHelper, stopWorkStatusFlush } = deps;
+  const { ctx, lock, markDisposed, playback, state, stopDownloadSlotTimer, stopHelperAndWait, stopWorkStatusFlush } =
+    deps;
   // 随插件生命周期清理：桌面 Helper 回收（异步下载完成后不再拉起）+ 结束所有挂起的等待
   // （回执与 /state 长轮询不结束的话，插件重载会留下一批悬挂响应，各自要等到超时才收尾）。
   ctx.effect(() => () => {
@@ -39,6 +40,7 @@ export function registerLifecycle(deps: LifecycleInput): void {
     lock.releaseAll();
     playback.cancelAll();
     state.cancelAll();
-    stopHelper('dsh-host-stop');
+    // 返回 Promise：卸载时 Cordis 会等它退完再移除插件，托盘图标才有机会被 before-quit 销毁
+    return stopHelperAndWait('dsh-host-stop');
   });
 }

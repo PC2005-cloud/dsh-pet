@@ -12,6 +12,13 @@ import { HELPER_QUIT_PATH, HELPER_QUIT_REQUEST_MS, HELPER_QUIT_WAIT_MS, quitUrlO
 
 const require = createRequire(import.meta.url);
 
+/** 轮询等待条件成立；超时即失败（不用固定 sleep 等 20ms 的退出定时器）。 */
+async function waitUntil(check: () => boolean, timeoutMs = 1000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!check() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(check(), `条件应在 ${timeoutMs}ms 内成立`);
+}
+
 /** 造一个记录调用、返回指定状态的 fetch 替身。 */
 function makeFetch(status: number, onCall?: (url: string, init: RequestInit) => void): typeof fetch {
   return (async (url: string | URL | Request, init?: RequestInit) => {
@@ -139,7 +146,7 @@ describe('runtime bridge /quit 端点 —— 真起回调服务器验证令牌�
     try {
       const resp = await fetch(url, { method: 'POST', headers: { 'x-dsh-pet-helper-token': 'secret-token' } });
       assert.equal(resp.status, 200);
-      await new Promise((r) => setTimeout(r, 80)); // onQuit 故意延后 20ms：先回 200 再退
+      await waitUntil(() => quits() === 1);
       assert.equal(quits(), 1);
     } finally {
       stop();
@@ -151,7 +158,7 @@ describe('runtime bridge /quit 端点 —— 真起回调服务器验证令牌�
     try {
       const resp = await fetch(url, { method: 'POST', headers: { 'x-dsh-pet-helper-token': 'wrong' } });
       assert.equal(resp.status, 403);
-      await new Promise((r) => setTimeout(r, 80));
+      // 403 分支在 onQuit 之前就 return：响应已回，说明它不可能再被调用
       assert.equal(quits(), 0);
     } finally {
       stop();
