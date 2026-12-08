@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 
 import { handleTodoRoutes } from './todos.ts';
 import { TodoStore } from '../todo/store.ts';
+import { NoteStore } from '../note/store.ts';
 import { TODO_BODY_MAX_BYTES } from '../todo/types.ts';
 import type { RouteResult } from '../http.ts';
 import type { PetRouteDeps } from './types.ts';
@@ -24,9 +25,12 @@ let file = '';
 let caseSeq = 0;
 let clock = 1_000_000;
 let store: TodoStore;
+/** GET 要拿它补 noteCount、DELETE 要拿它解绑关联笔记；本领域只做旁路读取。 */
+let noteStore: NoteStore;
 
-/** 路由只读 deps.todos 与 deps.log：其余字段不参与本领域，测试里不构造。 */
-const deps = (): PetRouteDeps => ({ todos: store, log: { warn: () => undefined } }) as unknown as PetRouteDeps;
+/** 路由只读 deps.todos / deps.notes / deps.log：其余字段不参与本领域，测试里不构造。 */
+const deps = (): PetRouteDeps =>
+  ({ todos: store, notes: noteStore, log: { warn: () => undefined } }) as unknown as PetRouteDeps;
 
 /** 调一次处理器；rest 已去掉前缀。 */
 function call(method: string, rest: string, body?: string): Promise<RouteResult | undefined> {
@@ -49,6 +53,11 @@ beforeEach(() => {
   caseSeq += 1;
   file = join(dir, `todos-${caseSeq}.json`);
   store = new TodoStore({ file, log: { warn: () => undefined }, now: () => clock });
+  noteStore = new NoteStore({
+    file: join(dir, `notes-${caseSeq}.json`),
+    log: { warn: () => undefined },
+    now: () => clock,
+  });
 });
 
 after(() => {

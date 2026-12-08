@@ -26,6 +26,7 @@ import { handleRevealRoutes } from './reveal.ts';
 import { handleSessionRoutes } from './session.ts';
 import { handleStateRoutes } from './state.ts';
 import { handleSleepRoutes } from './sleep.ts';
+import { handleNoteRoutes } from './notes.ts';
 import { handleTodoRoutes } from './todos.ts';
 import { handleVisibilityRoutes } from './visibility.ts';
 import { handleVoiceRoutes } from './voice.ts';
@@ -51,6 +52,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleMemoryRoutes,
   handleAttachmentRoutes,
   handleTodoRoutes,
+  handleNoteRoutes,
   handleVoiceRoutes,
   handleAvatarRoutes,
   handleCharacterRoutes,
@@ -67,6 +69,8 @@ const HANDLERS: readonly RouteHandler[] = [
 function sleepGated(rest: string, method: string): boolean {
   if (rest === 'chat') return method === 'POST';
   if (rest === 'todos') return method === 'POST' || method === 'DELETE';
+  // 笔记的读与「点开某篇」不打扰，写操作算打扰：睡着时不让它被改。
+  if (rest === 'notes') return method === 'POST' || method === 'PATCH' || method === 'DELETE';
   return (
     rest === 'anim' ||
     rest === 'whisper' ||

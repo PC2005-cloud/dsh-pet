@@ -40,6 +40,7 @@ import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
 import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
+import { NOTE_FILE_NAME, NoteStore } from './note/store.ts';
 import { join } from 'node:path';
 import type { PetRouteDeps } from './routes/types.ts';
 
@@ -110,6 +111,10 @@ export function apply(ctx: any): void {
 
   // 待办清单：一份用户级数据（不分宠物），落盘在插件数据根；提醒循环与 /todos 路由共用同一个实例。
   const todos = new TodoStore({ file: join(userRoot, TODO_FILE_NAME), log });
+
+  // 笔记清单：同样是一份用户级数据（不分宠物）。与待办各占一个文件、各有一条串行队列，
+  // 互不阻塞——笔记保存要重写整个文件，不该排在待办提醒后面。
+  const notes = new NoteStore({ file: join(userRoot, NOTE_FILE_NAME), log });
 
   const desktopHelper = createDesktopHelper({
     ctx,
@@ -191,6 +196,7 @@ export function apply(ctx: any): void {
     ...sessionNotify,
     ctx,
     todos,
+    notes,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。
