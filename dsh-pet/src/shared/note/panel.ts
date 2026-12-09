@@ -406,11 +406,10 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   parts.newButton.addEventListener('click', () => void createAndEdit());
   parts.closeButton.addEventListener('click', () => options.onClose?.());
 
-  // 两屏各有一颗「打开待办面板」：从详情跳时带上当前笔记关联的待办 id（桌面端目前不按它定位，
+  // 根头部右侧的「打开待办面板」：两屏都在，所以只绑一次。
+  // 从详情跳时带上当前笔记关联的待办 id（桌面端目前不按它定位，
   // 但将来要「跳到具体那条待办」时这里已经把信息递过去了）。
-  const jumpToTodo = (): void => options.onOpenTodo?.(selectedNote()?.todoId ?? '');
-  parts.listTodoButton.addEventListener('click', jumpToTodo);
-  parts.detailTodoButton.addEventListener('click', jumpToTodo);
+  parts.jumpTodoButton.addEventListener('click', () => options.onOpenTodo?.(selectedNote()?.todoId ?? ''));
   // 清除「来自待办」筛选：回到全部笔记。清掉后仍停在列表，用户能立刻看到全集。
   parts.chipClear.addEventListener('click', () => {
     query = { ...query, todoId: null };

@@ -22,10 +22,9 @@ export interface NotePanelParts {
   count: HTMLSpanElement;
   /** 右上角关闭按钮。 */
   closeButton: HTMLButtonElement;
-  /** 列表屏头部的「跳到待办面板」按钮。 */
-  listTodoButton: HTMLButtonElement;
-  /** 详情屏头部的「跳到待办面板」按钮。 */
-  detailTodoButton: HTMLButtonElement;
+  /** 头部右侧的「打开待办面板」按钮。放在根头部而不是详情屏头部：根头部两屏都在，
+   *  详情屏再放一颗就成了并排两颗一模一样的按钮。与详情屏那颗「关联待办」的 todoButton 不是一件事。 */
+  jumpTodoButton: HTMLButtonElement;
 
   /** 列表屏。 */
   listView: HTMLDivElement;
@@ -168,8 +167,8 @@ export function createNoteParts(): NotePanelParts {
   const count = element('span', 'dsh-pet-note-count', '');
   count.setAttribute('aria-live', 'polite');
   const closeButton = iconButton('', 'close', '关闭笔记面板');
-  const listTodoButton = iconButton('', 'todo', '打开待办面板');
-  head.append(headTitle, count, listTodoButton, closeButton);
+  const jumpTodoButton = iconButton('', 'todo', '打开待办面板');
+  head.append(headTitle, count, jumpTodoButton, closeButton);
 
   // ── 列表屏 ──
   const listView = element('div', 'dsh-pet-note-view is-on');
@@ -202,12 +201,11 @@ export function createNoteParts(): NotePanelParts {
   const detailView = element('div', 'dsh-pet-note-view');
   const detailHead = element('div', 'dsh-pet-note-head');
   const backButton = iconButton('', 'back', '返回笔记列表');
-  const detailTodoButton = iconButton('', 'todo', '打开待办面板');
   const pinButton = iconButton('', 'pin', '置顶');
   const archiveButton = iconButton('', 'archive', '归档');
   const deleteButton = iconButton('dsh-pet-note-danger', 'trash', '删除');
   const editToggle = iconButton('', 'edit', '编辑');
-  detailHead.append(backButton, detailTodoButton, pinButton, archiveButton, deleteButton, editToggle);
+  detailHead.append(backButton, pinButton, archiveButton, deleteButton, editToggle);
 
   const bodyBox = element('div', 'dsh-pet-note-body');
   const titleInput = element('input', 'dsh-pet-note-titleinput');
@@ -264,8 +262,7 @@ export function createNoteParts(): NotePanelParts {
     headTitle,
     count,
     closeButton,
-    listTodoButton,
-    detailTodoButton,
+    jumpTodoButton,
     listView,
     search,
     filterButton,
