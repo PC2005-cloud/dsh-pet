@@ -12,6 +12,7 @@ import { balancePageCount, decideBubbleSlot, type BubbleSlotInput } from './bubb
 /** 一份全部关闭的输入，逐项覆盖出目标场景。 */
 function input(overrides: Partial<BubbleSlotInput> = {}): BubbleSlotInput {
   return {
+    noteOn: false,
     workTerminal: false,
     workOn: false,
     workText: null,
@@ -117,6 +118,17 @@ describe('decideBubbleSlot —— 同一时刻只挂一个气泡', () => {
       }),
     );
     assert.equal(slot, 'todo');
+  });
+
+  test('笔记面板压过待办：从待办点「📝 N」跳过去后显示的是笔记', () => {
+    // 跳转时两个面板可能同时为 true（槽位懒清理），此时必须显示用户最后进的笔记。
+    assert.equal(decideBubbleSlot(input({ noteOn: true, todoOn: true })), 'note');
+    assert.equal(decideBubbleSlot(input({ noteOn: true, todoOn: false, whisperOn: true, whisperText: '在' })), 'note');
+  });
+
+  test('笔记面板关闭后按原规则恢复（不让位给已关掉的面板）', () => {
+    assert.equal(decideBubbleSlot(input({ noteOn: false, todoOn: false })), 'none');
+    assert.equal(decideBubbleSlot(input({ noteOn: false, todoOn: true })), 'todo');
   });
 });
 

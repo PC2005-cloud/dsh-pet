@@ -12,6 +12,7 @@ import { resolveFontPx } from '../../../shared/fonts.ts';
 import { resolvePetSizePx } from '../../../shared/pet-size.ts';
 import { makeBalanceBubble, makeEnvBubble, makeWhisperBubble } from '../../bubble.ts';
 import { makeTodoBubble } from '../../todo-bubble.ts';
+import { makeNoteBubble } from '../../note-bubble.ts';
 import { petBridge } from '../../settings.ts';
 import { playClickSound } from '../click-sound.ts';
 import { createMenuActions, type MenuActions } from '../menu-actions.ts';
@@ -48,10 +49,18 @@ export function createCardRuntime(rt: PetRuntime) {
   const WhisperBubble = makeWhisperBubble({ h, useState, useEffect, useRef });
   /** 待办气泡：面板本体挂在自己身上，关闭按钮回调装配根。 */
   const TodoBubble = makeTodoBubble({ h, useEffect, useRef });
-  /** 四种气泡的单槽：显隐、停留计时与优先级都在这里。 */
+  /** 笔记气泡：同上，另外要能接收「翻到哪一篇 / 哪条待办」的目标。 */
+  const NoteBubble = makeNoteBubble({ h, useEffect, useRef });
+  /** 五种气泡的单槽：显隐、停留计时与优先级都在这里。 */
   const useBubbleSlots = createBubbleSlots(
     { h, useState, useEffect, useRef },
-    { balanceBubble: BalanceBubble, envBubble: EnvBubble, todoBubble: TodoBubble, whisperBubble: WhisperBubble },
+    {
+      balanceBubble: BalanceBubble,
+      envBubble: EnvBubble,
+      noteBubble: NoteBubble,
+      todoBubble: TodoBubble,
+      whisperBubble: WhisperBubble,
+    },
   );
   const useCardState = createCardState({ useState, useRef });
   const useLockFreeze = createLockFreeze({ useEffect, useRef });
@@ -188,9 +197,11 @@ export function createCardRuntime(rt: PetRuntime) {
       menuItemsRef,
       motion,
       runMenuAction: (leaf, playbackId, keepFacing) => menuActionsRef.current?.run(leaf, playbackId, keepFacing),
+      showNote: bubbles.showNote,
       showTodo: bubbles.showTodo,
       stage: () => stageRef.current,
       tipRef,
+      toggleNote: bubbles.toggleNote,
       toggleTodo: bubbles.toggleTodo,
     });
     entryRef.current = entry;
@@ -202,6 +213,7 @@ export function createCardRuntime(rt: PetRuntime) {
       faceLeft: () => actions.setFacing('left'),
       isFacingRight: () => card.facingRef.current === 'right',
       openChat: () => entryRef.current?.openChat(),
+      openNote: () => entryRef.current?.openNote(),
       openTodo: () => entryRef.current?.openTodo(),
       petId: cfg.id,
       playOnce: (anim, playbackId) => {

@@ -18,6 +18,8 @@ export interface TodoPanelOptions {
   onClose?: () => void;
   /** 这次按下的落点是否该让面板留着；两端各判各的命中层，面板不认识它们的类名。 */
   keepOpenOn?: (target: EventTarget | null) => boolean;
+  /** 点某条待办的「📝 N」时回调；传待办 id，由调用方决定打开哪篇笔记。 */
+  onOpenNotesForTodo?: (todoId: string) => void;
 }
 
 /** 面板句柄。 */
@@ -47,6 +49,7 @@ export function createTodoPanel(options: TodoPanelOptions = {}): TodoPanel {
   const handlers: TodoListHandlers = {
     onToggle: (todo, done) => void mutate(() => patchTodo(todo.id, { done }, baseUrl)),
     onDelete: (todo) => void mutate(() => removeTodo(todo.id, baseUrl)),
+    onOpenNotesForTodo: (todoId) => options.onOpenNotesForTodo?.(todoId),
   };
 
   /** 重新拉整张清单：修改一律以宿主返回为准，不在本地猜结果。 */

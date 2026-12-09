@@ -38,6 +38,9 @@ export interface TodoListHandlers {
   onToggle: (todo: TodoItem, done: boolean) => void;
   /** 删除（调用方已确认过一次）。 */
   onDelete: (todo: TodoItem) => void;
+  /** 点「📝 N」：请调用方打开这条待办名下的笔记。传的是**待办 id**——待办侧只有篇数，
+   *  没有「第一篇是哪篇」，按 id 找到具体笔记是笔记面板自己的事（它本来就持有全部笔记）。 */
+  onOpenNotesForTodo?: (todoId: string) => void;
 }
 
 /** 删除按钮的二次确认窗口（ms）：超时自动复原，避免「确认」态一直挂着。 */
@@ -180,6 +183,14 @@ function renderItem(todo: TodoItem, handlers: TodoListHandlers, now: number): HT
   const meta = element('div', 'dsh-pet-todo-meta', metaLabel(todo, now));
   main.append(text, meta);
 
+  // 有笔记就出一个「📝 N」徽标：它是进笔记面板的唯一入口，所以只在真的有关联时才出现，
+  // 否则每行都挂一个不可点的图标，反而把清单挤满。
+  const noteCount = todo.noteCount ?? 0;
+  const noteButton = element('button', 'dsh-pet-todo-notes', `📝 ${noteCount}`);
+  noteButton.type = 'button';
+  noteButton.setAttribute('aria-label', `查看关联的 ${noteCount} 篇笔记：` + todo.text);
+  noteButton.addEventListener('click', () => handlers.onOpenNotesForTodo?.(todo.id));
+
   const remove = element('button', 'dsh-pet-todo-del', '✕');
   remove.type = 'button';
   remove.setAttribute('aria-label', '删除：' + todo.text);
@@ -201,7 +212,10 @@ function renderItem(todo: TodoItem, handlers: TodoListHandlers, now: number): HT
     handlers.onDelete(todo);
   });
 
-  item.append(check, main, remove);
+  item.append(check, main);
+  // 没有关联笔记就不挂徽标：每行都挂一个「📝 0」会白白占掉正文的宽度。
+  if (noteCount > 0) item.append(noteButton);
+  item.append(remove);
   return item;
 }
 

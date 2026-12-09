@@ -132,6 +132,11 @@ export const TODO_CSS = [
   'min-width:calc(var(--t)*1.692)}',
   '.dsh-pet-todo-del:hover{background:rgba(0,0,0,.07);color:rgba(43,43,43,.8)}',
   '.dsh-pet-todo-del.is-armed{background:rgba(217,79,61,.12);color:#d94f3d}',
+  // 关联笔记徽标：只在 noteCount > 0 时出现，点击跳到那篇笔记。
+  '.dsh-pet-todo-notes{border:none;background:rgba(68,102,232,.09);color:#4466e8;font-family:inherit;',
+  'font-size:.846em;line-height:1.4;padding:.154em .462em;border-radius:999px;cursor:pointer;flex:0 0 auto;',
+  'white-space:nowrap}',
+  '.dsh-pet-todo-notes:hover{background:rgba(68,102,232,.16)}',
   '.dsh-pet-todo-empty{padding:calc(var(--t)*1.538) calc(var(--t)*0.923);text-align:center;',
   'color:rgba(43,43,43,.44);font-size:.923em}',
   '.dsh-pet-todo-empty[hidden]{display:none}',

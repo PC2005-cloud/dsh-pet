@@ -16,6 +16,7 @@ import { captureDisplayFrame } from '../../../shared/chat/capture.ts';
 import { displayOfHotkey } from '../../../shared/display-hotkey.ts';
 import { SLEEP_HOTKEY_HINT, isSleepHotkey } from '../../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT, isTodoHotkey } from '../../../shared/todo/hotkey.ts';
+import { NOTE_HOTKEY_HINT, isNoteHotkey } from '../../../shared/note/hotkey.ts';
 import type { PetDisplay } from '../../../shared/types.ts';
 import { bindOpenChat } from './open-chat.ts';
 import { registerPetChatHandle } from './registry.ts';
@@ -71,6 +72,10 @@ export interface CardEntryInput {
   showTodo: () => void;
   /** 开关待办面板：D 键用，已开则收起。 */
   toggleTodo: () => void;
+  /** 打开笔记面板：同样占气泡槽，显隐归气泡单槽管。 */
+  showNote: () => void;
+  /** 开关笔记面板：N 键用，已开则收起。 */
+  toggleNote: () => void;
   /** 悬浮提示节点：位置由本模块直接写 style。 */
   tipRef: ReactNS.MutableRefObject<HTMLDivElement | null>;
   /** 舞台节点：对话弹窗贴命中区右上角。 */
@@ -87,6 +92,8 @@ export interface CardEntry {
   openChat: (image?: File) => void;
   /** 打开待办面板（右键菜单入口）。 */
   openTodo: () => void;
+  /** 打开笔记面板（右键菜单入口）。 */
+  openNote: () => void;
   /** 指针进入：先摆位再显示。 */
   onPointerEnter: (e: ReactNS.PointerEvent<HTMLDivElement>) => void;
   /** 指针离开：收起提示。 */
@@ -103,8 +110,21 @@ export function createCardEntry(rt: CardEntryRuntime) {
   const { useEffect, useRef } = rt;
 
   return function useCardEntry(input: CardEntryInput): CardEntry {
-    const { card, cfgRef, drag, live, menuItemsRef, motion, runMenuAction, showTodo, stage, tipRef, toggleTodo } =
-      input;
+    const {
+      card,
+      cfgRef,
+      drag,
+      live,
+      menuItemsRef,
+      motion,
+      runMenuAction,
+      showNote,
+      showTodo,
+      stage,
+      tipRef,
+      toggleNote,
+      toggleTodo,
+    } = input;
     // 右键菜单与对话弹窗当前的句柄，卸载或重开前清理。对话弹窗还要按住说话遥控开录/收尾。
     const menuRef = useRef<{ close: () => void } | null>(null);
     const chatRef = useRef<ChatDialogMount | null>(null);
@@ -183,6 +203,9 @@ export function createCardEntry(rt: CardEntryRuntime) {
     /** 打开待办面板：面板占气泡槽，重复点击是幂等的。 */
     const openTodo = (): void => showTodo();
 
+    /** 打开笔记面板：同样占槽，幂等。 */
+    const openNote = (): void => showNote();
+
     /** 「按住说话」按下：弹窗没开就先开一个，再让它开录；已开着就直接在它上面开录。 */
     const startChatHear = (): void => {
       if (!chatRef.current) openChat();
@@ -242,6 +265,9 @@ export function createCardEntry(rt: CardEntryRuntime) {
     // 待办开关同样只在悬停时生效；存 ref 是因为它每次渲染都新建，闭包会捕获旧的那份。
     const toggleTodoRef = useRef(toggleTodo);
     toggleTodoRef.current = toggleTodo;
+    // 笔记同理：N 键只在悬停时生效，闭包里要拿最新的那份。
+    const toggleNoteRef = useRef(toggleNote);
+    toggleNoteRef.current = toggleNote;
     // 睡觉同样是切换语义：按下的那一刻现读状态，决定发 /sleep 还是 /wake（与菜单那一项同一件事）。
     const toggleSleepRef = useRef<() => void>(() => {});
     toggleSleepRef.current = () => {
@@ -323,9 +349,14 @@ export function createCardEntry(rt: CardEntryRuntime) {
           toggleSleepRef.current();
           return;
         }
-        if (!isTodoHotkey(e)) return;
+        if (isTodoHotkey(e)) {
+          e.preventDefault();
+          toggleTodoRef.current();
+          return;
+        }
+        if (!isNoteHotkey(e)) return;
         e.preventDefault();
-        toggleTodoRef.current();
+        toggleNoteRef.current();
       };
       const onKeyUp = (e: KeyboardEvent): void => hearHold.onKeyUp(e);
       document.addEventListener('keydown', onKeyDown, true);
@@ -363,13 +394,14 @@ export function createCardEntry(rt: CardEntryRuntime) {
         const sleepItem: MenuNode = asleep
           ? { label: '起来', action: 'wake', hint: SLEEP_HOTKEY_HINT }
           : { label: '睡觉', action: 'sleep', hint: SLEEP_HOTKEY_HINT };
-        // 顺序与桌面端同一排法：余额 / 查询列表 / 待办 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 回到初始位置。
+        // 顺序与桌面端同一排法：余额 / 查询列表 / 待办 / 笔记 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 回到初始位置。
         // 桌面专属的两项（打开软件、重载配置）在网页端没有对应动作，不出现。
         const tools: MenuNode[] = [
           { label: MENU_LABELS['show-balance'], action: 'show-balance' },
           ...(balanceList ? [balanceList] : []),
           { label: MENU_LABELS['show-environment'], action: 'show-environment' },
           { label: MENU_LABELS.todo, action: 'todo', hint: TODO_HOTKEY_HINT },
+          { label: MENU_LABELS.note, action: 'note', hint: NOTE_HOTKEY_HINT },
           { label: MENU_LABELS.whisper, action: 'whisper' },
           { label: MENU_LABELS.chat, action: 'chat', hint: CHAT_HOTKEY_HINT },
           ...(memes ? [memes] : []),
@@ -426,6 +458,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
         card.actions.setTipOn(false);
       },
       openChat,
+      openNote,
       openTodo,
       placeTip,
     };

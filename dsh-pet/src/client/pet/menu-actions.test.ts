@@ -32,6 +32,7 @@ function harness(overrides: Partial<MenuActionDeps> = {}) {
     faceLeft: () => calls.push('faceLeft'),
     tryMove: () => 'walk1',
     stopMove: () => calls.push('stopMove'),
+    openNote: () => calls.push('openNote'),
     stopThrow: () => calls.push('stopThrow'),
     playOnce: (anim, playbackId) => calls.push(`playOnce:${anim}:${playbackId ?? 'null'}`),
     resetPosition: () => calls.push('resetPosition'),
