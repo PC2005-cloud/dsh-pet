@@ -68,3 +68,14 @@ linux:
       to: dsh-pet.sh
     - from: scripts/packaging/dsh-pet.desktop
       to: dsh-pet.desktop
+
+# macOS 与另外两端一样只出目录形态：dist-app/mac-arm64/dsh-pet.app（Intel 为 mac/）。
+# identity "-" 是临时签名，没有开发者证书也能在本机打开；未公证，不能当官方 Release 分发。
+# 图标由 scripts/dist.mjs 放大成 icns 后经 --config.mac.icon 传入（源图只有 256）。
+mac:
+  category: public.app-category.entertainment
+  # 临时签名不能开加固运行时：Electron 自带的 framework 团队 ID 对不上，启动会被系统杀掉。
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - dir
