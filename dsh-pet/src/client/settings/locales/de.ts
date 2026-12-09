@@ -283,7 +283,7 @@ export const de: Record<Key, string> = {
     'Schriftgröße des Blasentexts; Tooltip und kleinere Zeilen in der Blase skalieren anteilig. Bereich 4–200.',
   notePanelScaleLabel: 'Größe des Notizfensters',
   notePanelScaleHint:
-    'Betrifft nur das Notizfenster: Kompakt / Standard / Groß skalieren das ganze Fenster (Schrift, Zeilenbreite und Höhe gemeinsam), nicht Sprechblasen oder Aufgabenliste.',
+    'Betrifft nur den Rahmen des Notizfensters: Kompakt / Standard / Groß ändern die Fenstergröße (mehr Zeilen auf einen Blick); die Schriftgröße folgt weiterhin der Einstellung oben. Sprechblasen und Aufgabenliste bleiben unberührt.',
   'notePanelScale.compact': 'Kompakt',
   'notePanelScale.standard': 'Standard',
   'notePanelScale.loose': 'Groß',

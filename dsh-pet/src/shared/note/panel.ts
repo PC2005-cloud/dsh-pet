@@ -21,7 +21,7 @@ import {
   showNoteView,
   type NoteMenuEntry,
 } from './render.ts';
-import { clampNotePanelScale, injectNoteCss } from './styles.ts';
+import { injectNoteCss, notePanelBoxOf } from './styles.ts';
 import { applyMarkdownAction, type MarkdownAction } from './toolbar.ts';
 import type { NoteItem } from './types.ts';
 import { loadTodos, TODOS_PATH } from '../todo/api.ts';
@@ -42,7 +42,7 @@ export interface NotePanelOptions {
   keepOpenOn?: (target: EventTarget | null) => boolean;
   /** 点笔记里的「关联待办」时回调：把槽位切回待办面板。 */
   onOpenTodo?: (todoId: string) => void;
-  /** 面板整体缩放倍率（1 = 标准）；缺省 1，超出 0.8~1.5 会被夹回来。 */
+  /** 尺寸档位（0.85 = 紧凑 / 1 = 标准 / 1.25 = 宽松）；只改面板宽高，不改字号。 */
   scale?: number;
 }
 
@@ -74,8 +74,11 @@ interface Draft {
 export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   injectNoteCss();
   const parts = createNoteParts();
-  // 缩放写成 CSS 变量：面板里所有尺寸都锚在 --t 上，改这一个变量就是整体等比放大。
-  parts.root.style.setProperty('--note-scale', String(clampNotePanelScale(options.scale)));
+  // 档位只写两个几何变量：宽度（--t 的倍数）、内容区高度（em）。一个字号变量都不碰——
+  // 面板是用来「一屏多读几行」的，不是用来放大文字的，字号只服从设置里的字号项。
+  const box = notePanelBoxOf(options.scale);
+  parts.root.style.setProperty('--note-wm', String(box.widthEm));
+  parts.root.style.setProperty('--note-ch', String(box.contentEm));
   const notesUrl = options.baseUrl ?? NOTES_PATH;
   const todosUrl = options.todosUrl ?? TODOS_PATH;
 

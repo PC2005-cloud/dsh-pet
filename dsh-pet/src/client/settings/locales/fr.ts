@@ -287,7 +287,7 @@ export const fr: Record<Key, string> = {
     "Taille du texte des bulles ; l'infobulle et les petites lignes de la bulle suivent proportionnellement. Plage 4 à 200.",
   notePanelScaleLabel: 'Taille du panneau de notes',
   notePanelScaleHint:
-    "N'affecte que le panneau de notes : compact / standard / large mettent l'échelle du panneau entier (texte, largeur de ligne et hauteur ensemble), pas les bulles ni la liste de tâches.",
+    "N'affecte que la taille du panneau de notes : compact / standard / large changent la taille du panneau (plus de lignes visibles) ; la taille du texte suit toujours le réglage ci-dessus. Les bulles et la liste des tâches ne changent pas.",
   'notePanelScale.compact': 'Compact',
   'notePanelScale.standard': 'Standard',
   'notePanelScale.loose': 'Large',

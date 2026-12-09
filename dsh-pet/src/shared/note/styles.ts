@@ -4,6 +4,10 @@
  * 只有静态字符串与注入状态，不建 DOM、不读配置；尺寸全部锚在气泡字号 --f 上。
  * 高度预算 NOTE_PANEL_METRICS 与这里的系数同源：改任何一条都必须同步，否则桌面窗口上边距会算少。
  *
+ * **尺寸档位只改盒子，不改文字**：面板根字号 --t 只由字号设置与最小可读字号决定，
+ * 档位（紧凑 / 标准 / 宽松，见 NOTE_PANEL_BOX）只控制宽度与内容区高度。
+ * 这条区分很关键——「想看更多行」不该把字一起放大，字号仍然只由设置里的字号管。
+ *
  * 高度刻意与待办面板同量级（约 290px）：桌面窗口高 = 宠物高 + 上边距(面板高) + 下边距，
  * 默认宠物 462px 时已经吃掉一千上下，再高会在 1080p 屏幕上被工作区钳掉、面板顶端被切。
  * 所以内容区固定高度并各自滚动，而不是让面板随内容长高。
@@ -26,6 +30,34 @@ export const NOTE_SCALE_MIN = 0.8;
 export const NOTE_SCALE_MAX = 1.5;
 
 /**
+ * 三档尺寸各自的盒子几何：**只描述宽度与高度，不描述字号**。
+ *
+ * `widthEm` 是宽度的 em 倍数，基准是面板根字号 `--t`（不是气泡字号 `--f`）。
+ * 这一点很关键：旧的宽度就是 `--t*32`，锚 `--t` 才能让标准档**精确**还原加档位之前的宽度
+ * （宠物 240px 时 --f 只有 10.9px，但 --t 被抬到 12px，旧宽度是 384px 而不是 320px；
+ * 若锚 --f，小宠物下标准档会比原来更窄——正好与「别让它更窄」的诉求相反）。
+ * `--t` 本身由 `--f` 推导，所以面板仍然随宠物尺寸与字号等比缩放。
+ *
+ * `contentEm` 是内容区高度（em，基准同样是 `--t`）。三档递进，
+ * 所以「宽松」一定比「标准」高——只加宽不加高的话，多出来的宽度只够让行更长。
+ *
+ * 数值来源：
+ * - 标准 32：加档位之前就是 `calc(var(--t)*32)`，原样保留。
+ * - 紧凑 25：在 `--t` 口径下等于 `--f*15.45`（25×0.618），比待办面板的 `--f*14.65` 宽一档，
+ *   从源头保证「紧凑不窄于待办」；styles.test 对它做全尺寸区间断言。
+ *   没有更贴近待办（24 ≈ 14.83）是因为小宠物下两者只差 3px，留点余量更稳。
+ * - 宽松 44：默认宠物下约 572px，内容 24em。
+ */
+export const NOTE_PANEL_BOX = {
+  compact: { widthEm: 25, contentEm: 14 },
+  standard: { widthEm: 32, contentEm: 18 },
+  roomy: { widthEm: 44, contentEm: 24 },
+} as const;
+
+/** 档位名：与 NOTE_PANEL_BOX 的键一一对应。 */
+export type NotePanelPreset = keyof typeof NOTE_PANEL_BOX;
+
+/**
  * 面板根字号的下限（px）。
  *
  * 面板的根字号本来是「气泡字号 × 0.618」，而气泡字号随宠物尺寸等比缩放：宠物调到 240px 时
@@ -38,17 +70,17 @@ export const NOTE_MIN_ROOT_PX = 12;
 /**
  * 面板最终使用的根字号（px）。
  *
- * CSS 侧的 `--t` 用同一个口径（`max(12px, var(--f)*0.618) * var(--note-scale,1)`），
- * 桌面端算窗口上边距也走这里——两处必须同源，否则放大后面板会被窗口上沿切掉。
+ * CSS 侧的 `--t` 用同一个口径（`max(12px, var(--f)*0.618)`），桌面端算窗口上边距也走这里——
+ * 两处必须同源，否则面板会被窗口上沿切掉。
+ *
+ * **与尺寸档位无关**：档位只改盒子（见 NOTE_PANEL_BOX），字号只由字号设置决定。
  *
  * @param font - 该宠物的 font 配置，缺失按默认口径。
  * @param size - 该宠物的宽度 px。
- * @param scale - 缩放倍率；越界会被夹回允许区间。
  * @returns 面板根字号（px）。
  */
-export function noteRootFontPx(font: FontConfig | undefined, size: number, scale: number = NOTE_SCALE_DEFAULT): number {
-  const base = Math.max(NOTE_MIN_ROOT_PX, resolveFontPx(font, size).bubble * NOTE_FONT_SCALE);
-  return base * clampNotePanelScale(scale);
+export function noteRootFontPx(font: FontConfig | undefined, size: number): number {
+  return Math.max(NOTE_MIN_ROOT_PX, resolveFontPx(font, size).bubble * NOTE_FONT_SCALE);
 }
 
 /**
@@ -62,27 +94,85 @@ export function clampNotePanelScale(raw: unknown): number {
   return Math.min(NOTE_SCALE_MAX, Math.max(NOTE_SCALE_MIN, value));
 }
 
-/** 面板竖向预算（em，基准 = 面板根字号）。 */
+/** 档位与它对应的配置数值：`notePanelScale` 沿用旧的 0.85 / 1 / 1.25，老配置不用迁移。 */
+const NOTE_PRESET_VALUES: ReadonlyArray<readonly [number, NotePanelPreset]> = [
+  [0.85, 'compact'],
+  [1, 'standard'],
+  [1.25, 'roomy'],
+];
+
+/**
+ * 把配置数值就近吸附成档位。
+ *
+ * 吸附而不是取区间：手写 1.2 与 1.25 应当得到同一档，否则会出现「既不是紧凑也不是宽松」的中间态，
+ * 桌面端算上边距与 CSS 又各自解读一次，两边就会错位。
+ *
+ * @param raw - 配置里的 notePanelScale。
+ * @returns 三档之一；非法值按标准档。
+ */
+export function notePanelPresetOf(raw: unknown): NotePanelPreset {
+  const value = clampNotePanelScale(raw);
+  let best: NotePanelPreset = 'standard';
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (const [presetValue, name] of NOTE_PRESET_VALUES) {
+    const gap = Math.abs(presetValue - value);
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = name;
+    }
+  }
+  return best;
+}
+
+/**
+ * 取该档位的盒子几何。
+ *
+ * @param raw - 配置里的 notePanelScale。
+ * @returns 宽度系数、宽度下限与内容区高度（em）。
+ */
+export function notePanelBoxOf(raw: unknown): (typeof NOTE_PANEL_BOX)[NotePanelPreset] {
+  return NOTE_PANEL_BOX[notePanelPresetOf(raw)];
+}
+
+/**
+ * 面板竖向预算（em，基准 = 面板根字号）。
+ *
+ * 系数与 NOTE_CSS 里的 height 表达式逐项对应（`1.23 + 1.615 + <内容> + 0.462 + 1.269`），
+ * 刻意写成 CSS 里那串数字的和，而不是各自乘出来的精确值——两边同源，改一处必须改另一处。
+ */
 export const NOTE_PANEL_METRICS = {
   /** 头部：上下内边距 + 标题行。 */
-  head: 0.615 * 2 + 1.077 * 1.5,
-  /** 内容区：两屏共用同一高度，内部各自滚动（列表滚清单，详情滚正文）。 */
-  content: 18,
+  head: 1.23 + 1.615,
   /** 底部：内边距 + 一行灰字。 */
-  footer: 0.462 + 0.846 * 1.5,
+  footer: 0.462 + 1.269,
 } as const;
+
+/**
+ * 面板总高度（em，基准 = 面板根字号）。
+ *
+ * @param raw - 配置里的 notePanelScale；决定内容区取哪一档高度。
+ * @returns 头部 + 内容区 + 底部的总 em 数。
+ */
+export function notePanelHeightEm(raw: unknown): number {
+  const m = NOTE_PANEL_METRICS;
+  return m.head + notePanelBoxOf(raw).contentEm + m.footer;
+}
 
 /** 面板样式：外框 + 列表屏 + 详情屏 + 共用控件。 */
 export const NOTE_CSS = [
   // ── 外框：沿用气泡的白底圆角；padding 归 0，让头部贴边 ──
   '.dsh-pet-bubble.dsh-pet-note-bubble,.pet-bubble.dsh-pet-note-bubble{padding:0;',
-  // 宽度也从 --t 推导（默认约 416px）：只放大字号而锁死宽度，会变成「字变大但每行还是那么几个字」。
-  'width:min(calc(var(--t)*32),calc(100vw - 16px));max-width:calc(100vw - 16px);pointer-events:auto;',
-  'cursor:default}',
-  // --t 与 noteRootFontPx 同一口径：先把「气泡字号 × 0.618」抬到最小可读字号，再乘倍率。
-  '.dsh-pet-note{--t:calc(max(12px,var(--f)*0.618)*var(--note-scale,1));display:flex;flex-direction:column;position:relative;',
-  // 高度固定：见模块头，桌面窗口容不下更高的面板。
-  'height:calc(var(--t)*(1.23 + 1.615 + 18 + 0.462 + 1.269));',
+  // 宽度**不能**写在这一层：--t 定义在下面的 .dsh-pet-note 上（自定义属性只向下继承），
+  // 这里引用 var(--t) 会整条声明失效、宽度退回内容撑开的值——正是以前「面板总是很窄」的原因。
+  // 所以外框只负责夹回视口并让内层决定宽度（基础样式的 width:max-content 会贴住内层）。
+  'max-width:calc(100vw - 16px);pointer-events:auto;cursor:default}',
+  // --t 与 noteRootFontPx 同一口径：先把「气泡字号 × 0.618」抬到最小可读字号。不含档位倍率。
+  '.dsh-pet-note{--t:calc(max(12px,var(--f)*0.618));display:flex;flex-direction:column;position:relative;',
+  // 宽度按档位取（--note-wm 由 panel.ts 写入，单位是 --t 的倍数）：锚 --t 才能与旧的
+  // calc(var(--t)*32) 对齐，小宠物下也不会因为 --f 太小而比原来更窄。再夹回视口。
+  'width:min(calc(var(--t)*var(--note-wm,32)),calc(100vw - 16px));',
+  // 高度固定：见模块头，桌面窗口容不下更高的面板。内容区高度按档位取（--note-ch）。
+  'height:calc(var(--t)*(1.23 + 1.615 + var(--note-ch,18) + 0.462 + 1.269));',
   'font-size:var(--t);line-height:1.5;color:#2b2b2b;font-family:inherit;user-select:none}',
 
   // ── 头部（两屏共用）──
@@ -243,9 +333,8 @@ export function notePanelTopMarginPx(
   size: number,
   scale: number = NOTE_SCALE_DEFAULT,
 ): number {
-  const m = NOTE_PANEL_METRICS;
-  // 与 CSS 的 --t 同源（含最小可读字号），否则放大后上边距会算少、面板顶端被窗口切掉。
-  const panelPx = (m.head + m.content + m.footer) * noteRootFontPx(font, size, scale);
+  // 高度取该档位的内容区高度：与 CSS 的 --note-ch 同一个来源，否则切换档位后上边距会算少。
+  const panelPx = notePanelHeightEm(scale) * noteRootFontPx(font, size);
   const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
   return Math.max(0, Math.ceil(panelPx - overlap));
 }

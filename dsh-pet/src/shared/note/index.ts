@@ -12,13 +12,19 @@ export type { NotePanel, NotePanelOptions } from './panel.ts';
 export {
   clampNotePanelScale,
   NOTE_MIN_ROOT_PX,
+  NOTE_PANEL_BOX,
+  NOTE_PANEL_METRICS,
   NOTE_SCALE_DEFAULT,
   NOTE_SCALE_MAX,
   NOTE_SCALE_MIN,
   NOTE_SCALE_PRESETS,
+  notePanelBoxOf,
+  notePanelHeightEm,
+  notePanelPresetOf,
   notePanelTopMarginPx,
   noteRootFontPx,
 } from './styles.ts';
+export type { NotePanelPreset } from './styles.ts';
 export { NOTE_HOTKEY_HINT, isNoteHotkey } from './hotkey.ts';
 export {
   bodyPreview,

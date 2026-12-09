@@ -263,7 +263,7 @@ export const zh = {
   fontSizeHint: '气泡正文字号；悬浮提示与气泡内的小字按既有比例派生。范围 4~200。',
   notePanelScaleLabel: '笔记面板大小',
   notePanelScaleHint:
-    '只影响笔记面板：紧凑 / 标准 / 宽松是整块等比缩放（字号、行宽、高度一起变），不影响气泡与待办面板。',
+    '只影响笔记面板的宽高：紧凑 / 标准 / 宽松只改面板大小（一屏多读几行），文字大小仍由上面的字号决定，不影响气泡与待办面板。',
   'notePanelScale.compact': '紧凑',
   'notePanelScale.standard': '标准',
   'notePanelScale.loose': '宽松',

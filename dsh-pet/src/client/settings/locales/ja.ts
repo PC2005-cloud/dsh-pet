@@ -276,7 +276,7 @@ export const ja: Record<Key, string> = {
   fontSizeHint: 'バブル本文の文字サイズ。ツールチップとバブル内の小さい文字は既存の比率で算出されます。範囲は 4～200。',
   notePanelScaleLabel: 'ノートパネルの大きさ',
   notePanelScaleHint:
-    'ノートパネルだけに効きます：コンパクト / 標準 / ゆったり はパネル全体（文字・行幅・高さ）をまとめて拡大縮小します。吹き出しや ToDo パネルには影響しません。',
+    'ノートパネルの大きさだけに効きます：コンパクト / 標準 / ゆったり はパネルの幅と高さを変えるだけで（一度に多くの行を読めます）、文字の大きさは上の文字サイズ設定に従います。吹き出しや ToDo パネルには影響しません。',
   'notePanelScale.compact': 'コンパクト',
   'notePanelScale.standard': '標準',
   'notePanelScale.loose': 'ゆったり',

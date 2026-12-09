@@ -288,7 +288,7 @@ export const es: Record<Key, string> = {
     'Tamaño del texto del globo; el tooltip y las líneas pequeñas dentro del globo se escalan en proporción. Rango 4–200.',
   notePanelScaleLabel: 'Tamaño del panel de notas',
   notePanelScaleHint:
-    'Solo afecta al panel de notas: compacto / estándar / amplio escalan el panel completo (texto, ancho de línea y altura a la vez), no los bocadillos ni la lista de tareas.',
+    'Solo afecta al tamaño del panel de notas: compacto / estándar / amplio cambian el tamaño del panel (más líneas a la vista); el tamaño del texto sigue dependiendo del ajuste de arriba. Los bocadillos y la lista de tareas no cambian.',
   'notePanelScale.compact': 'Compacto',
   'notePanelScale.standard': 'Estándar',
   'notePanelScale.loose': 'Amplio',

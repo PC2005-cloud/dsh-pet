@@ -284,7 +284,7 @@ export const pt: Record<Key, string> = {
     'Tamanho do texto do balão; a dica e as linhas menores dentro do balão escalam na proporção. Faixa 4–200.',
   notePanelScaleLabel: 'Tamanho do painel de notas',
   notePanelScaleHint:
-    'Afeta apenas o painel de notas: compacto / padrão / amplo escalam o painel inteiro (texto, largura da linha e altura juntos), não os balões nem a lista de tarefas.',
+    'Afeta apenas o tamanho do painel de notas: compacto / padrão / amplo mudam o tamanho do painel (mais linhas visíveis); o tamanho do texto continua seguindo a fonte acima. Balões e a lista de tarefas não mudam.',
   'notePanelScale.compact': 'Compacto',
   'notePanelScale.standard': 'Padrão',
   'notePanelScale.loose': 'Amplo',

@@ -282,7 +282,7 @@ export const en: Record<Key, string> = {
     'Bubble body text size; the tooltip and the smaller lines inside the bubble scale proportionally. Range 4–200.',
   notePanelScaleLabel: 'Notes panel size',
   notePanelScaleHint:
-    'Affects the notes panel only: compact / standard / roomy scale the whole panel (text, line width and height together), not bubbles or the todo panel.',
+    'Affects only the notes panel box: compact / standard / roomy change the panel size (more lines on screen); text size still follows the font size above. Bubbles and the todo panel are unaffected.',
   'notePanelScale.compact': 'Compact',
   'notePanelScale.standard': 'Standard',
   'notePanelScale.loose': 'Roomy',
