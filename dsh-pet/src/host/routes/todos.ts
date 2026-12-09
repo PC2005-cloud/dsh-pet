@@ -100,7 +100,9 @@ export async function handleTodoRoutes(deps: PetRouteDeps, input: RouteInput): P
     if (method === 'DELETE') {
       const removed = await todos.remove(id);
       // 待办没了就把它名下的笔记解绑，笔记本身保留——与 wudao-notes 的外键 ON DELETE SET NULL 同义。
-      if (removed > 0) await notes.detachTodo(id);
+      // 即使这次没删到东西也照样解绑：上一次可能「删成功、解绑失败」回了 500，
+      // 重试时 removed 已经是 0，只有无条件复查才能把那种悬空关联清干净（detachTodo 没命中不写盘）。
+      await notes.detachTodo(id);
       return okResult({ ok: true, removed });
     }
 
