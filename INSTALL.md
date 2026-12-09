@@ -76,9 +76,11 @@ dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
 
 **Linux x64**：下载 `dsh-pet-linux-x64.tar.gz` → `tar -xzf dsh-pet-linux-x64.tar.gz` → 在文件管理器里双击解出目录里的 `dsh-pet.desktop`（首次会问是否信任该启动器，选信任/运行即可；也可以把它拖到桌面或任务栏）。没有图形界面时用终端跑 `./dsh-pet.sh`。
 
+**macOS arm64**：下载 `dsh-pet-mac-arm64.zip` → 解压出 `dsh-pet-<版本>-mac-arm64/dsh-pet.app`（Finder 双击解压即可，出现的 `__MACOSX` 目录可忽略）→ 在解压目录里跑 `xattr -cr dsh-pet.app` 清掉下载隔离属性 → 双击 `dsh-pet.app`。只支持 Apple Silicon，且没有 Apple 公证：macOS 15 起右键「打开」不再放行，被拦时走「系统设置 → 隐私与安全性 → 仍要打开」。
+
 不需要 Node.js，也不需要 DSH，Electron 运行时已经打进包里；关闭窗口即退出。
 
-> Release 提供 **Windows x64** 与 **Linux x64**；macOS 用下面的 npm 形态。
+> Release 提供 **Windows x64**、**Linux x64** 与 **macOS arm64**（仅 Apple Silicon，未公证）；Intel Mac 用下面的 npm 形态。
 > Linux 包用 tar.gz 而不是 zip：zip 不保留 Unix 权限位，解压后主程序会丢掉可执行位。
 > `dsh-pet.sh` 先正常启动，沙箱初始化失败时自动改用 `--no-sandbox` 重试一次（Ubuntu 24.04+ 默认限制非特权 user namespace，直接跑解包版 Electron 常在这一步退出）。
 > Linux 托盘图标需要 StatusNotifier/AppIndicator，原生 GNOME 默认不显示——托盘没了不影响桌宠本体与右键菜单，只是少一个入口。
@@ -117,7 +119,7 @@ npm run dist -- linux     # 显式指定平台（win32 / linux，缺省为当前
 
 - 本机找不到 Electron 解压目录时 `dist` 会直接失败并提示先跑 `ensure:electron`（可用 `DSH_PET_ELECTRON_DIST` 指向现成目录）；CI 里设 `DSH_PET_ALLOW_ELECTRON_DOWNLOAD=1` 让它自行下载。
 - Linux 包额外带两个文件：`dsh-pet.sh` 启动脚本（源文件 `scripts/packaging/linux-launcher.sh`）与 `dsh-pet.desktop` 启动器（源文件 `scripts/packaging/dsh-pet.desktop`）。前者在沙箱起不来时按宿主同款策略加 `--no-sandbox` 重试一次；后者用 `%k` 自定位，双击即开，不往系统目录写任何东西。两者的可执行位由 `dist.mjs` 在打包后补。
-- 发版由 `v*` tag 触发 `.github/workflows/release-app.yml`：Windows job 挂 `dsh-pet-win-x64.zip`、Linux job 挂 `dsh-pet-linux-x64.tar.gz`，都挂到该 tag 的 Release 上（不创建 Release、不改更新日志）。
+- 发版由 `v*` tag 触发 `.github/workflows/release-app.yml`：Windows job 挂 `dsh-pet-win-x64.zip`、Linux job 挂 `dsh-pet-linux-x64.tar.gz`、macOS job 挂 `dsh-pet-mac-arm64.zip`，都挂到该 tag 的 Release 上（不创建 Release、不改更新日志）。
 
 ### 能力边界
 
