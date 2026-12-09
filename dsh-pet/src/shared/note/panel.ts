@@ -103,7 +103,7 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
     renderNoteList(parts, notes, query, { onOpen: (note) => openDetail(note.id, false) }, Date.now(), todoTitles());
     parts.filterButton.textContent = query.archived ? '已归档' : (query.category ?? '全部');
     parts.filterButton.classList.toggle('is-on', isFiltering(query));
-    parts.count.textContent = query.archived ? `${notes.filter((n) => n.isArchived).length} 篇已归档` : '';
+    // 计数归 renderNoteList 管：这里再写一次会把它刚算好的「N 篇」覆盖成空字符串。
   }
 
   /** 待办标题映射。 */
@@ -243,9 +243,13 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
     return saveChain;
   }
 
-  /** 直接改某字段（置顶 / 归档 / 删除后刷新用）：不发防抖，立即提交。 */
+  /** 直接改某字段（置顶 / 归档 / 关联 / 删除后刷新用）：不发防抖，立即提交。 */
   async function mutate(task: () => Promise<NoteResult<unknown>>): Promise<void> {
     if (disposed || busy) return;
+    // 先把还在防抖里的输入落盘：下面 reload 会用服务端返回覆盖草稿，
+    // 不先 flush 的话「正在打字时点置顶」会把没保存的正文一起冲掉。
+    await flushSave();
+    if (disposed) return;
     busy = true;
     setNoteBusy(parts, true);
     setNoteError(parts, null);
@@ -494,8 +498,20 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
     },
     dispose: () => {
       if (disposed) return;
+      // 关面板前把最后 600ms 内的改动补发出去。
+      // 不能走 commitPending：它第一条就是 `if (disposed) return`，而这里马上就要置 disposed，
+      // 于是「点 ✕ / 按 Esc 关面板」会把用户刚打的字丢掉。这里直接发一次、不等结果。
+      if (saveTimer !== null) {
+        window.clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (selectedId !== null && Object.keys(pending).length > 0) {
+        const id = selectedId;
+        const patch = pending;
+        pending = {};
+        void patchNote(id, patch, notesUrl);
+      }
       disposed = true;
-      if (saveTimer !== null) window.clearTimeout(saveTimer);
       document.removeEventListener('mousedown', onDocMouseDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
       parts.root.remove();

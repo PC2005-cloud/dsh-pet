@@ -116,7 +116,7 @@ export const NOTE_CSS = [
   '.dsh-pet-note-preview .dsh-pet-note-code{margin:0 0 .462em;padding:.462em .615em;border-radius:.462em;',
   'background:rgba(0,0,0,.045);overflow-x:auto;font-size:.923em;line-height:1.5}',
   '.dsh-pet-note-preview .dsh-pet-note-code-body{font-family:ui-monospace,Menlo,Consolas,monospace}',
-  '.dsh-pet-note-preview .dsh-pet-note-code{background:rgba(0,0,0,.045)}',
+  // 行内代码：独立 class，不能与围栏块共用（见 markdown.ts 的 appendInline）。
   '.dsh-pet-note-preview .dsh-pet-note-inline,.dsh-pet-note-preview .dsh-pet-note-code{',
   'font-family:ui-monospace,Menlo,Consolas,monospace}',
   '.dsh-pet-note-preview .dsh-pet-note-inline{padding:0 .154em;border-radius:.231em;background:rgba(0,0,0,.06)}',

@@ -246,8 +246,11 @@ function appendInline(parent: HTMLElement, nodes: readonly MdInline[]): void {
       parent.appendChild(anchor);
       continue;
     }
+    // 行内代码用独立 class：`dsh-pet-note-code` 是围栏块的外框（pre），
+    // 两者共用会让行内代码继承整块的 margin/padding，在正文里凸出一块。
     const tag = node.kind === 'code' ? 'code' : node.kind === 'strong' ? 'strong' : 'em';
-    const wrapped = element(tag, `dsh-pet-note-${node.kind}`);
+    const className = node.kind === 'code' ? 'dsh-pet-note-inline' : `dsh-pet-note-${node.kind}`;
+    const wrapped = element(tag, className);
     wrapped.textContent = node.text;
     parent.appendChild(wrapped);
   }
