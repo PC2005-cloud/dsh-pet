@@ -73,6 +73,7 @@ Object.assign(PetSprite.prototype, {
     this.menuItems = [];
     // 右键菜单（统一自绘组件，两端共用同一份：树+渲染均来自 shared-core）
     this.menuOpen = false; // 菜单开启期间强制整窗可交互（悬停菜单不触发穿透翻转）
+    this.menuPending = false; // 正在拉余额服务商目录准备打开菜单（避免连按右键叠开两个）
     this.menuClose = null; // 当前菜单的 close()（打开时挂载，关闭后置空）
     // 余额气泡
     this.bubbleOn = false;

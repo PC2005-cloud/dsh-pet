@@ -433,3 +433,32 @@ export async function postAction(baseUrl: string, body?: unknown): Promise<boole
     return false;
   }
 }
+
+/** 余额服务商目录：GET 一次并收窄成 `[{ id, name }]`；形状不对、超时或请求失败返回 null。
+ *  菜单的「查询列表」据此列服务——拿不到目录就不出现这一项，不弹空子菜单。 */
+export async function fetchBalanceProviders(
+  baseUrl: string,
+  timeoutMs = 1500,
+): Promise<{ id: string; name: string }[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(baseUrl, { cache: 'no-store', signal: controller.signal });
+    if (!res.ok) return null;
+    const raw = (await res.json().catch(() => null)) as { providers?: unknown } | null;
+    if (!raw || !Array.isArray(raw.providers)) return null;
+    const list: { id: string; name: string }[] = [];
+    for (const item of raw.providers) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.id === 'string' && rec.id !== '' && typeof rec.name === 'string' && rec.name !== '') {
+        list.push({ id: rec.id, name: rec.name });
+      }
+    }
+    return list;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

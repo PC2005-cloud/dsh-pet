@@ -42,6 +42,21 @@ export const displayMenuBranch = (): MenuBranch => ({
   })),
 });
 
+/** 「查询列表」子菜单：列出全部已注册的余额服务商，点一项就用那一家手动查一次。
+ *  目录为空（一个服务商都没注册）时返回 null，菜单里不出现空的「查询列表」。 */
+export const balanceProvidersBranch = (providers: readonly { id: string; name: string }[]): MenuBranch | null =>
+  providers.length > 0
+    ? {
+        id: 'balance-list',
+        label: MENU_LABELS['balance-list'],
+        children: providers.map((provider): MenuLeaf => ({
+          label: provider.name,
+          action: 'show-balance-provider',
+          provider: provider.id,
+        })),
+      }
+    : null;
+
 /** 第三方菜单项统一收在这个一级菜单下（宿主自己的菜单项不进这里）。 */
 export const MORE_MENU_LABEL = MENU_LABELS.more;
 

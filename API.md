@@ -54,7 +54,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `DELETE /dsh-pet-7340/chat/memory` | 清空这些残留历史 |
 | `GET /dsh-pet-7340/memory/providers` | 记忆实现目录（配置项 `main.memoryProvider` 的取值来源） |
 | `GET /dsh-pet-7340/balance/providers` | 余额服务商目录（配置项 `main.balanceProvider` 的取值来源） |
-| `POST /dsh-pet-7340/balance` | 立即刷新一次余额并弹气泡 |
+| `POST /dsh-pet-7340/balance` | 立即刷新一次余额并弹气泡（可带 `?provider=` 临时改用某一家服务商） |
 | `POST /dsh-pet-7340/environment` | **查环境**：城市 + 天气 |
 | `POST /dsh-pet-7340/page-visible` | 渲染端上报页面是否可见（**内部通道**） |
 

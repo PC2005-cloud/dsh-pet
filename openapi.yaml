@@ -362,6 +362,9 @@ paths:
           消费端据此决定"余额不可用时要不要必弹文字说明"。
         - 带 `?pet=` 时，叶子另带 `petId`：**只有这只宠物**弹气泡与档位动画；不带则不写归属，
           所有开启余额的宠物照常显示（斜杠命令与周期刷新都走这条）。
+        - 带 `?provider=` 时本次改用这一家服务商查（取值见 `/balance/providers`），**只覆盖这一次**，
+          不写配置、不影响之后的周期刷新；未注册的 id 会让余额叶子记为 `unsupported`，
+          端点本身仍返回 `ok: true`。
         - 常规的周期刷新由宿主**自己的定时器**完成（周期来自配置
           `eventsRefreshSec.balance`，默认 1800 秒），前端不需要轮询它。
       parameters:
@@ -382,6 +385,14 @@ paths:
           schema:
             type: string
             enum: [web, desktop, both, any]
+        - name: provider
+          in: query
+          required: false
+          description: |
+            本次刷新指定的服务商 id（取值见 `/balance/providers`，右键「查询列表」点的那一家）。
+            只覆盖这一次，不写配置；缺省或空串仍按 `main.balanceProvider` → 跟随当前对话服务商。
+          schema:
+            type: string
       responses:
         "200":
           description: 刷新动作已完成（不代表余额可用）

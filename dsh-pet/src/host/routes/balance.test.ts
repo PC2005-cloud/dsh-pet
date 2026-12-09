@@ -15,7 +15,7 @@ import { failResult } from './result.ts';
 const CONFIG_PATH = fileURLToPath(new URL('../../../assets/config.jsonc', import.meta.url));
 
 /** 一次 refreshBalance 的入参。 */
-type RefreshCall = { manual: boolean; petId?: string };
+type RefreshCall = { manual: boolean; petId?: string; provider?: string };
 
 /** 造最小路由依赖：requirePet 认 main，refreshBalance 记录入参。 */
 function makeDeps(overrides: Partial<PetRouteDeps> = {}): { deps: PetRouteDeps; calls: RefreshCall[] } {
@@ -29,8 +29,12 @@ function makeDeps(overrides: Partial<PetRouteDeps> = {}): { deps: PetRouteDeps; 
         : { ok: false as const, res: failResult('unknown-pet', '没有这只桌宠') },
     surfaceBlocked: () => null,
     lockBlocked: () => null,
-    refreshBalance: async (manual?: boolean, petId?: string) => {
-      calls.push({ manual: manual === true, ...(petId === undefined ? {} : { petId }) });
+    refreshBalance: async (manual?: boolean, petId?: string, provider?: string) => {
+      calls.push({
+        manual: manual === true,
+        ...(petId === undefined ? {} : { petId }),
+        ...(provider === undefined ? {} : { provider }),
+      });
     },
     ...overrides,
   } as unknown as PetRouteDeps;
@@ -74,6 +78,35 @@ describe('/balance —— 不带 pet：全局刷新', () => {
     const { deps, calls } = makeDeps();
     body(await handleBalanceRoutes(deps, post('?pet=')));
     assert.deepEqual(calls, [{ manual: true }]);
+  });
+});
+
+describe('/balance —— provider：只覆盖本次刷新用的服务商', () => {
+  test('不带 pet 也能指定 provider，交给刷新函数', async () => {
+    const { deps, calls } = makeDeps();
+    const b = body(await handleBalanceRoutes(deps, post('?provider=opencode-go')));
+
+    assert.deepEqual(b, { ok: true });
+    assert.deepEqual(calls, [{ manual: true, provider: 'opencode-go' }]);
+  });
+
+  test('带 pet 时 provider 与 petId 一起交给刷新函数', async () => {
+    const { deps, calls } = makeDeps();
+    body(await handleBalanceRoutes(deps, post('?pet=main&surface=web&provider=commandcode')));
+    assert.deepEqual(calls, [{ manual: true, petId: 'main', provider: 'commandcode' }]);
+  });
+
+  test('provider 为空串视作没给', async () => {
+    const { deps, calls } = makeDeps();
+    body(await handleBalanceRoutes(deps, post('?pet=main&surface=web&provider=')));
+    assert.deepEqual(calls, [{ manual: true, petId: 'main' }]);
+  });
+
+  test('门禁拦住时不刷新，provider 也不例外', async () => {
+    const { deps, calls } = makeDeps({ lockBlocked: () => failResult('locked', '正被占用') } as Partial<PetRouteDeps>);
+    const b = body(await handleBalanceRoutes(deps, post('?pet=main&surface=web&provider=commandcode')));
+    assert.equal(b.reason, 'locked');
+    assert.deepEqual(calls, []);
   });
 });
 

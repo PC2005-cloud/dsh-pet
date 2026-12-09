@@ -347,7 +347,7 @@
   // 键的写法（两端同名；某端没有的项写进来不报错，只是不生效）：
   //   · 工具项取动作 id：show-balance / show-environment / todo / whisper / chat / sleep / home；
   //     桌面端另有 open-site（打开软件或网站）、reload（重载配置）。
-  //   · 分支项取分支 id：anim（动作）/ meme（配图）/ display（显示位置）/ more（更多，第三方菜单项）。
+  //   · 分支项取分支 id：anim（动作）/ meme（配图）/ display（显示位置）/ more（更多，第三方菜单项）/ balance-list（查询列表，列出全部已注册余额服务商）。
   //   · 睡觉与起来是同一个入口，只写 sleep：睡着时菜单自动显示成「起来」。
   // 只作用于一级：动作里的待机/移动等分类、配图里的单张图都不受影响。
   // 两点代价：display 是单向门——隐藏后「都不显示」只能回设置页或托盘切回来；

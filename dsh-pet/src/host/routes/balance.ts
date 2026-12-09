@@ -4,6 +4,7 @@
  * 不实现各服务商的取数协议（归 ./balance/providers）。
  * `pet` 缺省 = 全局刷新，所有开了余额的宠物照常显示（第三方与斜杠命令走这条）；
  * 给了就只让该宠物显示，并依次过显示端与占用锁门禁（睡觉由分发器统一挡）。
+ * `provider` 只覆盖本次刷新用的服务商（右键「查询列表」点的那一家），不写配置、不影响周期刷新。
  * 目录只转发注册表的结论，不读配置。
  * 依赖（PetRouteDeps）显式传入，模块内不读全局、不建状态。
  * @module dsh-pet/src/host/routes/balance
@@ -30,9 +31,11 @@ export async function handleBalanceRoutes(deps: PetRouteDeps, input: RouteInput)
   if (method !== 'POST') return methodNotAllowed();
 
   const requested = String(url.searchParams.get('pet') ?? '').trim();
+  // 本次指定服务商：只覆盖这一次刷新，不写配置（右键「查询列表」点的那一家）。
+  const provider = String(url.searchParams.get('provider') ?? '').trim() || undefined;
   if (requested === '') {
     // 不带 pet：老调用方与 /balance 命令的路，不写归属 → 所有开了余额的宠物都照常显示
-    await refreshBalance(true);
+    await refreshBalance(true, undefined, provider);
     return okResult({ ok: true });
   }
   try {
@@ -44,7 +47,7 @@ export async function handleBalanceRoutes(deps: PetRouteDeps, input: RouteInput)
     if (noSurface) return noSurface;
     const blocked = lockBlocked(who.petId, url.searchParams);
     if (blocked) return blocked;
-    await refreshBalance(true, who.petId);
+    await refreshBalance(true, who.petId, provider);
     return okResult({ ok: true });
   } catch (e) {
     // 配置读取失败等（安装损坏）→ 显式失败，不静默（与其它动作端点同一口径）

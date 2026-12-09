@@ -83,6 +83,26 @@ test('配置指定了服务商：用它查，不跟随当前对话服务商', as
   assert.equal(leaf().provider, 'test-a', '配置项优先于当前对话服务商');
 });
 
+test('本次显式指定服务商：压过配置，且只影响这一次', async () => {
+  useProvider('test-a');
+  useProvider('test-b');
+  const { refreshBalance, leaf } = harness(configOf({ balanceProvider: 'test-a' }), 'test-b');
+  await refreshBalance(true, 'main', 'test-b');
+  assert.equal(leaf().provider, 'test-b', '显式指定优先于配置项');
+
+  await refreshBalance();
+  assert.equal(leaf().provider, 'test-a', '覆盖只作用于这一次，之后回到配置');
+});
+
+test('本次显式指定未注册的服务商：显式 unsupported，不回落配置', async () => {
+  useProvider('test-a');
+  const { refreshBalance, leaf } = harness(configOf({ balanceProvider: 'test-a' }), 'test-a');
+  await refreshBalance(true, 'main', 'no-such-provider');
+  assert.equal(leaf().ok, false);
+  assert.equal(leaf().provider, 'no-such-provider');
+  assert.equal(leaf().reason, 'unsupported');
+});
+
 test('配置为空：跟随当前对话服务商', async () => {
   useProvider('test-a');
   useProvider('test-b');
