@@ -22,6 +22,8 @@ export {
   sortForDisplay,
 } from './format.ts';
 export type { NoteEmptyKind, NoteFilterInput, NoteListInput, NoteListQuery, NoteSortInput } from './format.ts';
+export { createNoteIcon, NOTE_ICON_SHAPES } from './icons.ts';
+export type { NoteIconName, NoteIconShape } from './icons.ts';
 export { parseNoteItem, parseNoteList } from './types.ts';
 export type { NoteItem } from './types.ts';
 export { appendMarkdown, headingTagFor, parseInline, parseMarkdown } from './markdown.ts';

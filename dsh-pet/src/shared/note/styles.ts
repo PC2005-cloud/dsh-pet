@@ -42,9 +42,15 @@ export const NOTE_CSS = [
   'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '.dsh-pet-note-count{font-size:.846em;color:rgba(43,43,43,.45);flex:0 0 auto}',
   '.dsh-pet-note-iconbtn{border:none;background:transparent;color:rgba(43,43,43,.55);font-size:1em;line-height:1;',
-  'padding:.308em .385em;border-radius:.462em;cursor:pointer;flex:0 0 auto}',
+  'padding:.308em .385em;border-radius:.462em;cursor:pointer;flex:0 0 auto;display:inline-flex;',
+  'align-items:center;justify-content:center}',
+  '.dsh-pet-note-iconbtn>svg{display:block;width:1.231em;height:1.231em}',
   '.dsh-pet-note-iconbtn:hover{background:rgba(0,0,0,.06)}',
   '.dsh-pet-note-iconbtn.is-on{color:#2b2b2b;background:rgba(0,0,0,.08)}',
+  // 危险操作（删除）：常态就是红的，不靠 hover 才暴露。
+  '.dsh-pet-note-iconbtn.dsh-pet-note-danger{color:#c0392b}',
+  '.dsh-pet-note-iconbtn.dsh-pet-note-danger:hover{background:rgba(192,57,43,.1);color:#a93226}',
+  '.dsh-pet-note-iconbtn.dsh-pet-note-danger.is-armed{background:rgba(192,57,43,.14);color:#a93226}',
 
   // ── 两屏切换 ──
   '.dsh-pet-note-view{display:none;flex:1;min-height:0;flex-direction:column}',
@@ -84,6 +90,19 @@ export const NOTE_CSS = [
   'gap:.231em;padding:1.2em;text-align:center}',
   '.dsh-pet-note-empty-title{font-size:1em;color:rgba(43,43,43,.6)}',
   '.dsh-pet-note-empty-hint{font-size:.846em;color:rgba(43,43,43,.4)}',
+  // 来自待办时的筛选条：点 ✕ 清除筛选，回到全部笔记。
+  '.dsh-pet-note-chiprow{display:flex;align-items:center;gap:.385em;padding:.385em .692em 0;flex:0 0 auto}',
+  '.dsh-pet-note-chip{display:inline-flex;align-items:center;gap:.308em;max-width:100%;padding:.231em .538em;',
+  'border-radius:999px;background:rgba(68,102,232,.1);color:#4466e8;border:1px solid rgba(68,102,232,.2);',
+  'font-size:.846em;min-width:0}',
+  '.dsh-pet-note-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.dsh-pet-note-chip-x{border:none;background:transparent;color:inherit;cursor:pointer;font-family:inherit;',
+  'font-size:1em;line-height:1;padding:0 .154em;flex:0 0 auto;opacity:.75}',
+  '.dsh-pet-note-chip-x:hover{opacity:1}',
+  // hidden 守卫：`[hidden]` 的 display:none 来自浏览器默认样式表，会被上面的 display:flex 覆盖。
+  // 漏了这几条，「加载中…」会一直挂在底部（并和列表各占一半高度）、阅读态的工具条也藏不住。
+  '.dsh-pet-note-empty[hidden],.dsh-pet-note-list[hidden],.dsh-pet-note-tools[hidden],',
+  '.dsh-pet-note-chiprow[hidden],.dsh-pet-note-view[hidden]{display:none}',
   '.dsh-pet-note-foot{flex:0 0 auto;display:flex;align-items:center;gap:.462em;padding:.231em .692em .462em;',
   'font-size:.846em;color:rgba(43,43,43,.38)}',
   '.dsh-pet-note-foot-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',

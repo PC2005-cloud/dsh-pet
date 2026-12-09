@@ -54,6 +54,19 @@ describe('notePanelTopMarginPx —— 桌面窗口上边距', () => {
   });
 });
 
+describe('NOTE_CSS —— hidden 守卫', () => {
+  test('凡是「有 display 声明又用 hidden 切换」的容器，都有对应的 [hidden] 守卫', () => {
+    // 这几条都用 parts.xxx.hidden 切换，且自身声明了 display:flex —— 缺守卫时 hidden 会被覆盖，
+    // 表现是「加载中…」常驻、阅读态工具条不消失、筛选条关不掉。
+    for (const name of ['empty', 'list', 'tools', 'chiprow']) {
+      assert.ok(
+        NOTE_CSS.includes(`.dsh-pet-note-${name}[hidden]`),
+        `缺少 .dsh-pet-note-${name}[hidden]{display:none} 守卫`,
+      );
+    }
+  });
+});
+
 describe('NOTE_CSS —— 尺寸锚字号', () => {
   test('面板尺寸从 --f 派生，不写死字号与宽度', () => {
     assert.ok(NOTE_CSS.includes('var(--f)'), '面板尺寸应锚 --f');

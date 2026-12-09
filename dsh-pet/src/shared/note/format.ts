@@ -19,6 +19,8 @@ export interface NoteFilterInput {
   body: string;
   category: string | null;
   isArchived: boolean;
+  /** 关联的待办；`null` = 未关联。按待办筛选要看它。 */
+  todoId: string | null;
 }
 
 /** 展示排序要认得的字段。 */
@@ -39,6 +41,8 @@ export interface NoteListQuery {
   category: string | null;
   /** true = 看「已归档」视图；false = 看未归档。两个视图互斥。 */
   archived: boolean;
+  /** 只看某条待办名下的笔记；null = 不限待办。从待办行点「📝 N」进来时设它。 */
+  todoId: string | null;
 }
 
 /** 当天零点的时间戳：跨日比较用它，避开夏令时造成的 23/25 小时日。 */
@@ -135,7 +139,9 @@ export function sortForDisplay<T extends NoteSortInput>(notes: readonly T[]): T[
 export function filterNotes<T extends NoteListInput>(notes: readonly T[], query: NoteListQuery): T[] {
   const keyword = query.query.trim().toLowerCase();
   const visible = notes.filter((note) => (query.archived ? note.isArchived : !note.isArchived));
-  const byCategory = query.category === null ? visible : visible.filter((note) => note.category === query.category);
+  // 先按待办收窄再按分类：从待办跳进来时，「这条待办有哪些笔记」比分类更具体。
+  const byTodo = query.todoId === null ? visible : visible.filter((note) => note.todoId === query.todoId);
+  const byCategory = query.category === null ? byTodo : byTodo.filter((note) => note.category === query.category);
   const matched =
     keyword === ''
       ? byCategory
@@ -177,7 +183,8 @@ export function emptyKindFor(notes: readonly NoteListInput[], query: NoteListQue
     const archived = notes.filter((note) => note.isArchived).length;
     return archived === 0 ? 'archived-empty' : 'filtered';
   }
-  if (query.query.trim() !== '' || query.category !== null) return 'filtered';
+  // 待办筛选也算「筛选」：从待办跳进来说「还没有笔记」会让人以为笔记没存上。
+  if (query.query.trim() !== '' || query.category !== null || query.todoId !== null) return 'filtered';
   return 'no-notes';
 }
 
@@ -188,5 +195,5 @@ export function emptyKindFor(notes: readonly NoteListInput[], query: NoteListQue
  * @returns 有任一条件生效时为 true。
  */
 export function isFiltering(query: NoteListQuery): boolean {
-  return query.archived || query.category !== null || query.query.trim() !== '';
+  return query.archived || query.category !== null || query.todoId !== null || query.query.trim() !== '';
 }

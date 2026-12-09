@@ -79,7 +79,7 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   let busy = false;
   let notes: NoteItem[] = [];
   let todos: TodoItem[] = [];
-  let query: NoteListQuery = { query: '', category: null, archived: false };
+  let query: NoteListQuery = { query: '', category: null, archived: false, todoId: null };
   let selectedId: string | null = null;
   let editing = false;
   let draft: Draft = { title: '', body: '', category: '' };
@@ -383,7 +383,7 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
     busy = true;
     setNoteBusy(parts, true);
     setNoteError(parts, null);
-    const result = await addNote({}, notesUrl);
+    const result = await addNote(query.todoId === null ? {} : { todoId: query.todoId }, notesUrl);
     busy = false;
     if (disposed) return;
     setNoteBusy(parts, false);
@@ -405,6 +405,17 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   parts.filterButton.addEventListener('click', () => openFilterMenu());
   parts.newButton.addEventListener('click', () => void createAndEdit());
   parts.closeButton.addEventListener('click', () => options.onClose?.());
+
+  // 两屏各有一颗「打开待办面板」：从详情跳时带上当前笔记关联的待办 id（桌面端目前不按它定位，
+  // 但将来要「跳到具体那条待办」时这里已经把信息递过去了）。
+  const jumpToTodo = (): void => options.onOpenTodo?.(selectedNote()?.todoId ?? '');
+  parts.listTodoButton.addEventListener('click', jumpToTodo);
+  parts.detailTodoButton.addEventListener('click', jumpToTodo);
+  // 清除「来自待办」筛选：回到全部笔记。清掉后仍停在列表，用户能立刻看到全集。
+  parts.chipClear.addEventListener('click', () => {
+    query = { ...query, todoId: null };
+    paintList();
+  });
 
   parts.titleInput.addEventListener('input', () => {
     draft.title = parts.titleInput.value;
@@ -461,14 +472,30 @@ export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   parts.list.hidden = true;
   void reload();
 
-  /** 找到某条待办名下的第一篇笔记并打开；找不到就停在列表（并重拉一次再试）。 */
+  /** 找到某条待办名下的笔记：只有一篇就直接进，多篇就进「按该待办筛选」的列表让用户挑。 */
   function openNotesForTodo(todoId: string): void {
     const open = (): boolean => {
-      // 按展示顺序取第一篇：列表怎么排，这里就跳哪一篇，与用户在清单里看到的顺序一致。
-      const first = notes.filter((note) => note.todoId === todoId).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      if (first === undefined) return false;
-      showNoteView(parts, 'detail');
-      openDetail(first.id, false);
+      // 按展示顺序取：列表怎么排，这里就怎么挑「那唯一一篇」。
+      const linked = notes.filter((note) => note.todoId === todoId).sort((a, b) => b.updatedAt - a.updatedAt);
+      if (linked.length === 0) {
+        // 一条都没有：仍然进筛选列表（用户能据此判断「这条待办确实没笔记」），而不是停在原地什么都不发生。
+        query = { ...query, todoId, archived: false };
+        selectedId = null;
+        editing = false;
+        showNoteView(parts, 'list');
+        paintList();
+        return true;
+      }
+      if (linked.length === 1) {
+        // 只有一篇时没有「选哪篇」的问题，直接进去，省一次点击。
+        openDetail(linked[0]!.id, false);
+        return true;
+      }
+      query = { ...query, todoId, archived: false };
+      selectedId = null;
+      editing = false;
+      showNoteView(parts, 'list');
+      paintList();
       return true;
     };
     if (open()) return;

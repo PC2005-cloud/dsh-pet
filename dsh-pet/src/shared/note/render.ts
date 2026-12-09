@@ -7,6 +7,7 @@
  * @module dsh-pet/src/shared/note/render
  */
 import { parseMarkdown, appendMarkdown } from './markdown.ts';
+import { createNoteIcon, type NoteIconName } from './icons.ts';
 import { bodyPreview, charCount, emptyKindFor, filterNotes, relativeTime, type NoteListQuery } from './format.ts';
 import { MARKDOWN_BUTTONS, type MarkdownAction } from './toolbar.ts';
 import type { NoteItem } from './types.ts';
@@ -21,6 +22,10 @@ export interface NotePanelParts {
   count: HTMLSpanElement;
   /** 右上角关闭按钮。 */
   closeButton: HTMLButtonElement;
+  /** 列表屏头部的「跳到待办面板」按钮。 */
+  listTodoButton: HTMLButtonElement;
+  /** 详情屏头部的「跳到待办面板」按钮。 */
+  detailTodoButton: HTMLButtonElement;
 
   /** 列表屏。 */
   listView: HTMLDivElement;
@@ -32,6 +37,12 @@ export interface NotePanelParts {
   newButton: HTMLButtonElement;
   /** 清单容器。 */
   list: HTMLUListElement;
+  /** 来自待办时的筛选条（整行，含清除按钮）；无筛选时隐藏。 */
+  chipRow: HTMLDivElement;
+  /** 筛选条里的待办标题文字。 */
+  chipText: HTMLSpanElement;
+  /** 筛选条的清除按钮。 */
+  chipClear: HTMLButtonElement;
   /** 空态容器（含两行文案）。 */
   empty: HTMLDivElement;
   emptyTitle: HTMLDivElement;
@@ -124,6 +135,25 @@ function button(className: string, text: string, label: string): HTMLButtonEleme
 }
 
 /**
+ * 造一个「只有图标」的按钮。
+ *
+ * 图标是内联 SVG（见 ./icons）：形状不随系统 emoji 字体变，也能跟随按钮的 `color` 着色
+ * ——删除按钮要红色，emoji 做不到这一点。
+ *
+ * @param className - 额外 class（如危险态）。
+ * @param icon - 图标语义名。
+ * @param label - 无障碍名与 tooltip。
+ */
+function iconButton(className: string, icon: NoteIconName, label: string): HTMLButtonElement {
+  const node = element('button', 'dsh-pet-note-iconbtn' + (className === '' ? '' : ' ' + className), '');
+  node.type = 'button';
+  node.setAttribute('aria-label', label);
+  node.title = label;
+  node.appendChild(createNoteIcon(icon));
+  return node;
+}
+
+/**
  * 造面板骨架（尚未挂进文档）。
  *
  * @returns 面板需要的全部元素引用。
@@ -137,8 +167,9 @@ export function createNoteParts(): NotePanelParts {
   const headTitle = element('span', 'dsh-pet-note-title', '笔记');
   const count = element('span', 'dsh-pet-note-count', '');
   count.setAttribute('aria-live', 'polite');
-  const closeButton = button('dsh-pet-note-iconbtn', '✕', '关闭笔记面板');
-  head.append(headTitle, count, closeButton);
+  const closeButton = iconButton('', 'close', '关闭笔记面板');
+  const listTodoButton = iconButton('', 'todo', '打开待办面板');
+  head.append(headTitle, count, listTodoButton, closeButton);
 
   // ── 列表屏 ──
   const listView = element('div', 'dsh-pet-note-view is-on');
@@ -153,21 +184,30 @@ export function createNoteParts(): NotePanelParts {
   searchRow.append(search, filterButton, newButton);
   const list = element('ul', 'dsh-pet-note-list');
   list.hidden = true;
+  // 「来自待办」筛选条：从待办点 📝 N 进来时显示，点 ✕ 回到全部笔记。
+  const chipRow = element('div', 'dsh-pet-note-chiprow');
+  const chip = element('span', 'dsh-pet-note-chip');
+  const chipText = element('span', 'dsh-pet-note-chip-text', '');
+  const chipClear = button('dsh-pet-note-chip-x', '✕', '清除「来自待办」筛选');
+  chip.append(chipText, chipClear);
+  chipRow.append(chip);
+  chipRow.hidden = true;
   const empty = element('div', 'dsh-pet-note-empty');
   const emptyTitle = element('div', 'dsh-pet-note-empty-title', '加载中…');
   const emptyHint = element('div', 'dsh-pet-note-empty-hint', '');
   empty.append(emptyTitle, emptyHint);
-  listView.append(searchRow, list, empty);
+  listView.append(searchRow, chipRow, list, empty);
 
   // ── 详情屏 ──
   const detailView = element('div', 'dsh-pet-note-view');
   const detailHead = element('div', 'dsh-pet-note-head');
-  const backButton = button('dsh-pet-note-iconbtn', '‹', '返回笔记列表');
-  const pinButton = button('dsh-pet-note-iconbtn', '📌', '置顶');
-  const archiveButton = button('dsh-pet-note-iconbtn', '🗄', '归档');
-  const deleteButton = button('dsh-pet-note-iconbtn', '🗑', '删除');
-  const editToggle = button('dsh-pet-note-iconbtn', '✏️', '编辑');
-  detailHead.append(backButton, pinButton, archiveButton, deleteButton, editToggle);
+  const backButton = iconButton('', 'back', '返回笔记列表');
+  const detailTodoButton = iconButton('', 'todo', '打开待办面板');
+  const pinButton = iconButton('', 'pin', '置顶');
+  const archiveButton = iconButton('', 'archive', '归档');
+  const deleteButton = iconButton('dsh-pet-note-danger', 'trash', '删除');
+  const editToggle = iconButton('', 'edit', '编辑');
+  detailHead.append(backButton, detailTodoButton, pinButton, archiveButton, deleteButton, editToggle);
 
   const bodyBox = element('div', 'dsh-pet-note-body');
   const titleInput = element('input', 'dsh-pet-note-titleinput');
@@ -224,11 +264,16 @@ export function createNoteParts(): NotePanelParts {
     headTitle,
     count,
     closeButton,
+    listTodoButton,
+    detailTodoButton,
     listView,
     search,
     filterButton,
     newButton,
     list,
+    chipRow,
+    chipText,
+    chipClear,
     empty,
     emptyTitle,
     emptyHint,
@@ -285,6 +330,15 @@ export function renderNoteList(
 ): void {
   const visible = filterNotes(notes, query);
   parts.count.textContent = visible.length === 0 ? '' : `${visible.length} 篇`;
+
+  // 「来自待办」筛选条：只有按待办筛选时才出现。标题取不到（待办已删）就退回一句通用文案，
+  // 不能让筛选条凭空消失——那样用户就找不到「清除筛选」的入口了。
+  if (query.todoId !== null) {
+    parts.chipText.textContent = '来自待办：' + (todoTitles.get(query.todoId) ?? '未命名待办');
+    parts.chipRow.hidden = false;
+  } else {
+    parts.chipRow.hidden = true;
+  }
   parts.list.textContent = '';
 
   const emptyKind = emptyKindFor(notes, query);
@@ -364,8 +418,10 @@ export function renderNoteDetail(
   parts.archiveButton.classList.toggle('is-on', note.isArchived);
   parts.archiveButton.setAttribute('aria-pressed', String(note.isArchived));
   parts.archiveButton.title = note.isArchived ? '取消归档' : '归档';
-  parts.editToggle.textContent = editing ? '👁' : '✏️';
+  parts.editToggle.textContent = '';
+  parts.editToggle.appendChild(createNoteIcon(editing ? 'preview' : 'edit'));
   parts.editToggle.setAttribute('aria-label', editing ? '预览' : '编辑');
+  parts.editToggle.title = editing ? '预览' : '编辑';
 
   parts.textarea.hidden = !editing;
   parts.preview.hidden = editing;
@@ -411,26 +467,29 @@ function applyDeleteArm(parts: NotePanelParts, onDelete: () => void): void {
     window.clearTimeout(Number(node.dataset.timer));
     delete node.dataset.timer;
   }
-  node.textContent = '🗑';
-  node.title = '删除';
-  node.classList.remove('is-on');
+  /** 复原成「垃圾桶」形态（含图标重建：确认态会把内容换成文字）。 */
+  const restore = (): void => {
+    delete node.dataset.armed;
+    node.textContent = '';
+    node.appendChild(createNoteIcon('trash'));
+    node.title = '删除';
+    node.classList.remove('is-armed');
+  };
+  restore();
   node.onclick = () => {
     if (node.dataset.armed === '1') {
-      delete node.dataset.armed;
       onDelete();
       return;
     }
     node.dataset.armed = '1';
+    // 二次确认只换文案不换位置：按钮宽度会变，但它在头部最后一位，不会把别的按钮挤走。
     node.textContent = '确认删除？';
     node.title = '再点一次删除';
-    node.classList.add('is-on');
+    node.classList.add('is-armed');
     const timer = window.setTimeout(() => {
       if (!node.isConnected) return;
-      delete node.dataset.armed;
       delete node.dataset.timer;
-      node.textContent = '🗑';
-      node.title = '删除';
-      node.classList.remove('is-on');
+      restore();
     }, DELETE_ARM_MS);
     node.dataset.timer = String(timer);
   };

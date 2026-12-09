@@ -31,6 +31,7 @@ function note(overrides: Partial<NoteListInput> = {}): NoteListInput {
     body: '',
     category: null,
     isArchived: false,
+    todoId: null,
     isPinned: false,
     updatedAt: 1_000,
     createdAt: 1_000,
@@ -38,9 +39,9 @@ function note(overrides: Partial<NoteListInput> = {}): NoteListInput {
   };
 }
 
-/** 默认查询：未归档、不筛分类、不搜。 */
+/** 默认查询：未归档、不筛分类、不筛待办、不搜。 */
 function query(overrides: Partial<NoteListQuery> = {}): NoteListQuery {
-  return { query: '', category: null, archived: false, ...overrides };
+  return { query: '', category: null, archived: false, todoId: null, ...overrides };
 }
 
 /** 清单里出现过的分类。 */
@@ -183,6 +184,35 @@ describe('filterNotes —— 分类与搜索', () => {
   test('分类与关键字同时生效（取交集）', () => {
     assert.equal(filterNotes(notes, query({ query: 'select', category: 'SQL' })).length, 1);
     assert.equal(filterNotes(notes, query({ query: 'docker', category: 'SQL' })).length, 0);
+  });
+});
+
+describe('filterNotes —— 按待办筛选', () => {
+  const notes = [
+    note({ title: '甲', todoId: 'todo-1' }),
+    note({ title: '乙', todoId: 'todo-1' }),
+    note({ title: '丙', todoId: 'todo-2' }),
+    note({ title: '丁', todoId: null }),
+  ];
+
+  test('只留该待办名下的笔记', () => {
+    assert.deepEqual(
+      filterNotes(notes, query({ todoId: 'todo-1' })).map((item) => item.title),
+      ['甲', '乙'],
+    );
+  });
+
+  test('待办筛选与关键字、分类取交集', () => {
+    assert.equal(filterNotes(notes, query({ todoId: 'todo-1', query: '乙' })).length, 1);
+    assert.equal(filterNotes(notes, query({ todoId: 'todo-1', category: 'SQL' })).length, 0);
+  });
+
+  test('待办筛选也算「正在筛选」（筛选按钮要能高亮）', () => {
+    assert.equal(isFiltering(query({ todoId: 'todo-1' })), true);
+  });
+
+  test('待办筛不出结果时按「筛选无结果」处理', () => {
+    assert.equal(emptyKindFor(notes, query({ todoId: 'todo-missing' })), 'filtered');
   });
 });
 
