@@ -40,6 +40,7 @@ export const fr: Record<Key, string> = {
   shortcutRowCapture: 'Capture d’écran',
   shortcutRowPaste: 'Coller une image',
   shortcutRowTodo: 'Tâches',
+  shortcutRowNote: 'Notes',
   shortcutRowSleep: 'Dormir / réveiller',
   shortcutRowDisplay: 'Position d’affichage',
   shortcutRowSidebar: 'Ouvrir le chat latéral',
@@ -112,6 +113,8 @@ export const fr: Record<Key, string> = {
   defaultConfig: 'Configuration par défaut (lecture seule, référence complète)',
   userConfig: 'Configuration utilisateur (remplacements personnalisés)',
   todosFile: 'Données de tâches (texte, échéance et état ; les supprimer vide toutes les tâches)',
+  notesFile:
+    'Données de notes (titre, contenu, catégorie, état épinglé/archivé et tâche liée ; les supprimer vide toutes les notes)',
   animationDir: 'Dossier des animations (pour ajouter ou personnaliser des animations)',
   memesDir: 'Dossier des mèmes (pour ajouter ou personnaliser des images)',
   logFile: 'Fichier journal (pour le dépannage ; peut être vidé)',

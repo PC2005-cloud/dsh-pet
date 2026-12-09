@@ -56,9 +56,30 @@ Object.assign(PetSprite.prototype, {
     // 面板是外部塞进来的 DOM，重建 innerHTML 会把它自己抹掉，所以这一段只补显隐与让位。
     this.bubble.classList.toggle('dsh-pet-todo-bubble', this.todoOpen);
     if (this.todoOpen) {
-      this.bubble.classList.remove('is-whisper', 'is-clickable', 'is-expanded', S.MEME_BUBBLE_CLASS);
+      this.bubble.classList.remove(
+        'is-whisper',
+        'is-clickable',
+        'is-expanded',
+        S.MEME_BUBBLE_CLASS,
+        'dsh-pet-note-bubble',
+      );
       this.bubble.classList.add('is-on');
       window.__dshPetDebug.lastBubbleTitle = '待办事项';
+      this.syncInputBusy();
+      return;
+    }
+    // 笔记面板同样是外部塞进来的 DOM：只补显隐与让位，不重建 innerHTML（会把它自己抹掉）。
+    this.bubble.classList.toggle('dsh-pet-note-bubble', this.noteOpen);
+    if (this.noteOpen) {
+      this.bubble.classList.remove(
+        'is-whisper',
+        'is-clickable',
+        'is-expanded',
+        S.MEME_BUBBLE_CLASS,
+        'dsh-pet-todo-bubble',
+      );
+      this.bubble.classList.add('is-on');
+      window.__dshPetDebug.lastBubbleTitle = '笔记';
       this.syncInputBusy();
       return;
     }

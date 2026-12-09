@@ -39,6 +39,7 @@ export const ja: Record<Key, string> = {
   shortcutRowCapture: 'スクリーンショット',
   shortcutRowPaste: '画像を貼り付け',
   shortcutRowTodo: 'ToDo',
+  shortcutRowNote: 'ノート',
   shortcutRowSleep: '寝る / 起きる',
   shortcutRowDisplay: '表示位置',
   shortcutRowSidebar: 'サイドバーの会話を開く',
@@ -111,6 +112,8 @@ export const ja: Record<Key, string> = {
   defaultConfig: 'デフォルト設定（読み取り専用、完全なリファレンス）',
   userConfig: 'ユーザー設定（カスタム上書き）',
   todosFile: 'ToDo データ（リストの内容、期限、完了状態。削除すると ToDo がすべて消えます）',
+  notesFile:
+    'ノートデータ（タイトル、本文、カテゴリ、ピン留め/アーカイブ状態、関連 ToDo。削除するとノートがすべて消えます）',
   animationDir: 'アニメーション素材ディレクトリ（アニメーションをカスタマイズ / 追加できます）',
   memesDir: 'ミーム画像ディレクトリ（画像をカスタマイズ / 追加できます）',
   logFile: 'ログファイル（トラブルシューティング用。消去しても問題ありません）',

@@ -39,6 +39,7 @@ export const de: Record<Key, string> = {
   shortcutRowCapture: 'Bildschirmfoto',
   shortcutRowPaste: 'Bild einfügen',
   shortcutRowTodo: 'Aufgaben',
+  shortcutRowNote: 'Notizen',
   shortcutRowSleep: 'Schlafen / Aufwachen',
   shortcutRowDisplay: 'Anzeigeposition',
   shortcutRowSidebar: 'Seitenleisten-Chat öffnen',
@@ -111,6 +112,8 @@ export const de: Record<Key, string> = {
   defaultConfig: 'Standardkonfiguration (schreibgeschützt, vollständige Referenz)',
   userConfig: 'Benutzerkonfiguration (eigene Überschreibungen)',
   todosFile: 'To-do-Daten (Listentext, Fälligkeit und Erledigt-Status; Löschen entspricht alle To-dos leeren)',
+  notesFile:
+    'Notizdaten (Titel, Text, Kategorie, Anheft-/Archivstatus und verknüpfte Aufgabe; Löschen entspricht alle Notizen leeren)',
   animationDir: 'Verzeichnis der Animations-Assets (Animationen anpassen/ergänzen)',
   memesDir: 'Verzeichnis der Meme-Bilder (Bilder anpassen/ergänzen)',
   logFile: 'Protokolldatei (für die Fehlersuche; kann geleert werden)',
