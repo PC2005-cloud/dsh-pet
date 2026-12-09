@@ -73,6 +73,8 @@ export interface SaveFields {
   chatModel: ModelSelection;
   chatMemoryRounds: number;
   chatImageLimit: number;
+  /** 笔记面板的整体缩放倍率（1 = 标准）。 */
+  notePanelScale: number;
   font: FontConfig;
   /** 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量。 */
   animationWeights: Weights;
@@ -120,6 +122,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     chatModel: fields.chatModel,
     chatMemoryRounds: fields.chatMemoryRounds,
     chatImageLimit: fields.chatImageLimit,
+    notePanelScale: fields.notePanelScale,
     font: fields.font,
     animationWeights: fields.animationWeights,
   };

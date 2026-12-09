@@ -9,7 +9,14 @@ export { addNote, loadNotes, NOTES_PATH, patchNote, removeNote } from './api.ts'
 export type { NoteDraft, NotePatchInput, NoteResult } from './api.ts';
 export { createNotePanel } from './panel.ts';
 export type { NotePanel, NotePanelOptions } from './panel.ts';
-export { notePanelTopMarginPx } from './styles.ts';
+export {
+  clampNotePanelScale,
+  NOTE_SCALE_DEFAULT,
+  NOTE_SCALE_MAX,
+  NOTE_SCALE_MIN,
+  NOTE_SCALE_PRESETS,
+  notePanelTopMarginPx,
+} from './styles.ts';
 export { NOTE_HOTKEY_HINT, isNoteHotkey } from './hotkey.ts';
 export {
   bodyPreview,

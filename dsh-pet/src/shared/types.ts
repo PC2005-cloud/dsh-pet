@@ -156,6 +156,10 @@ export interface Pet {
   chatAnimationEnabled?: boolean;
   /** 条目级：对话配图张数上限（非负整数，0 = 不限制）。只截「交给模型的清单」，不截碎碎念抽图。 */
   chatImageLimit?: number;
+  /** 条目级：笔记面板的整体缩放倍率（1 = 标准）。只作用于笔记面板，不影响气泡与待办面板。
+   *  面板的其他尺寸都锚在气泡字号上，所以这里用倍率而不是宽高 px——等比放大才不会出现
+   *  「框变大了但字还是那么小」。缺省按 1 处理。 */
+  notePanelScale?: number;
 }
 
 /** 一处「服务商 + 模型」选择（config.jsonc 的 whisperModel / chatModel 段）。

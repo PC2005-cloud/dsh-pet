@@ -15,6 +15,27 @@ import type { FontConfig } from '../types.ts';
 /** 面板根字号相对气泡字号的比例：与待办面板取同一个值，两块面板并排时字号一致。 */
 export const NOTE_FONT_SCALE = 0.618;
 
+/** 面板缩放的默认倍率（= 1）。 */
+export const NOTE_SCALE_DEFAULT = 1;
+
+/** 面板缩放的可选档位：紧凑 / 标准 / 宽松。设置页与两端的取值都从这里来，只在这一处定义。 */
+export const NOTE_SCALE_PRESETS = [0.85, 1, 1.25] as const;
+
+/** 面板缩放的允许区间：配置里写了离谱的值（0、5、NaN）时夹回来，避免面板撑出屏幕。 */
+export const NOTE_SCALE_MIN = 0.8;
+export const NOTE_SCALE_MAX = 1.5;
+
+/**
+ * 把配置里的倍率夹到允许区间。
+ *
+ * @param raw - 配置值；非有限数字按默认值处理。
+ * @returns 落在 [NOTE_SCALE_MIN, NOTE_SCALE_MAX] 内的倍率。
+ */
+export function clampNotePanelScale(raw: unknown): number {
+  const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : NOTE_SCALE_DEFAULT;
+  return Math.min(NOTE_SCALE_MAX, Math.max(NOTE_SCALE_MIN, value));
+}
+
 /** 面板竖向预算（em，基准 = 面板根字号）。 */
 export const NOTE_PANEL_METRICS = {
   /** 头部：上下内边距 + 标题行。 */
@@ -29,8 +50,10 @@ export const NOTE_PANEL_METRICS = {
 export const NOTE_CSS = [
   // ── 外框：沿用气泡的白底圆角；padding 归 0，让头部贴边 ──
   '.dsh-pet-bubble.dsh-pet-note-bubble,.pet-bubble.dsh-pet-note-bubble{padding:0;',
-  'width:min(420px,calc(100vw - 16px));max-width:calc(100vw - 16px);pointer-events:auto;cursor:default}',
-  '.dsh-pet-note{--t:calc(var(--f)*0.618);display:flex;flex-direction:column;position:relative;',
+  // 宽度也从 --t 推导（默认约 416px）：只放大字号而锁死宽度，会变成「字变大但每行还是那么几个字」。
+  'width:min(calc(var(--t)*32),calc(100vw - 16px));max-width:calc(100vw - 16px);pointer-events:auto;',
+  'cursor:default}',
+  '.dsh-pet-note{--t:calc(var(--f)*0.618*var(--note-scale,1));display:flex;flex-direction:column;position:relative;',
   // 高度固定：见模块头，桌面窗口容不下更高的面板。
   'height:calc(var(--t)*(1.23 + 1.615 + 18 + 0.462 + 1.269));',
   'font-size:var(--t);line-height:1.5;color:#2b2b2b;font-family:inherit;user-select:none}',
@@ -188,9 +211,14 @@ export function injectNoteCss(): void {
  * @param size - 该宠物的宽度 px。
  * @returns 需要为面板预留的上边距（px）。
  */
-export function notePanelTopMarginPx(font: FontConfig | undefined, size: number): number {
+export function notePanelTopMarginPx(
+  font: FontConfig | undefined,
+  size: number,
+  scale: number = NOTE_SCALE_DEFAULT,
+): number {
   const m = NOTE_PANEL_METRICS;
-  const panelPx = (m.head + m.content + m.footer) * resolveFontPx(font, size).bubble * NOTE_FONT_SCALE;
+  const safe = clampNotePanelScale(scale);
+  const panelPx = (m.head + m.content + m.footer) * resolveFontPx(font, size).bubble * NOTE_FONT_SCALE * safe;
   const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
   return Math.max(0, Math.ceil(panelPx - overlap));
 }

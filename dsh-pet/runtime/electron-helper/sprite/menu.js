@@ -452,6 +452,8 @@ Object.assign(PetSprite.prototype, {
       onClose: () => this.closeNote(),
       keepOpenOn: (target) => typeof target?.closest === 'function' && target.closest('.pet-hit') !== null,
       onOpenTodo: () => this.openTodoFromNote(),
+      // 面板缩放由配置决定（外观与字体卡里的三档），与算窗口上边距用的是同一个值。
+      scale: this.pet.notePanelScale,
     });
     this.bubble.replaceChildren(panel.el);
     this.notePanel = panel;

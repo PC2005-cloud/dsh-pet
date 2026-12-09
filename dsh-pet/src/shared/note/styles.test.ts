@@ -10,7 +10,17 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { BUBBLE_OVERLAP_RATIO, DEFAULT_FONT, bubbleTopMarginPx, resolveFontPx } from '../fonts.ts';
-import { NOTE_CSS, NOTE_FONT_SCALE, NOTE_PANEL_METRICS, notePanelTopMarginPx } from './styles.ts';
+import {
+  NOTE_CSS,
+  NOTE_FONT_SCALE,
+  NOTE_PANEL_METRICS,
+  NOTE_SCALE_DEFAULT,
+  NOTE_SCALE_MAX,
+  NOTE_SCALE_MIN,
+  NOTE_SCALE_PRESETS,
+  clampNotePanelScale,
+  notePanelTopMarginPx,
+} from './styles.ts';
 import { todoPanelTopMarginPx } from '../todo/styles.ts';
 import type { FontConfig } from '../types.ts';
 
@@ -51,6 +61,36 @@ describe('notePanelTopMarginPx —— 桌面窗口上边距', () => {
   test('font 缺失：按默认口径换算，不产出 NaN 或负数', () => {
     const px = notePanelTopMarginPx(undefined, 462);
     assert.ok(Number.isFinite(px) && px > 0, `实得 ${px}`);
+  });
+});
+
+describe('notePanelTopMarginPx —— 缩放倍率', () => {
+  test('倍率越大，窗口上边距跟着等比变大', () => {
+    const base = notePanelTopMarginPx(DEFAULT_FONT, 462, 1);
+    const wide = notePanelTopMarginPx(DEFAULT_FONT, 462, 1.25);
+    assert.ok(wide > base, `放大后面板更高，实得 ${wide}px vs ${base}px`);
+  });
+
+  test('离谱的倍率被夹回允许区间，不产出负数或无穷', () => {
+    for (const raw of [0, -3, 99, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const px = notePanelTopMarginPx(DEFAULT_FONT, 462, raw);
+      assert.ok(Number.isFinite(px) && px > 0, `raw=${raw} 实得 ${px}`);
+    }
+  });
+
+  test('夹取只认有限数字，非法值回落到默认倍率', () => {
+    assert.equal(clampNotePanelScale(undefined), NOTE_SCALE_DEFAULT);
+    assert.equal(clampNotePanelScale('1.25' as unknown as number), NOTE_SCALE_DEFAULT);
+    assert.equal(clampNotePanelScale(0), NOTE_SCALE_MIN);
+    assert.equal(clampNotePanelScale(99), NOTE_SCALE_MAX);
+    for (const preset of NOTE_SCALE_PRESETS) {
+      assert.equal(clampNotePanelScale(preset), preset, `预设 ${preset} 应保持原值`);
+    }
+  });
+
+  test('缩放靠 CSS 变量实现（宽度与高度都跟着它走，而不是只撑大外框）', () => {
+    assert.ok(NOTE_CSS.includes('var(--note-scale,1)'), '根字号要乘 --note-scale');
+    assert.ok(/width:min\(calc\(var\(--t\)\*\d+\)/.test(NOTE_CSS), '宽度应从 --t 推导，否则放大后行宽不变');
   });
 });
 

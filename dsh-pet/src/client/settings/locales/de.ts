@@ -281,6 +281,12 @@ export const de: Record<Key, string> = {
   fontSizeLabel: 'Schriftgröße (px)',
   fontSizeHint:
     'Schriftgröße des Blasentexts; Tooltip und kleinere Zeilen in der Blase skalieren anteilig. Bereich 4–200.',
+  notePanelScaleLabel: 'Größe des Notizfensters',
+  notePanelScaleHint:
+    'Betrifft nur das Notizfenster: Kompakt / Standard / Groß skalieren das ganze Fenster (Schrift, Zeilenbreite und Höhe gemeinsam), nicht Sprechblasen oder Aufgabenliste.',
+  'notePanelScale.compact': 'Kompakt',
+  'notePanelScale.standard': 'Standard',
+  'notePanelScale.loose': 'Groß',
   fontFollowToggle: 'Schriftgröße mit Pet-Größe skalieren',
   fontFollowToggleHint:
     'An (Standard): die Schrift wächst mit dem Pet – bei 462 px Breite entspricht sie genau der obigen Größe. Aus: die Größe bleibt unabhängig von der Pet-Größe konstant.',
@@ -320,6 +326,8 @@ export const de: Record<Key, string> = {
   chatImageLimitHint:
     'Wie viele Memes beim Chat höchstens an das Modell gelistet werden („erste N" = die ersten N in der Konfiguration; was bevorzugt gesendet werden soll, nach vorne verschieben). Die ganze Liste wird an jede Nachricht angehängt, Token wachsen linear mit der Anzahl – eine lange Liste kostet nur. Mit der Grenze auf die ersten N wählt das Modell nur daraus. 0 = keine Grenze (alles senden). Integrierter Standard 10. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben). Nur Chat-Auswahl: Flüstern führt nur das gezogene Meme mit.',
   invalidChatImageLimit: 'Bitte das Limit für Chat-Bilder prüfen: Zahl ≥ 0 erforderlich (0 = keine Grenze).',
+  invalidNotePanelScale:
+    'Die Größe des Notizfensters muss eine positive Zahl sein (0,8–1,5; Werte außerhalb werden begrenzt).',
   notifyTest: 'Testbenachrichtigung',
   notifyTestOk: 'Testbenachrichtigung gesendet – bitte unten rechts auf dem Desktop prüfen.',
   notifyDenyUnsupported:

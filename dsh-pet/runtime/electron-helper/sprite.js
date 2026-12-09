@@ -74,7 +74,8 @@ class PetSprite {
         m,
         S.bubbleTopMarginPx(fontConf, this.size),
         S.todoPanelTopMarginPx(fontConf, this.size),
-        S.notePanelTopMarginPx(fontConf, this.size),
+        // 笔记面板的高度随配置倍率变；不传就会在放大后面板顶端被窗口上沿切掉。
+        S.notePanelTopMarginPx(fontConf, this.size, pet.notePanelScale),
       ),
       r: m,
       b: m,

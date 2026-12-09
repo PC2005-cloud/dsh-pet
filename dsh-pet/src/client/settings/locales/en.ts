@@ -280,6 +280,12 @@ export const en: Record<Key, string> = {
   fontSizeLabel: 'Font size (px)',
   fontSizeHint:
     'Bubble body text size; the tooltip and the smaller lines inside the bubble scale proportionally. Range 4–200.',
+  notePanelScaleLabel: 'Notes panel size',
+  notePanelScaleHint:
+    'Affects the notes panel only: compact / standard / roomy scale the whole panel (text, line width and height together), not bubbles or the todo panel.',
+  'notePanelScale.compact': 'Compact',
+  'notePanelScale.standard': 'Standard',
+  'notePanelScale.loose': 'Roomy',
   fontFollowToggle: 'Scale font with pet size',
   fontFollowToggleHint:
     'On (default): the font grows with the pet — at 462 px width it is exactly the size above. Off: the size stays fixed regardless of pet size.',
@@ -319,6 +325,7 @@ export const en: Record<Key, string> = {
   chatImageLimitHint:
     'How many memes at most are listed to the model during chat ("first N" = the first N you wrote in the config, so move the ones you want sent to the front). That whole list is attached to every message and tokens grow linearly with the count, so a long list is pure burn; capping it to the first N makes the model pick only among those. 0 = no limit (send everything). Built-in default 10. Global default, shared by every pet (a pet pack may override it in its own kind file). Chat only — a whisper carries just the one meme it drew.',
   invalidChatImageLimit: 'Check the chat image limit: it must be a number ≥ 0 (0 = no limit).',
+  invalidNotePanelScale: 'Notes panel size must be a positive number (0.8–1.5; out-of-range values are clamped).',
   notifyTest: 'Test notification',
   notifyTestOk: 'Test notification sent — check the bottom-right of your desktop.',
   notifyDenyUnsupported: 'System notifications are not supported in this environment (no Notification API).',

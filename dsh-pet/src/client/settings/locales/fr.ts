@@ -285,6 +285,12 @@ export const fr: Record<Key, string> = {
   fontSizeLabel: 'Taille de police (px)',
   fontSizeHint:
     "Taille du texte des bulles ; l'infobulle et les petites lignes de la bulle suivent proportionnellement. Plage 4 à 200.",
+  notePanelScaleLabel: 'Taille du panneau de notes',
+  notePanelScaleHint:
+    "N'affecte que le panneau de notes : compact / standard / large mettent l'échelle du panneau entier (texte, largeur de ligne et hauteur ensemble), pas les bulles ni la liste de tâches.",
+  'notePanelScale.compact': 'Compact',
+  'notePanelScale.standard': 'Standard',
+  'notePanelScale.loose': 'Large',
   fontFollowToggle: "Mettre la police à l'échelle du compagnon",
   fontFollowToggleHint:
     'Activé (par défaut) : la police grandit avec le compagnon — à 462 px de largeur, elle correspond exactement à la taille ci-dessus. Désactivé : la taille reste fixe quelle que soit la taille du compagnon.',
@@ -324,6 +330,8 @@ export const fr: Record<Key, string> = {
   chatImageLimitHint:
     'Nombre maximal de mèmes proposés au modèle pendant la discussion (« N premiers » = les N premières entrées de la configuration ; déplacez en tête celles que vous voulez voir partir en priorité). Toute la liste est jointe à chaque message et les tokens croissent linéairement avec le nombre, donc une longue liste coûte cher ; la limiter aux N premières restreint le choix du modèle à celles-là. 0 = aucune limite (tout envoyer). Valeur intégrée par défaut : 10. Valeur globale par défaut, partagée par tous les compagnons (un pet pack peut la remplacer dans son propre fichier de type). Discussion uniquement — un murmure ne porte que le mème tiré.',
   invalidChatImageLimit: "Vérifiez la limite d'images de discussion : il faut un nombre ≥ 0 (0 = aucune limite).",
+  invalidNotePanelScale:
+    'La taille du panneau de notes doit être un nombre positif (0,8–1,5 ; les valeurs hors plage sont bornées).',
   notifyTest: 'Tester la notification',
   notifyTestOk: 'Notification de test envoyée — regardez en bas à droite de votre bureau.',
   notifyDenyUnsupported:

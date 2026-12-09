@@ -178,6 +178,8 @@ export interface BubbleSlotsInput {
   assetRoot?: string;
   /** 最近一次环境结果；只有 petId 与本宠物相符时容器才会传。 */
   env: EnvState | null;
+  /** 笔记面板的整体缩放倍率（配置项）；缺省按 1，面板自己会夹到允许区间。 */
+  notePanelScale?: number;
 }
 
 /** 气泡单槽对外的读写面。 */
@@ -431,6 +433,7 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
           todoId: noteTodoId,
           onClose: hideNote,
           onOpenTodo: openTodoFromNote,
+          ...(input.notePanelScale === undefined ? {} : { scale: input.notePanelScale }),
         });
       }
       if (slot === 'todo') {

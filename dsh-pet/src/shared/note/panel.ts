@@ -21,7 +21,7 @@ import {
   showNoteView,
   type NoteMenuEntry,
 } from './render.ts';
-import { injectNoteCss } from './styles.ts';
+import { clampNotePanelScale, injectNoteCss } from './styles.ts';
 import { applyMarkdownAction, type MarkdownAction } from './toolbar.ts';
 import type { NoteItem } from './types.ts';
 import { loadTodos, TODOS_PATH } from '../todo/api.ts';
@@ -42,6 +42,8 @@ export interface NotePanelOptions {
   keepOpenOn?: (target: EventTarget | null) => boolean;
   /** 点笔记里的「关联待办」时回调：把槽位切回待办面板。 */
   onOpenTodo?: (todoId: string) => void;
+  /** 面板整体缩放倍率（1 = 标准）；缺省 1，超出 0.8~1.5 会被夹回来。 */
+  scale?: number;
 }
 
 /** 面板句柄。 */
@@ -72,6 +74,8 @@ interface Draft {
 export function createNotePanel(options: NotePanelOptions = {}): NotePanel {
   injectNoteCss();
   const parts = createNoteParts();
+  // 缩放写成 CSS 变量：面板里所有尺寸都锚在 --t 上，改这一个变量就是整体等比放大。
+  parts.root.style.setProperty('--note-scale', String(clampNotePanelScale(options.scale)));
   const notesUrl = options.baseUrl ?? NOTES_PATH;
   const todosUrl = options.todosUrl ?? TODOS_PATH;
 

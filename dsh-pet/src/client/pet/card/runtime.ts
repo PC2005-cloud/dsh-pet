@@ -140,6 +140,7 @@ export function createCardRuntime(rt: PetRuntime) {
       balanceEnabled: cfg.balanceEnabled,
       balanceManual,
       env: env ?? null,
+      notePanelScale: cfg.notePanelScale,
       workStatusEnabled: cfg.workStatusEnabled,
       workTerminal: workStatus?.state === 'success' || workStatus?.state === 'error',
       workSessionId: workStatus?.sessionId ?? null,

@@ -29,6 +29,8 @@ export interface NoteBubbleProps {
   todoId?: string | null;
   /** 点笔记里的「关联待办」时回调，由槽位切回待办面板。 */
   onOpenTodo?: (todoId: string) => void;
+  /** 面板整体缩放倍率（配置项）；缺省 1。 */
+  scale?: number;
 }
 
 /**
@@ -40,13 +42,16 @@ export interface NoteBubbleProps {
 export function makeNoteBubble(rt: NoteBubbleRuntime) {
   const { h, useRef, useEffect } = rt;
 
-  return function NoteBubble({ on, onClose, noteId, todoId, onOpenTodo }: NoteBubbleProps) {
+  return function NoteBubble({ on, onClose, noteId, todoId, onOpenTodo, scale }: NoteBubbleProps) {
     const hostRef = useRef<HTMLDivElement | null>(null);
     // 回调存 ref：面板只在挂载时拿一次回调，直接闭包会捕获旧的那份。
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
     const openTodoRef = useRef(onOpenTodo);
     openTodoRef.current = onOpenTodo;
+    // 缩放同理存 ref：它只影响面板创建那一刻，放进依赖会重建面板、把正在编辑的内容丢掉。
+    const scaleRef = useRef(scale);
+    scaleRef.current = scale;
     const panelRef = useRef<NotePanel | null>(null);
 
     useEffect(() => {
@@ -57,6 +62,7 @@ export function makeNoteBubble(rt: NoteBubbleRuntime) {
         // 点宠物本体不收起：拖它走是常见需求，收起就没法一边看笔记一边挪位置。
         keepOpenOn: (target) => target instanceof Element && target.closest('.dsh-pet-hit') !== null,
         onOpenTodo: (todoId) => openTodoRef.current?.(todoId),
+        ...(scaleRef.current === undefined ? {} : { scale: scaleRef.current }),
       });
       panelRef.current = panel;
       host.appendChild(panel.el);

@@ -31,6 +31,7 @@ const valid = (overrides: Partial<FormValues> = {}): FormValues => ({
   chatModel: { provider: '', model: '' },
   chatMemory: 5,
   chatImageLimit: 10,
+  notePanelScale: 1,
   font: { ...DEFAULT_FONT },
   ...overrides,
 });
@@ -78,6 +79,14 @@ describe('validateForm —— 保存前校验', () => {
     assert.equal(validateForm(valid({ chatMemory: -1 })), 'invalidChatMemory');
     assert.equal(validateForm(valid({ chatImageLimit: -1 })), 'invalidChatImageLimit');
     assert.equal(validateForm(valid({ chatMemory: 0, chatImageLimit: 0 })), null);
+  });
+
+  test('笔记面板大小：必须是正数', () => {
+    assert.equal(validateForm(valid({ notePanelScale: 1.25 })), null);
+    // 0 与负数非法；越界但为正（例如 2）不在这里拒收——夹到 0.8~1.5 是消费者的责任。
+    assert.equal(validateForm(valid({ notePanelScale: 0 })), 'invalidNotePanelScale');
+    assert.equal(validateForm(valid({ notePanelScale: -1 })), 'invalidNotePanelScale');
+    assert.equal(validateForm(valid({ notePanelScale: 2 })), null);
   });
 
   test('字体：种类必须在白名单里，字号在闭区间内', () => {

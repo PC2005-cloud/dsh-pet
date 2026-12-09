@@ -61,6 +61,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     chatModel: { provider: '', model: '' },
     chatMemoryRounds: 4,
     chatImageLimit: 20,
+    notePanelScale: 1,
     font: DEFAULT_FONT,
     animationWeights: DEFAULT_WEIGHTS,
   };
