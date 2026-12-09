@@ -1341,6 +1341,16 @@ describe('saveUserConfig —— 笔记面板缩放 notePanelScale（白名单 + 
     const kept = saveOnce({ pets: PETS }, { pets: PETS, notePanelScale: 0.85 });
     assert.equal(kept?.notePanelScale, 0.85, '请求体没带时要保留磁盘上的值');
   });
+
+  test('请求体优先，不被 existing 反向覆盖（曾经的真实 bug：档位改不动）', () => {
+    // 回归：outConfig 里写过 notePanelScale，却忘了登记进 bodyOwned，透传循环于是用磁盘旧值把它盖回去。
+    // 症状是设置页保存后档位又弹回原来的值，而且再也改不动。
+    // 注意必须带 existing —— 不带时那个循环根本不跑，正是这条盲区让 bug 溜过了门禁。
+    const out = saveOnce({ pets: PETS, notePanelScale: 1 }, { pets: PETS, notePanelScale: 1.25 });
+    assert.equal(out?.notePanelScale, 1, '提交 1 就必须存成 1，不能被磁盘上的 1.25 覆盖');
+    const back = saveOnce({ pets: PETS, notePanelScale: 1.25 }, { pets: PETS, notePanelScale: 1 });
+    assert.equal(back?.notePanelScale, 1.25, '反方向同样成立');
+  });
 });
 
 describe('saveUserConfig —— 对话配图张数上限 chatImageLimit（白名单 + 透传保留）', () => {

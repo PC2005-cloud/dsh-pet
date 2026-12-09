@@ -271,6 +271,9 @@ export function saveUserConfig(
   if (cm !== undefined) bodyOwned.add('chatModel');
   if (cmr !== undefined) bodyOwned.add('chatMemoryRounds');
   if (cil !== undefined) bodyOwned.add('chatImageLimit');
+  // 踩过的坑：上面写进了 outConfig，但这里忘了登记，透传循环就用磁盘旧值把它盖回去，
+  // 表现是「设置页保存后档位又弹回原来的值，怎么改都改不动」。
+  if (nps !== undefined) bodyOwned.add('notePanelScale');
   if (existing && typeof existing === 'object') {
     for (const key of Object.keys(existing)) {
       if (bodyOwned.has(key)) continue; // 白名单字段由请求体决定
