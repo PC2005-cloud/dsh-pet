@@ -17,9 +17,11 @@ import {
   NOTE_SCALE_DEFAULT,
   NOTE_SCALE_MAX,
   NOTE_SCALE_MIN,
+  NOTE_MIN_ROOT_PX,
   NOTE_SCALE_PRESETS,
   clampNotePanelScale,
   notePanelTopMarginPx,
+  noteRootFontPx,
 } from './styles.ts';
 import { todoPanelTopMarginPx } from '../todo/styles.ts';
 import type { FontConfig } from '../types.ts';
@@ -27,7 +29,7 @@ import type { FontConfig } from '../types.ts';
 /** 面板自身高度（px）：两屏共用同一高度，与 notePanelTopMarginPx 同一份预算。 */
 function panelHeightPx(font: FontConfig | undefined, size: number): number {
   const m = NOTE_PANEL_METRICS;
-  return (m.head + m.content + m.footer) * resolveFontPx(font, size).bubble * NOTE_FONT_SCALE;
+  return (m.head + m.content + m.footer) * noteRootFontPx(font, size);
 }
 
 describe('notePanelTopMarginPx —— 桌面窗口上边距', () => {
@@ -91,6 +93,30 @@ describe('notePanelTopMarginPx —— 缩放倍率', () => {
   test('缩放靠 CSS 变量实现（宽度与高度都跟着它走，而不是只撑大外框）', () => {
     assert.ok(NOTE_CSS.includes('var(--note-scale,1)'), '根字号要乘 --note-scale');
     assert.ok(/width:min\(calc\(var\(--t\)\*\d+\)/.test(NOTE_CSS), '宽度应从 --t 推导，否则放大后行宽不变');
+  });
+});
+
+describe('noteRootFontPx —— 最小可读字号', () => {
+  test('宠物很小时抬到下限：240px 下不再掉到 6~7px', () => {
+    const px = noteRootFontPx(DEFAULT_FONT, 240);
+    assert.equal(px, NOTE_MIN_ROOT_PX, `小宠物应被抬到下限，实得 ${px}px`);
+    // 对照：不设下限时只有 6.7px 左右，确实没法读。
+    assert.ok(resolveFontPx(DEFAULT_FONT, 240).bubble * NOTE_FONT_SCALE < 8);
+  });
+
+  test('大宠物不受下限影响，仍按气泡字号等比放大', () => {
+    const px = noteRootFontPx(DEFAULT_FONT, 600);
+    assert.ok(px > NOTE_MIN_ROOT_PX, `大宠物应超过下限，实得 ${px}px`);
+  });
+
+  test('倍率作用在抬升之后：小宠物选宽松档确实更大（不是被夹成同一个值）', () => {
+    const compact = noteRootFontPx(DEFAULT_FONT, 240, 0.85);
+    const loose = noteRootFontPx(DEFAULT_FONT, 240, 1.25);
+    assert.ok(loose > compact, `宽松(${loose}) 应大于紧凑(${compact})`);
+  });
+
+  test('CSS 的 --t 与上边距走同一口径（含 max(12px,...)）', () => {
+    assert.ok(NOTE_CSS.includes('max(12px,var(--f)*0.618)'), '--t 要先抬到下限再乘倍率');
   });
 });
 

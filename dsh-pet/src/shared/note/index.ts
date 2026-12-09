@@ -11,11 +11,13 @@ export { createNotePanel } from './panel.ts';
 export type { NotePanel, NotePanelOptions } from './panel.ts';
 export {
   clampNotePanelScale,
+  NOTE_MIN_ROOT_PX,
   NOTE_SCALE_DEFAULT,
   NOTE_SCALE_MAX,
   NOTE_SCALE_MIN,
   NOTE_SCALE_PRESETS,
   notePanelTopMarginPx,
+  noteRootFontPx,
 } from './styles.ts';
 export { NOTE_HOTKEY_HINT, isNoteHotkey } from './hotkey.ts';
 export {

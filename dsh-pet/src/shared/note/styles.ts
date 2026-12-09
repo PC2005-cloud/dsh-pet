@@ -26,6 +26,32 @@ export const NOTE_SCALE_MIN = 0.8;
 export const NOTE_SCALE_MAX = 1.5;
 
 /**
+ * 面板根字号的下限（px）。
+ *
+ * 面板的根字号本来是「气泡字号 × 0.618」，而气泡字号随宠物尺寸等比缩放：宠物调到 240px 时
+ * 根字号只有 6.7px，字小到没法读。文字面板不是装饰，不该跟着宠物一起缩到看不清，
+ * 所以这里设一个下限——**先抬到下限，再乘倍率**（顺序很重要：若先乘倍率再夹，
+ * 小宠物无论选哪一档都会被夹成同一个值，档位就失去意义了）。
+ */
+export const NOTE_MIN_ROOT_PX = 12;
+
+/**
+ * 面板最终使用的根字号（px）。
+ *
+ * CSS 侧的 `--t` 用同一个口径（`max(12px, var(--f)*0.618) * var(--note-scale,1)`），
+ * 桌面端算窗口上边距也走这里——两处必须同源，否则放大后面板会被窗口上沿切掉。
+ *
+ * @param font - 该宠物的 font 配置，缺失按默认口径。
+ * @param size - 该宠物的宽度 px。
+ * @param scale - 缩放倍率；越界会被夹回允许区间。
+ * @returns 面板根字号（px）。
+ */
+export function noteRootFontPx(font: FontConfig | undefined, size: number, scale: number = NOTE_SCALE_DEFAULT): number {
+  const base = Math.max(NOTE_MIN_ROOT_PX, resolveFontPx(font, size).bubble * NOTE_FONT_SCALE);
+  return base * clampNotePanelScale(scale);
+}
+
+/**
  * 把配置里的倍率夹到允许区间。
  *
  * @param raw - 配置值；非有限数字按默认值处理。
@@ -53,7 +79,8 @@ export const NOTE_CSS = [
   // 宽度也从 --t 推导（默认约 416px）：只放大字号而锁死宽度，会变成「字变大但每行还是那么几个字」。
   'width:min(calc(var(--t)*32),calc(100vw - 16px));max-width:calc(100vw - 16px);pointer-events:auto;',
   'cursor:default}',
-  '.dsh-pet-note{--t:calc(var(--f)*0.618*var(--note-scale,1));display:flex;flex-direction:column;position:relative;',
+  // --t 与 noteRootFontPx 同一口径：先把「气泡字号 × 0.618」抬到最小可读字号，再乘倍率。
+  '.dsh-pet-note{--t:calc(max(12px,var(--f)*0.618)*var(--note-scale,1));display:flex;flex-direction:column;position:relative;',
   // 高度固定：见模块头，桌面窗口容不下更高的面板。
   'height:calc(var(--t)*(1.23 + 1.615 + 18 + 0.462 + 1.269));',
   'font-size:var(--t);line-height:1.5;color:#2b2b2b;font-family:inherit;user-select:none}',
@@ -217,8 +244,8 @@ export function notePanelTopMarginPx(
   scale: number = NOTE_SCALE_DEFAULT,
 ): number {
   const m = NOTE_PANEL_METRICS;
-  const safe = clampNotePanelScale(scale);
-  const panelPx = (m.head + m.content + m.footer) * resolveFontPx(font, size).bubble * NOTE_FONT_SCALE * safe;
+  // 与 CSS 的 --t 同源（含最小可读字号），否则放大后上边距会算少、面板顶端被窗口切掉。
+  const panelPx = (m.head + m.content + m.footer) * noteRootFontPx(font, size, scale);
   const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
   return Math.max(0, Math.ceil(panelPx - overlap));
 }
