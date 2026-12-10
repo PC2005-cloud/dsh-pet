@@ -269,8 +269,14 @@ Object.assign(PetSprite.prototype, {
     return this.bubbleSlot === 'work' && !!this.workSessionId;
   },
 
-  /** 说话气泡此刻是否可点：它正占着气泡槽就有内容，点下去是戳破。 */
+  /**
+   * 说话气泡此刻是否可点：它正占着气泡槽就有内容，点下去是戳破。
+   *
+   * 面板（待办 / 笔记）占槽时一律不可点：bubbleSlot 在面板分支里提前 return，
+   * 留着上一拍的 'whisper'，不排掉就会把「点面板」当成「戳破碎碎念」。
+   */
   whisperClickable() {
+    if (this.todoOpen || this.noteOpen) return false;
     return this.bubbleSlot === 'whisper' && !!this.whisperView;
   },
 
