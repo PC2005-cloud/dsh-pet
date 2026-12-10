@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths';
-import { petDataDir } from '../dsh-home.ts';
+import { currentPetDataDir } from '../pet-data-location.ts';
 import { listBalanceProviders, registerBalanceProvider } from '../balance/index.ts';
 import { listCatalog, registerVoiceProvider } from '../voice/registry.ts';
 import { listSpeechCatalog, registerSpeechProvider } from '../voice/speech-registry.ts';
@@ -98,7 +98,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 用户数据根：配置与用户素材统一收敛于此（扩展包按 <插件id> 各自建目录）
   const dshHome = resolveDshHome();
 
-  const userRoot = petDataDir(dshHome);
+  const userRoot = currentPetDataDir(dshHome);
 
   // 统一日志出口（单文件、按大小截断，见 ./log-file）：桌面版 DSH 没有控制台，ctx.logger 只写
   // stdout 等于把排障信息丢掉；base 保留终端输出。

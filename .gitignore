@@ -42,6 +42,9 @@ dsh-pet/runtime/electron-helper/shared-core.js
 # ── dsh-pet 桌宠应用打包产物（electron-builder 输出，`node scripts/dist.mjs` 可重生）──
 dsh-pet/dist-app/
 
+# ── dsh-pet 独立模式本地数据目录（托盘切换后写到这里，不入仓库）──
+dsh-pet/data/
+
 # ── IDE / 编辑器 ──
 .idea/
 .vscode/

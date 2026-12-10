@@ -11,9 +11,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { flattenPetList, readAllConfig } from '../host/config.ts';
+import { localDataDir } from '../host/dsh-home.ts';
 import { shouldForceXWayland } from '../host/helper/electron.ts';
-import { dshHomeDir, petDataDir } from '../host/helper-process.ts';
+import { dshHomeDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
+import { DATA_DIR_ENV, LOCAL_DATA_DIR_ENV, resolveStartupDataDir } from '../host/pet-data-location.ts';
 import { createFileLogger, setDefaultLogger } from '../host/log-file.ts';
 import { createStandaloneAi } from '../standalone/ai-provider.ts';
 import { packageVersion } from '../standalone/check.ts';
@@ -39,6 +41,10 @@ interface ElectronApp {
   whenReady(): Promise<void>;
   requestSingleInstanceLock(): boolean;
   exit(code?: number): void;
+  /** 是否已打包；未打包时 exe 位于 node_modules，不能当程序根。 */
+  readonly isPackaged: boolean;
+  /** 取指定路径（只用到 exe）；打包后据此推出程序根。 */
+  getPath(name: 'exe'): string;
   commandLine: {
     appendSwitch(name: string, value?: string): void;
     hasSwitch(name: string): boolean;
@@ -58,6 +64,17 @@ const { app, session } = createRequire(import.meta.url)('electron') as {
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(here, '..');
 const helperMain = join(packageRoot, 'runtime', 'electron-helper', 'main.js');
+
+/**
+ * 程序根：打包后是 exe 所在目录；开发态回落到包根——此时 exe 在 node_modules 里，
+ * 当根会把数据写进依赖目录。托盘开关与本地数据目录都以它为基准。
+ */
+const programRoot = app.isPackaged ? dirname(app.getPath('exe')) : packageRoot;
+const localDataRoot = localDataDir(programRoot);
+/** 本次启动的数据根：标记存在时用本地目录，否则用 DSH 默认目录。 */
+const dataRoot = resolveStartupDataDir(dshHomeDir(), localDataRoot);
+process.env[DATA_DIR_ENV] = dataRoot;
+process.env[LOCAL_DATA_DIR_ENV] = localDataRoot;
 
 const log = (message: string): void => console.log(`[dsh-pet-app] ${message}`);
 
@@ -91,7 +108,7 @@ async function boot(): Promise<void> {
   // 独立应用没有控制台：插件日志、standalone 日志与同进程 Helper/渲染端的 console 全部落盘。
   // 原始 console 方法要先快照——包装后的 console 会转给文件 logger，logger 的 base 必须指向原始方法，
   // 否则 logger → console → logger 无限递归。
-  const logFile = join(petDataDir(dshHomeDir()), 'logs.txt');
+  const logFile = join(dataRoot, 'logs.txt');
   const rawConsole = {
     log: console.log.bind(console),
     info: console.info.bind(console),
@@ -136,6 +153,7 @@ async function boot(): Promise<void> {
   port = server.port;
   const origin = `http://127.0.0.1:${port}`;
   log(`本机服务 ${origin}`);
+  log(`数据目录 ${dataRoot}（${dataRoot === localDataRoot ? '程序目录' : 'DSH 目录'}）`);
 
   // 先把「我自己就是应用」告诉插件，再 apply：apply 内部据此短路 spawn 与下载
   process.env.DSH_PET_IN_PROCESS = '1';
@@ -195,7 +213,7 @@ async function boot(): Promise<void> {
  */
 function desktopPets(): Array<{ id: string; size: number }> {
   try {
-    const pets = flattenPetList(readAllConfig(configPathsFor(packageRoot, dshHomeDir())));
+    const pets = flattenPetList(readAllConfig(configPathsFor(packageRoot, dshHomeDir(), dataRoot)));
     const desktop = pets
       .filter((pet) => pet.display === 'desktop' || pet.display === 'both')
       .map((pet) => ({ id: String(pet.id), size: Number(pet.size) }));
@@ -209,7 +227,7 @@ function desktopPets(): Array<{ id: string; size: number }> {
 
 /** 状态接口与落地页共用的数据源；配置读不出来时如实显示 0 只，不让页面 500。 */
 function status(port: number): Record<string, unknown> {
-  const paths = configPathsFor(packageRoot, dshHomeDir());
+  const paths = configPathsFor(packageRoot, dshHomeDir(), dataRoot);
   let pets: Array<Record<string, unknown>> = [];
   try {
     pets = flattenPetList(readAllConfig(paths));

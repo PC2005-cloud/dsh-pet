@@ -11,7 +11,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { flattenPetList, readAllConfig } from '../host/config.ts';
-import { dshHomeDir, packageRoot, petDataDir } from '../host/helper-process.ts';
+import { localDataDir } from '../host/dsh-home.ts';
+import { dshHomeDir, packageRoot } from '../host/helper-process.ts';
+import {
+  DATA_DIR_ENV,
+  LOCAL_DATA_DIR_ENV,
+  resolveStartupDataDir,
+  setLocalDataEnabled,
+} from '../host/pet-data-location.ts';
 import { apply } from '../host/index.ts';
 import { defaultLog, setDefaultLogger } from '../host/log-file.ts';
 import { runCheck, packageVersion } from './check.ts';
@@ -26,9 +33,9 @@ import { serviceLabel } from './services.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
 
 /** 启动独立模式：先起服务拿到端口，再 apply。 */
-async function run(logger: StandaloneLogger, options: { port: number }): Promise<void> {
+async function run(logger: StandaloneLogger, options: { port: number }, dataRoot: string): Promise<void> {
   const home = dshHomeDir();
-  const paths = configPathsFor(packageRoot, home);
+  const paths = configPathsFor(packageRoot, home, dataRoot);
 
   // 包内默认配置缺失时宿主半侧每个请求都会失败，先给可操作的诊断。
   if (!existsSync(paths.defaultFile)) {
@@ -144,6 +151,7 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
     '===== dsh-pet 独立模式（不需要 DSH）=====',
     `  插件        dsh-pet@${packageVersion(packageRoot)}  ${packageRoot}`,
     `  路由        http://127.0.0.1:${server.port}${ROUTE_SEGMENT}/`,
+    `  数据目录    ${dataRoot}${dataRoot === localDataDir(packageRoot) ? '（程序目录）' : '（默认 DSH 目录）'}`,
     `  配置        ${configSource}`,
     `  宠物        ${describePets(pets)}`,
     desktopVisible.length === 0
@@ -177,12 +185,19 @@ async function main(): Promise<number> {
     console.log(USAGE);
     return 0;
   }
+  const home = dshHomeDir();
+  const localDataRoot = localDataDir(packageRoot);
+  // 先按标记定好数据根再建 logger：日志路径同样从数据根派生，顺序反了会写进切换前的目录。
+  if (options.dataLocation) setLocalDataEnabled(localDataRoot, options.dataLocation === 'local');
+  const dataRoot = resolveStartupDataDir(home, localDataRoot);
+  process.env[DATA_DIR_ENV] = dataRoot;
+  process.env[LOCAL_DATA_DIR_ENV] = localDataRoot;
   // 独立模式常常没有终端，日志必须同时落盘；插件会复用同一个 logger。
-  const logger = createStandaloneLogger({ file: join(petDataDir(dshHomeDir()), 'logs.txt') });
+  const logger = createStandaloneLogger({ file: join(dataRoot, 'logs.txt') });
   // 纯模块没有 ctx.logger，靠默认出口落盘。
   setDefaultLogger(logger);
-  if (options.check) return runCheck(logger);
-  await run(logger, options);
+  if (options.check) return runCheck(logger, dataRoot);
+  await run(logger, options, dataRoot);
   return 0;
 }
 

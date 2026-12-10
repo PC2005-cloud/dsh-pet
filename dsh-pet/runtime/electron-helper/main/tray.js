@@ -1,13 +1,15 @@
 'use strict';
 /**
- * 系统托盘：桌面模式的显示开关、「开机自启」与「退出」入口。
+ * 系统托盘：桌面模式的显示开关、配置存放位置、「开机自启」与「退出」入口。
  *
  * 托盘是桌面模式唯一不进浏览器的入口——某只宠物改成 web/none 后窗口与右键菜单一起消失，
  * 只有托盘还能把它切回来。菜单是静态的：切换 display 后宿主会重启本进程，新进程按新配置重建。
+ * 配置位置只对独立模式开放：DSH 内的插件不设 DSH_PET_LOCAL_DATA_DIR，这一项因此不出现。
  * @module dsh-pet/runtime/electron-helper/main/tray
  */
 
 const path = require('node:path');
+const fs = require('node:fs');
 const autostart = require('./autostart.js');
 
 /**
@@ -45,6 +47,39 @@ function createTray({
     display === 'both' ? 'web' : display === 'web' ? 'both' : display === 'desktop' ? 'none' : 'desktop';
 
   let tray = null;
+
+  // 本地数据目录由宿主按程序根算好后经环境变量传来；没设说明当前形态不提供切换（DSH 内的插件）。
+  const localDataDir = process.env.DSH_PET_LOCAL_DATA_DIR || '';
+  // 标记存在即本地配置启用；开关没有第二份状态。
+  const dataLocationMarker = localDataDir ? path.join(localDataDir, '.enabled') : '';
+
+  /**
+   * 切换配置位置：只增删标记，不动任何数据。
+   *
+   * 与桌宠显示开关同一套交互——写完配置由进程重启生效，不额外弹窗打断用户。
+   * 同进程应用模式可以自己重开；bridge 模式由宿主拉起，无权重启宿主，只能等下次启动。
+   */
+  async function toggleDataLocation() {
+    if (!dataLocationMarker) return;
+    const enabling = !fs.existsSync(dataLocationMarker);
+    try {
+      if (enabling) {
+        fs.mkdirSync(localDataDir, { recursive: true });
+        fs.writeFileSync(dataLocationMarker, '', 'utf8');
+      } else {
+        fs.rmSync(dataLocationMarker, { force: true });
+      }
+    } catch (e) {
+      console.error('[dsh-pet-desktop-helper] data location switch failed:', String(e && e.message ? e.message : e));
+      return;
+    }
+    if (appMode) {
+      app.relaunch();
+      app.exit(0);
+      return;
+    }
+    await refreshTray();
+  }
 
   /** 写回某只宠物的 display：宿主写完配置会重启本进程，响应可能永远不回（同 sprite.js 的 setPetDisplay） */
   function traySetPetDisplay(id, display) {
@@ -165,6 +200,16 @@ function createTray({
     // 宠物勾选是「每只宠物显示在哪」，自启与退出是应用级动作：靠一条分隔线把两类分开，
     // 免得「开机自启」看起来像某只宠物的属性。
     const appItems = [
+      ...(dataLocationMarker
+        ? [
+            {
+              label: '本地配置',
+              type: 'checkbox',
+              checked: fs.existsSync(dataLocationMarker),
+              click: () => void toggleDataLocation(),
+            },
+          ]
+        : []),
       ...(canAutostart
         ? [
             {

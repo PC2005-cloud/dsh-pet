@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { petDataDir } from '../host/dsh-home.ts';
+import { currentPetDataDir } from '../host/pet-data-location.ts';
 
 import { writePrivateJson } from './ai-storage.ts';
 
@@ -32,7 +32,7 @@ interface RuntimeDetails {
  * @throws 无法安全写入时抛出。
  */
 export function writeStandaloneRuntime(home: string, details: RuntimeDetails): () => void {
-  const directory = petDataDir(home);
+  const directory = currentPetDataDir(home);
   mkdirSync(directory, { recursive: true });
   const file = join(directory, 'standalone-runtime.json');
   try {

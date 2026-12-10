@@ -17,6 +17,8 @@ export interface CliOptions {
   port: number;
   check: boolean;
   help: boolean;
+  /** 数据位置：`local` 用程序根下的 data/，`dsh` 用默认目录；省略时沿用托盘上的开关。 */
+  dataLocation?: 'local' | 'dsh';
 }
 
 /** --help 正文。 */
@@ -27,6 +29,8 @@ export const USAGE = `dsh-pet 独立模式（不需要 DSH）
 选项：
   --port <端口>   监听端口（默认 ${DEFAULT_STANDALONE_PORT}；被占用时自动向后顺延）
   --check         只体检：打印配置来源、宠物清单与 Electron 状态，不启动窗口
+  --local         配置改存程序根下的 data/（等同托盘里勾上，下次启动生效）
+  --dsh           配置改回默认的 DSH 目录（等同托盘里取消勾选）
   -h, --help      显示本帮助
 
 说明：
@@ -46,6 +50,10 @@ export function parseArgs(argv: string[]): { options: CliOptions } | { error: st
     const arg = argv[index] ?? '';
     if (arg === '--check') {
       options.check = true;
+    } else if (arg === '--local') {
+      options.dataLocation = 'local';
+    } else if (arg === '--dsh') {
+      options.dataLocation = 'dsh';
     } else if (arg === '-h' || arg === '--help') {
       options.help = true;
     } else if (arg === '--port' || arg.startsWith('--port=')) {
@@ -67,10 +75,11 @@ export function parseArgs(argv: string[]): { options: CliOptions } | { error: st
  * 推导配置路径集（宿主半侧那份推导的只读镜像）。
  * @param root - 插件包根目录。
  * @param home - DSH_HOME。
+ * @param dataDir - 启动时解析出的数据根；给了就用它，否则回落 `<home>/dsh-pet`。
  * @returns 与宿主半侧一致的路径集。
  */
-export function configPathsFor(root: string, home: string): ConfigPaths {
-  const userRoot = petDataDir(home);
+export function configPathsFor(root: string, home: string, dataDir?: string): ConfigPaths {
+  const userRoot = petDataDir(home, dataDir);
   return {
     defaultFile: join(root, 'assets', 'config.jsonc'),
     userFile: join(userRoot, 'main-config.jsonc'),
