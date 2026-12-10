@@ -114,6 +114,9 @@ export function bodyPreview(body: string, max = 76): string {
 /**
  * 清单排序：置顶在前，其余按最近修改倒序，修改时刻相同再按创建时刻倒序。
  *
+ * 与 host/note/types 的 sortNotes 是同一条规则的两份实现（宿主不 import 共享层），
+ * 改其中一侧必须同步另一侧。
+ *
  * @param notes - 任意顺序的清单。
  * @returns 排好序的新数组，不改原数组。
  */

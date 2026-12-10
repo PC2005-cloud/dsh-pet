@@ -216,7 +216,11 @@ export function applyMarkdownAction(action: MarkdownAction, current: TextSelecti
       return wrapCode(safe);
     case 'link':
       return wrapLink(safe);
-    default:
+    default: {
+      // dataset 来的 action 运行时是任意字符串：兜底原样返回；新增 MarkdownAction 却没补分支时在这里编译失败。
+      const unknown: never = action;
+      void unknown;
       return safe;
+    }
   }
 }

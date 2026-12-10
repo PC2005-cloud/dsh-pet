@@ -12,6 +12,7 @@
  * 为一个宠物面板引入整棵解析器不划算。
  * @module dsh-pet/src/shared/note/markdown
  */
+import { element } from './dom.ts';
 
 /** 行内节点：全部只承载纯文本，渲染时不需要再判一次安全性。 */
 export type MdInline =
@@ -216,13 +217,6 @@ export function parseMarkdown(source: string): MdBlock[] {
   return blocks;
 }
 
-/** 造一个带 class 的元素。 */
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  return node;
-}
-
 /**
  * 把行内节点写进一个元素。
  *
@@ -270,43 +264,60 @@ export function headingTagFor(level: number): 'h3' | 'h4' | 'h5' | 'h6' {
   return `h${shifted}` as 'h3' | 'h4' | 'h5' | 'h6';
 }
 
+/** 段落元素的唯一构造函数：正常段落与「不认识的块」的兜底都走它。 */
+function paragraphOf(content: readonly MdInline[]): HTMLElement {
+  const paragraph = element('p', 'dsh-pet-note-p');
+  appendInline(paragraph, content);
+  return paragraph;
+}
+
 /**
  * 一个块级节点 → 一个元素。
+ *
+ * 五个 kind 逐个列出，`default` 里对 `never` 赋值：新增 kind 却没补分支时会在编译期报错，
+ * 而不是像 if 链那样静默按段落渲染。
  *
  * @param block - 块级节点。
  * @returns 对应的元素（尚未挂进文档）。
  */
 function blockElement(block: MdBlock): HTMLElement {
-  if (block.kind === 'code') {
-    const pre = element('pre', 'dsh-pet-note-code' + (block.lang === '' ? '' : ' is-lang'));
-    if (block.lang !== '') pre.dataset.lang = block.lang;
-    const code = element('code', 'dsh-pet-note-code-body');
-    code.textContent = block.text;
-    pre.appendChild(code);
-    return pre;
-  }
-  if (block.kind === 'heading') {
-    const heading = element(headingTagFor(block.level), 'dsh-pet-note-h');
-    appendInline(heading, block.content);
-    return heading;
-  }
-  if (block.kind === 'list') {
-    const list = element(block.ordered ? 'ol' : 'ul', 'dsh-pet-note-list');
-    for (const item of block.items) {
-      const li = element('li', 'dsh-pet-note-li');
-      appendInline(li, item);
-      list.appendChild(li);
+  switch (block.kind) {
+    case 'code': {
+      const pre = element('pre', 'dsh-pet-note-code' + (block.lang === '' ? '' : ' is-lang'));
+      if (block.lang !== '') pre.dataset.lang = block.lang;
+      const code = element('code', 'dsh-pet-note-code-body');
+      code.textContent = block.text;
+      pre.appendChild(code);
+      return pre;
     }
-    return list;
+    case 'heading': {
+      const heading = element(headingTagFor(block.level), 'dsh-pet-note-h');
+      appendInline(heading, block.content);
+      return heading;
+    }
+    case 'list': {
+      const list = element(block.ordered ? 'ol' : 'ul', 'dsh-pet-note-list');
+      for (const item of block.items) {
+        const li = element('li', 'dsh-pet-note-li');
+        appendInline(li, item);
+        list.appendChild(li);
+      }
+      return list;
+    }
+    case 'quote': {
+      const quote = element('blockquote', 'dsh-pet-note-quote');
+      appendInline(quote, block.content);
+      return quote;
+    }
+    case 'paragraph':
+      return paragraphOf(block.content);
+    default: {
+      // 解析器与渲染器同版本、同上限，正常走不到这里；真走到了也只少一层样式，不让面板白屏。
+      const unknown: never = block;
+      void unknown;
+      return paragraphOf([]);
+    }
   }
-  if (block.kind === 'quote') {
-    const quote = element('blockquote', 'dsh-pet-note-quote');
-    appendInline(quote, block.content);
-    return quote;
-  }
-  const paragraph = element('p', 'dsh-pet-note-p');
-  appendInline(paragraph, block.content);
-  return paragraph;
 }
 
 /**

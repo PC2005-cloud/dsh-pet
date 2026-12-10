@@ -1,16 +1,9 @@
 /**
  * 笔记面板的样式：与待办面板同一套外壳（白底圆角气泡），内部是「列表 / 详情」两屏。
  *
- * 只有静态字符串与注入状态，不建 DOM、不读配置；尺寸全部锚在气泡字号 --f 上。
- * 高度预算 NOTE_PANEL_METRICS 与这里的系数同源：改任何一条都必须同步，否则桌面窗口上边距会算少。
- *
- * **尺寸档位只改盒子，不改文字**：面板根字号 --t 只由字号设置与最小可读字号决定，
- * 档位（紧凑 / 标准 / 宽松，见 NOTE_PANEL_BOX）只控制宽度与内容区高度。
- * 这条区分很关键——「想看更多行」不该把字一起放大，字号仍然只由设置里的字号管。
- *
- * 高度刻意与待办面板同量级（约 290px）：桌面窗口高 = 宠物高 + 上边距(面板高) + 下边距，
- * 默认宠物 462px 时已经吃掉一千上下，再高会在 1080p 屏幕上被工作区钳掉、面板顶端被切。
- * 所以内容区固定高度并各自滚动，而不是让面板随内容长高。
+ * 只有静态字符串与注入状态，不建 DOM、不读配置；尺寸锚在面板根字号 --t 上。
+ * 不变量：高度系数与 NOTE_PANEL_METRICS 同源、档位只改盒子不改字号——任一处漂移都会让
+ * 桌面窗口的上边距算少或让「多读几行」变成「字变大」。
  * @module dsh-pet/src/shared/note/styles
  */
 import { BUBBLE_OVERLAP_RATIO, resolveFontPx } from '../fonts.ts';
@@ -302,6 +295,7 @@ export const NOTE_CSS = [
   'cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '.dsh-pet-note-menu-item:hover{background:rgba(0,0,0,.06)}',
   '.dsh-pet-note-menu-item.is-on{color:#4466e8;font-weight:600}',
+  '.dsh-pet-note-menu-item.is-danger{color:#c0392b}',
   '.dsh-pet-note-menu-sep{height:1px;margin:.231em .308em;background:rgba(0,0,0,.08)}',
 ].join('');
 

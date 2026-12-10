@@ -1,90 +1,25 @@
 /**
- * 笔记面板的 DOM 骨架与两屏渲染：只拼元素、绑事件、填内容，不取数、不定位、不关弹窗。
+ * 笔记面板的两屏渲染与自绘菜单：只往骨架里填内容、挂回调，不取数、不定位、不持有状态。
  *
- * 列表屏与详情屏是同一块面板的两个 view，靠 `is-on` 切换显示（不做进出场动画：面板高度固定，
- * 两屏切换是瞬间的，加过渡反而会让人以为卡住）。
+ * 骨架（一次性建好的元素引用）在 ./parts；本模块每次重画都按当前状态整屏重填，回调一律走入参。
  * 删除做成两步（先变成「确认」再动手），清空归档不在这一层——那是整库操作，走系统确认框。
  * @module dsh-pet/src/shared/note/render
  */
 import { parseMarkdown, appendMarkdown } from './markdown.ts';
-import { createNoteIcon, type NoteIconName } from './icons.ts';
-import { bodyPreview, charCount, emptyKindFor, filterNotes, relativeTime, type NoteListQuery } from './format.ts';
-import { MARKDOWN_BUTTONS, type MarkdownAction } from './toolbar.ts';
+import { createNoteIcon } from './icons.ts';
+import {
+  bodyPreview,
+  charCount,
+  emptyKindFor,
+  filterNotes,
+  relativeTime,
+  type NoteEmptyKind,
+  type NoteListQuery,
+} from './format.ts';
+import { element } from './dom.ts';
+import type { NotePanelParts } from './parts.ts';
+import { type MarkdownAction } from './toolbar.ts';
 import type { NoteItem } from './types.ts';
-
-/** 面板里需要被面板逻辑持有的元素。 */
-export interface NotePanelParts {
-  /** 根：面板内容的外框，节点由调用方塞进容器。 */
-  root: HTMLElement;
-  /** 头部标题（列表屏「笔记」/ 详情屏留空，由返回键承担导航）。 */
-  headTitle: HTMLElement;
-  /** 顶部计数。 */
-  count: HTMLSpanElement;
-  /** 右上角关闭按钮。 */
-  closeButton: HTMLButtonElement;
-  /** 头部右侧的「打开待办面板」按钮。放在根头部而不是详情屏头部：根头部两屏都在，
-   *  详情屏再放一颗就成了并排两颗一模一样的按钮。与详情屏那颗「关联待办」的 todoButton 不是一件事。 */
-  jumpTodoButton: HTMLButtonElement;
-
-  /** 列表屏。 */
-  listView: HTMLDivElement;
-  /** 搜索框。 */
-  search: HTMLInputElement;
-  /** 筛选按钮（分类 + 已归档合一个菜单）。 */
-  filterButton: HTMLButtonElement;
-  /** 新建按钮。 */
-  newButton: HTMLButtonElement;
-  /** 清单容器。 */
-  list: HTMLUListElement;
-  /** 来自待办时的筛选条（整行，含清除按钮）；无筛选时隐藏。 */
-  chipRow: HTMLDivElement;
-  /** 筛选条里的待办标题文字。 */
-  chipText: HTMLSpanElement;
-  /** 筛选条的清除按钮。 */
-  chipClear: HTMLButtonElement;
-  /** 空态容器（含两行文案）。 */
-  empty: HTMLDivElement;
-  emptyTitle: HTMLDivElement;
-  emptyHint: HTMLDivElement;
-
-  /** 详情屏。 */
-  detailView: HTMLDivElement;
-  /** 返回列表。 */
-  backButton: HTMLButtonElement;
-  /** 置顶开关。 */
-  pinButton: HTMLButtonElement;
-  /** 归档开关。 */
-  archiveButton: HTMLButtonElement;
-  /** 删除（两步确认）。 */
-  deleteButton: HTMLButtonElement;
-  /** 阅读 / 编辑切换。 */
-  editToggle: HTMLButtonElement;
-  /** 标题输入框。 */
-  titleInput: HTMLInputElement;
-  /** 分类输入框。 */
-  categoryInput: HTMLInputElement;
-  /** 关联待办按钮（点开菜单选）。 */
-  todoButton: HTMLButtonElement;
-  /** 正文容器：编辑态放 textarea，阅读态放渲染结果。 */
-  bodyBox: HTMLDivElement;
-  /** 正文编辑框。 */
-  textarea: HTMLTextAreaElement;
-  /** 正文阅读区。 */
-  preview: HTMLDivElement;
-  /** Markdown 工具条。 */
-  tools: HTMLDivElement;
-  /** 字数。 */
-  chars: HTMLSpanElement;
-
-  /** 错误行（隐藏时为 `hidden`）。 */
-  error: HTMLDivElement;
-  /** 底部提示行。 */
-  foot: HTMLDivElement;
-  footText: HTMLElement;
-
-  /** 自绘菜单（挂在根节点里，绝对定位）。 */
-  menu: HTMLDivElement;
-}
 
 /** 清单条目上的交互回调。 */
 export interface NoteListHandlers {
@@ -107,193 +42,11 @@ export interface NoteDetailHandlers {
 const DELETE_ARM_MS = 2500;
 
 /** 空态的三种文案：与 format.emptyKindFor 的判定一一对应。 */
-const EMPTY_TEXT: Record<string, { title: string; hint: string }> = {
+const EMPTY_TEXT: Record<NoteEmptyKind, { title: string; hint: string }> = {
   'no-notes': { title: '还没有笔记', hint: '点右上角 ＋ 记下第一条' },
   filtered: { title: '没有匹配的笔记', hint: '换个关键词，或把筛选切回「全部」' },
   'archived-empty': { title: '没有已归档的笔记', hint: '归档的笔记会收在这里' },
 };
-
-/** 造一个带 class 的元素，避免每处都写 createElement + className。 */
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/** 造一个按钮：一律 `type="button"`，否则在表单里会触发提交。 */
-function button(className: string, text: string, label: string): HTMLButtonElement {
-  const node = element('button', className, text);
-  node.type = 'button';
-  node.setAttribute('aria-label', label);
-  return node;
-}
-
-/**
- * 造一个「只有图标」的按钮。
- *
- * 图标是内联 SVG（见 ./icons）：形状不随系统 emoji 字体变，也能跟随按钮的 `color` 着色
- * ——删除按钮要红色，emoji 做不到这一点。
- *
- * @param className - 额外 class（如危险态）。
- * @param icon - 图标语义名。
- * @param label - 无障碍名与 tooltip。
- */
-function iconButton(className: string, icon: NoteIconName, label: string): HTMLButtonElement {
-  const node = element('button', 'dsh-pet-note-iconbtn' + (className === '' ? '' : ' ' + className), '');
-  node.type = 'button';
-  node.setAttribute('aria-label', label);
-  node.title = label;
-  node.appendChild(createNoteIcon(icon));
-  return node;
-}
-
-/**
- * 造面板骨架（尚未挂进文档）。
- *
- * @returns 面板需要的全部元素引用。
- */
-export function createNoteParts(): NotePanelParts {
-  const root = element('div', 'dsh-pet-note');
-  root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', '笔记');
-
-  const head = element('div', 'dsh-pet-note-head');
-  const headTitle = element('span', 'dsh-pet-note-title', '笔记');
-  const count = element('span', 'dsh-pet-note-count', '');
-  count.setAttribute('aria-live', 'polite');
-  const closeButton = iconButton('', 'close', '关闭笔记面板');
-  const jumpTodoButton = iconButton('', 'todo', '打开待办面板');
-  head.append(headTitle, count, jumpTodoButton, closeButton);
-
-  // ── 列表屏 ──
-  const listView = element('div', 'dsh-pet-note-view is-on');
-  const searchRow = element('div', 'dsh-pet-note-search');
-  const search = element('input', 'dsh-pet-note-input');
-  search.type = 'search';
-  search.placeholder = '搜索标题与正文…';
-  search.autocomplete = 'off';
-  search.setAttribute('aria-label', '搜索笔记');
-  const filterButton = button('dsh-pet-note-filter', '全部', '筛选笔记');
-  const newButton = button('dsh-pet-note-iconbtn', '＋', '新建笔记');
-  searchRow.append(search, filterButton, newButton);
-  const list = element('ul', 'dsh-pet-note-list');
-  list.hidden = true;
-  // 「来自待办」筛选条：从待办点 📝 N 进来时显示，点 ✕ 回到全部笔记。
-  const chipRow = element('div', 'dsh-pet-note-chiprow');
-  const chip = element('span', 'dsh-pet-note-chip');
-  const chipText = element('span', 'dsh-pet-note-chip-text', '');
-  const chipClear = button('dsh-pet-note-chip-x', '✕', '清除「来自待办」筛选');
-  chip.append(chipText, chipClear);
-  chipRow.append(chip);
-  chipRow.hidden = true;
-  const empty = element('div', 'dsh-pet-note-empty');
-  const emptyTitle = element('div', 'dsh-pet-note-empty-title', '加载中…');
-  const emptyHint = element('div', 'dsh-pet-note-empty-hint', '');
-  empty.append(emptyTitle, emptyHint);
-  listView.append(searchRow, chipRow, list, empty);
-
-  // ── 详情屏 ──
-  const detailView = element('div', 'dsh-pet-note-view');
-  const detailHead = element('div', 'dsh-pet-note-head');
-  const backButton = iconButton('', 'back', '返回笔记列表');
-  const pinButton = iconButton('', 'pin', '置顶');
-  const archiveButton = iconButton('', 'archive', '归档');
-  const deleteButton = iconButton('dsh-pet-note-danger', 'trash', '删除');
-  const editToggle = iconButton('', 'edit', '编辑');
-  detailHead.append(backButton, pinButton, archiveButton, deleteButton, editToggle);
-
-  const bodyBox = element('div', 'dsh-pet-note-body');
-  const titleInput = element('input', 'dsh-pet-note-titleinput');
-  titleInput.type = 'text';
-  titleInput.placeholder = '未命名笔记';
-  titleInput.maxLength = 160;
-  titleInput.setAttribute('aria-label', '笔记标题');
-  const metaRow = element('div', 'dsh-pet-note-metarow');
-  const categoryWrap = element('label', 'dsh-pet-note-mini');
-  categoryWrap.append(element('span', 'dsh-pet-note-mini-label', '分类'));
-  const categoryInput = element('input', 'dsh-pet-note-input');
-  categoryInput.type = 'text';
-  categoryInput.placeholder = '未分类';
-  categoryInput.maxLength = 40;
-  categoryInput.setAttribute('aria-label', '笔记分类');
-  categoryWrap.append(categoryInput);
-  const todoButton = button('dsh-pet-note-linkbtn', '不关联待办', '关联待办');
-  metaRow.append(categoryWrap, todoButton);
-
-  const textarea = element('textarea', 'dsh-pet-note-textarea');
-  textarea.placeholder = '写点什么…支持 Markdown';
-  textarea.setAttribute('aria-label', '笔记正文');
-  textarea.hidden = true;
-  const preview = element('div', 'dsh-pet-note-preview');
-  preview.hidden = true;
-  bodyBox.append(titleInput, metaRow, textarea, preview);
-
-  const tools = element('div', 'dsh-pet-note-tools');
-  for (const item of MARKDOWN_BUTTONS) {
-    const tool = button('dsh-pet-note-tool', item.label, item.label);
-    tool.dataset.action = item.action;
-    tools.append(tool);
-  }
-  const chars = element('span', 'dsh-pet-note-chars', '');
-  tools.append(chars);
-  tools.hidden = true;
-
-  detailView.append(detailHead, bodyBox, tools);
-
-  const error = element('div', 'dsh-pet-note-error');
-  error.hidden = true;
-
-  const foot = element('div', 'dsh-pet-note-foot');
-  const footText = element('span', 'dsh-pet-note-foot-text', '');
-  foot.append(footText);
-
-  const menu = element('div', 'dsh-pet-note-menu');
-  menu.hidden = true;
-
-  root.append(head, listView, detailView, error, foot, menu);
-
-  return {
-    root,
-    headTitle,
-    count,
-    closeButton,
-    jumpTodoButton,
-    listView,
-    search,
-    filterButton,
-    newButton,
-    list,
-    chipRow,
-    chipText,
-    chipClear,
-    empty,
-    emptyTitle,
-    emptyHint,
-    detailView,
-    backButton,
-    pinButton,
-    archiveButton,
-    deleteButton,
-    editToggle,
-    titleInput,
-    categoryInput,
-    todoButton,
-    bodyBox,
-    textarea,
-    preview,
-    tools,
-    chars,
-    error,
-    foot,
-    footText,
-    menu,
-  };
-}
 
 /**
  * 切换两屏。
@@ -307,24 +60,29 @@ export function showNoteView(parts: NotePanelParts, view: 'list' | 'detail'): vo
   parts.headTitle.textContent = view === 'list' ? '笔记' : '';
 }
 
+/** 清单屏的一次绘制输入：元素、数据、条件、回调与时钟。 */
+export interface NoteListView {
+  /** 面板元素。 */
+  parts: NotePanelParts;
+  /** 全量清单（未筛选）。 */
+  notes: readonly NoteItem[];
+  /** 当前查询条件。 */
+  query: NoteListQuery;
+  /** 条目回调。 */
+  handlers: NoteListHandlers;
+  /** 当前时刻，用于相对时间。 */
+  now: number;
+  /** 待办 id → 标题，用于行内显示「关联『xxx』」。 */
+  todoTitles: ReadonlyMap<string, string>;
+}
+
 /**
  * 画清单（或空态）。
  *
- * @param parts - 面板元素。
- * @param notes - 全量清单（未筛选）。
- * @param query - 当前查询条件。
- * @param handlers - 条目回调。
- * @param now - 当前时刻，用于相对时间。
- * @param todoTitles - 待办 id → 标题，用于行内显示「关联『xxx』」。
+ * @param view - 清单、查询条件、回调与时钟。
  */
-export function renderNoteList(
-  parts: NotePanelParts,
-  notes: readonly NoteItem[],
-  query: NoteListQuery,
-  handlers: NoteListHandlers,
-  now: number,
-  todoTitles: ReadonlyMap<string, string>,
-): void {
+export function renderNoteList(view: NoteListView): void {
+  const { parts, notes, query, handlers, now, todoTitles } = view;
   const visible = filterNotes(notes, query);
   parts.count.textContent = visible.length === 0 ? '' : `${visible.length} 篇`;
 
@@ -340,7 +98,7 @@ export function renderNoteList(
 
   const emptyKind = emptyKindFor(notes, query);
   if (emptyKind !== null) {
-    const text = EMPTY_TEXT[emptyKind] ?? EMPTY_TEXT['no-notes']!;
+    const text = EMPTY_TEXT[emptyKind];
     parts.emptyTitle.textContent = text.title;
     parts.emptyHint.textContent = text.hint;
     parts.empty.hidden = false;
@@ -351,56 +109,79 @@ export function renderNoteList(
   parts.empty.hidden = true;
   parts.list.hidden = false;
   for (const note of visible) {
-    const row = element('li', 'dsh-pet-note-row');
-    row.dataset.id = note.id;
-    row.setAttribute('role', 'button');
-    row.tabIndex = 0;
-
-    const pin = element('span', 'dsh-pet-note-pin', note.isPinned ? '📌' : '');
-    if (!note.isPinned) pin.setAttribute('aria-hidden', 'true');
-
-    const main = element('div', 'dsh-pet-note-row-main');
-    const title = element('div', 'dsh-pet-note-row-title', note.title);
-    const meta = element('div', 'dsh-pet-note-row-meta');
-    if (note.category !== null) meta.append(element('span', 'dsh-pet-note-tag', note.category));
-    meta.append(element('span', '', relativeTime(note.updatedAt, now)));
-    const todoTitle = note.todoId === null ? undefined : todoTitles.get(note.todoId);
-    if (todoTitle !== undefined) {
-      const linked = element('span', 'dsh-pet-note-row-todo', `· ${todoTitle}`);
-      meta.append(linked);
-    } else if (note.body !== '') {
-      // 没有关联待办时用正文摘要补位：行内信息不浪费在一行空白上。
-      meta.append(element('span', '', bodyPreview(note.body, 24)));
-    }
-    main.append(title, meta);
-    row.append(pin, main);
-
-    row.addEventListener('click', () => handlers.onOpen(note));
-    row.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      handlers.onOpen(note);
-    });
-    parts.list.append(row);
+    parts.list.append(noteRowOf(note, now, todoTitles, handlers));
   }
+}
+
+/**
+ * 一行笔记。
+ *
+ * @param note - 这一行的笔记。
+ * @param now - 当前时刻，用于相对时间。
+ * @param todoTitles - 待办 id → 标题。
+ * @param handlers - 条目回调。
+ * @returns 尚未挂进清单的 `li`。
+ */
+function noteRowOf(
+  note: NoteItem,
+  now: number,
+  todoTitles: ReadonlyMap<string, string>,
+  handlers: NoteListHandlers,
+): HTMLLIElement {
+  const row = element('li', 'dsh-pet-note-row');
+  row.dataset.id = note.id;
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+
+  const pin = element('span', 'dsh-pet-note-pin', note.isPinned ? '📌' : '');
+  if (!note.isPinned) pin.setAttribute('aria-hidden', 'true');
+
+  const main = element('div', 'dsh-pet-note-row-main');
+  const title = element('div', 'dsh-pet-note-row-title', note.title);
+  const meta = element('div', 'dsh-pet-note-row-meta');
+  if (note.category !== null) meta.append(element('span', 'dsh-pet-note-tag', note.category));
+  meta.append(element('span', '', relativeTime(note.updatedAt, now)));
+  const todoTitle = note.todoId === null ? undefined : todoTitles.get(note.todoId);
+  if (todoTitle !== undefined) {
+    const linked = element('span', 'dsh-pet-note-row-todo', `· ${todoTitle}`);
+    meta.append(linked);
+  } else if (note.body !== '') {
+    // 没有关联待办时用正文摘要补位：行内信息不浪费在一行空白上。
+    meta.append(element('span', '', bodyPreview(note.body, 24)));
+  }
+  main.append(title, meta);
+  row.append(pin, main);
+
+  row.addEventListener('click', () => handlers.onOpen(note));
+  row.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    handlers.onOpen(note);
+  });
+  return row;
+}
+
+/** 详情屏的一次绘制输入。 */
+export interface NoteDetailView {
+  /** 面板元素。 */
+  parts: NotePanelParts;
+  /** 当前笔记。 */
+  note: NoteItem;
+  /** true = 编辑态（title 与正文可改，工具条可见）。 */
+  editing: boolean;
+  /** 关联待办的标题；undefined 表示未关联或找不到。 */
+  todoTitle: string | undefined;
+  /** 详情屏回调。 */
+  handlers: NoteDetailHandlers;
 }
 
 /**
  * 画详情屏。
  *
- * @param parts - 面板元素。
- * @param note - 当前笔记。
- * @param editing - true = 编辑态（title 与正文可改，工具条可见）。
- * @param todoTitle - 关联待办的标题；undefined 表示未关联或找不到。
- * @param handlers - 详情屏回调。
+ * @param view - 笔记、编辑态、关联待办标题与回调。
  */
-export function renderNoteDetail(
-  parts: NotePanelParts,
-  note: NoteItem,
-  editing: boolean,
-  todoTitle: string | undefined,
-  handlers: NoteDetailHandlers,
-): void {
+export function renderNoteDetail(view: NoteDetailView): void {
+  const { parts, note, editing, todoTitle, handlers } = view;
   parts.titleInput.value = note.title;
   parts.titleInput.readOnly = !editing;
   parts.categoryInput.value = note.category ?? '';
@@ -529,6 +310,8 @@ export interface NoteMenuEntry {
  * 在锚点下方打开自绘菜单。
  *
  * 用绝对定位而不是原生 select：原生控件在桌面端会被渲染成系统深色控件，与面板视觉完全不搭。
+ * 只夹左缘：贴着面板右边界展开时菜单会跑出面板，左缘拉回面板内即可；下方超出由面板自身
+ * `overflow` 裁掉——这是既有表现，垂直方向不做夹取。
  *
  * @param parts - 面板元素。
  * @param anchor - 贴着哪个元素展开。
@@ -542,8 +325,7 @@ export function openNoteMenu(parts: NotePanelParts, anchor: HTMLElement, entries
       menu.append(element('div', 'dsh-pet-note-menu-sep'));
       continue;
     }
-    const item = button('dsh-pet-note-menu-item' + (entry.active === true ? ' is-on' : ''), entry.label, entry.label);
-    if (entry.danger === true) item.style.color = '#c0392b';
+    const item = buttonOf(entry);
     item.onclick = () => {
       closeNoteMenu(parts);
       entry.onPick();
@@ -551,11 +333,25 @@ export function openNoteMenu(parts: NotePanelParts, anchor: HTMLElement, entries
     menu.append(item);
   }
   menu.hidden = false;
-  // 贴锚点左缘、下方 4px；菜单高度有限，超出面板会被面板的 overflow 裁掉，所以夹一下。
+  // 贴锚点左缘、下方 4px；左缘夹进面板内，避免贴着右边界展开时整块跑到面板外被裁掉。
   const host = parts.root.getBoundingClientRect();
   const box = anchor.getBoundingClientRect();
   menu.style.left = `${Math.max(4, box.left - host.left)}px`;
   menu.style.top = `${box.bottom - host.top + 4}px`;
+}
+
+/**
+ * 菜单条目 → 按钮。
+ *
+ * @param entry - 菜单项；`danger` 走 `is-danger` 而不是内联颜色。
+ * @returns 尚未挂进菜单的按钮。
+ */
+function buttonOf(entry: NoteMenuEntry): HTMLButtonElement {
+  const node = element('button', 'dsh-pet-note-menu-item' + (entry.active === true ? ' is-on' : ''), entry.label);
+  node.type = 'button';
+  node.setAttribute('aria-label', entry.label);
+  if (entry.danger === true) node.classList.add('is-danger');
+  return node;
 }
 
 /**
