@@ -139,6 +139,9 @@ Object.assign(PetSprite.prototype, {
     // todoPanel 是面板句柄（占气泡槽，节点塞在 this.bubble 里），todoOpen 是穿透守卫标记。
     this.todoPanel = null;
     this.todoOpen = false;
+    // 笔记面板：同一套。两个面板互斥（打开一个就关掉另一个），避免单槽里互相抢。
+    this.notePanel = null;
+    this.noteOpen = false;
   },
 
   /** 建 DOM 并把首帧位置落到窗口；布局数值全部来自上面算好的 geometry。 */
@@ -261,7 +264,7 @@ Object.assign(PetSprite.prototype, {
         // 切走时松手收不到 keyup：不在这里收尾，录音会一直开到 24 秒上限
         this.hearHold.release();
         if (this.dragState.active) this.onPointerUp();
-        if (!this.chatOpen && !this.todoOpen) this.setInteractive(false);
+        if (!this.chatOpen && !this.todoOpen && !this.noteOpen) this.setInteractive(false);
       },
       { signal: ac.signal },
     );
@@ -273,7 +276,9 @@ Object.assign(PetSprite.prototype, {
         this.hoverBody = false;
         this.setTip(false);
       }
-      if (!this.chatOpen && !this.todoOpen && !this.dragState.active) this.setInteractive(false);
+      if (!this.chatOpen && !this.todoOpen && !this.noteOpen && !this.dragState.active) {
+        this.setInteractive(false);
+      }
     };
     window.addEventListener('mouseleave', onLeave, { signal: ac.signal });
     document.addEventListener('mouseleave', onLeave, { signal: ac.signal });

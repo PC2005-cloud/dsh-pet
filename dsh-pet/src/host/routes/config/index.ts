@@ -15,6 +15,7 @@ import { PACKAGE_ROOT } from '../../paths.ts';
 import { profileNameFrom, storageEntries } from '../../storage-paths.ts';
 import { electronLandingDir } from '../../helper-process.ts';
 import { TODO_FILE_NAME } from '../../todo/store.ts';
+import { NOTE_FILE_NAME } from '../../note/store.ts';
 import { homedir } from 'node:os';
 import type { PetRouteDeps, RouteInput } from '../types.ts';
 import { failResult, methodNotAllowed, okResult } from '../result.ts';
@@ -75,6 +76,8 @@ function getMeta(deps: PetRouteDeps): RouteResult {
     memes: memesUserRoot,
     // 待办数据文件：一份用户级数据（不分宠物），路径与宿主建库时用的是同一个文件名常量。
     todos: join(userRoot, TODO_FILE_NAME),
+    // 笔记数据文件：同样是用户级数据，与待办并列但各存一个文件（路径用同一个文件名常量）。
+    notes: join(userRoot, NOTE_FILE_NAME),
     // 统一日志出口（就是上面那个 logger 的 file：三种模式都落在 $DSH_HOME/dsh-pet/logs.txt）：
     // 桌面版没有控制台，用户反馈「宠物不出现 / 闪退」时只能靠这个文件。
     logs: log.file,

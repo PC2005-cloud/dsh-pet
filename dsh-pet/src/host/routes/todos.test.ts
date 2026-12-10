@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 
 import { handleTodoRoutes } from './todos.ts';
 import { TodoStore } from '../todo/store.ts';
+import { NoteStore } from '../note/store.ts';
 import { TODO_BODY_MAX_BYTES } from '../todo/types.ts';
 import type { RouteResult } from '../http.ts';
 import type { PetRouteDeps } from './types.ts';
@@ -24,9 +25,12 @@ let file = '';
 let caseSeq = 0;
 let clock = 1_000_000;
 let store: TodoStore;
+/** GET 要拿它补 noteCount、DELETE 要拿它解绑关联笔记；本领域只做旁路读取。 */
+let noteStore: NoteStore;
 
-/** 路由只读 deps.todos 与 deps.log：其余字段不参与本领域，测试里不构造。 */
-const deps = (): PetRouteDeps => ({ todos: store, log: { warn: () => undefined } }) as unknown as PetRouteDeps;
+/** 路由只读 deps.todos / deps.notes / deps.log：其余字段不参与本领域，测试里不构造。 */
+const deps = (): PetRouteDeps =>
+  ({ todos: store, notes: noteStore, log: { warn: () => undefined } }) as unknown as PetRouteDeps;
 
 /** 调一次处理器；rest 已去掉前缀。 */
 function call(method: string, rest: string, body?: string): Promise<RouteResult | undefined> {
@@ -49,6 +53,11 @@ beforeEach(() => {
   caseSeq += 1;
   file = join(dir, `todos-${caseSeq}.json`);
   store = new TodoStore({ file, log: { warn: () => undefined }, now: () => clock });
+  noteStore = new NoteStore({
+    file: join(dir, `notes-${caseSeq}.json`),
+    log: { warn: () => undefined },
+    now: () => clock,
+  });
 });
 
 after(() => {
@@ -167,5 +176,49 @@ describe('handleTodoRoutes —— 改与删', () => {
     const { status, obj } = asJson(await call('GET', 'todos/todo-1'));
     assert.equal(status, 405);
     assert.equal(obj.reason, 'method-not-allowed');
+  });
+});
+
+describe('handleTodoRoutes —— 与笔记的联动', () => {
+  /** 直接往笔记库里塞一条关联到指定待办的笔记。 */
+  function seedNote(todoId: string, title: string) {
+    return noteStore.create({ title, body: '', category: null, todoId, isPinned: false });
+  }
+
+  test('GET 每条带 noteCount：有关联的按篇数算，没关联的为 0', async () => {
+    const withNote = asJson(await call('POST', 'todos', JSON.stringify({ text: '有关联' }))).obj.todo as {
+      id: string;
+    };
+    const without = asJson(await call('POST', 'todos', JSON.stringify({ text: '没关联' }))).obj.todo as {
+      id: string;
+    };
+    await seedNote(withNote.id, '笔记甲');
+    await seedNote(withNote.id, '笔记乙');
+
+    const todos = asJson(await call('GET', 'todos')).obj.todos as Array<{ id: string; noteCount: number }>;
+    assert.equal(todos.find((todo) => todo.id === withNote.id)?.noteCount, 2);
+    assert.equal(todos.find((todo) => todo.id === without.id)?.noteCount, 0);
+  });
+
+  test('删除待办 → 关联笔记解绑但笔记本身保留', async () => {
+    const created = asJson(await call('POST', 'todos', JSON.stringify({ text: '要删的' }))).obj.todo as { id: string };
+    const note = await seedNote(created.id, '关联笔记');
+
+    assert.equal(asJson(await call('DELETE', `todos/${created.id}`)).obj.removed, 1);
+
+    const saved = (await noteStore.list()).find((item) => item.id === note.id);
+    assert.ok(saved, '笔记必须保留');
+    assert.equal(saved?.todoId, null, '关联必须被清掉');
+  });
+
+  test('重试自愈：这次没删到东西也照样清掉悬空关联', async () => {
+    // 模拟「删待办成功、解绑失败」之后留下的状态：笔记指向一个已经不存在的待办。
+    const note = await seedNote('todo-ghost', '悬空关联的笔记');
+
+    const { obj } = asJson(await call('DELETE', 'todos/todo-ghost'));
+    assert.equal(obj.removed, 0, '待办本来就不存在');
+
+    const saved = (await noteStore.list()).find((item) => item.id === note.id);
+    assert.equal(saved?.todoId, null, '没删到东西也要复查并清掉悬空关联');
   });
 });

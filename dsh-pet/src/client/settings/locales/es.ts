@@ -41,6 +41,7 @@ export const es: Record<Key, string> = {
   shortcutRowCapture: 'Captura de pantalla',
   shortcutRowPaste: 'Pegar imagen',
   shortcutRowTodo: 'Tareas',
+  shortcutRowNote: 'Notas',
   shortcutRowSleep: 'Dormir / despertar',
   shortcutRowDisplay: 'Posición de visualización',
   shortcutRowSidebar: 'Abrir el chat lateral',
@@ -114,6 +115,8 @@ export const es: Record<Key, string> = {
   userConfig: 'Configuración del usuario (sobrescrituras personalizadas)',
   todosFile:
     'Datos de tareas (texto de la lista, hora de vencimiento y estado de completado; borrarlo vacía todas las tareas)',
+  notesFile:
+    'Datos de notas (título, texto, categoría, estado de fijado/archivado y tarea vinculada; borrarlos vacía todas las notas)',
   animationDir: 'Directorio de recursos de animación (añade o personaliza animaciones aquí)',
   memesDir: 'Directorio de imágenes de memes (añade o personaliza imágenes aquí)',
   logFile: 'Archivo de registro (para diagnóstico; se puede vaciar)',
@@ -283,6 +286,12 @@ export const es: Record<Key, string> = {
   fontSizeLabel: 'Tamaño de fuente (px)',
   fontSizeHint:
     'Tamaño del texto del globo; el tooltip y las líneas pequeñas dentro del globo se escalan en proporción. Rango 4–200.',
+  notePanelScaleLabel: 'Tamaño del panel de notas',
+  notePanelScaleHint:
+    'Solo afecta al tamaño del panel de notas: compacto / estándar / amplio cambian el tamaño del panel (más líneas a la vista); el tamaño del texto sigue dependiendo del ajuste de arriba. Los bocadillos y la lista de tareas no cambian.',
+  'notePanelScale.compact': 'Compacto',
+  'notePanelScale.standard': 'Estándar',
+  'notePanelScale.loose': 'Amplio',
   fontFollowToggle: 'Escalar la fuente con el tamaño de la mascota',
   fontFollowToggleHint:
     'Activado (predeterminado): la fuente crece con la mascota; con 462 px de ancho es exactamente el tamaño de arriba. Desactivado: el tamaño queda fijo sin importar el tamaño de la mascota.',
@@ -322,6 +331,8 @@ export const es: Record<Key, string> = {
   chatImageLimitHint:
     'Cuántos memes como máximo se listan al modelo durante el chat ("los primeros N" = los N que escribiste primero en la configuración; mueve al frente los que quieras enviar). Esa lista completa se adjunta a cada mensaje y los tokens crecen de forma lineal con la cantidad, así que una lista larga es puro gasto; limitarla a los primeros N hace que el modelo elija solo entre esos. 0 = sin límite (enviar todo). Valor integrado predeterminado: 10. Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo). Solo afecta a la selección de imágenes del chat: un susurro lleva solo el meme que sacó.',
   invalidChatImageLimit: 'Revisa el límite de imágenes del chat: debe ser un número ≥ 0 (0 = sin límite).',
+  invalidNotePanelScale:
+    'El tamaño del panel de notas debe ser un número positivo (0,8–1,5; los valores fuera de rango se ajustan).',
   notifyTest: 'Probar notificación',
   notifyTestOk: 'Notificación de prueba enviada; mírala abajo a la derecha del escritorio.',
   notifyDenyUnsupported: 'Este entorno no admite notificaciones del sistema (no hay API Notification).',

@@ -16,6 +16,7 @@ import type { PetImageRef } from '../image-attachment.ts';
 import type { LockStore } from '../lock.ts';
 import type { FileLogger } from '../log-file.ts';
 import type { MenuRegistry } from '../menu.ts';
+import type { NoteStore } from '../note/store.ts';
 import type { PageVisibilityStore } from '../page-visibility.ts';
 import type { PlaybackStore } from '../playback.ts';
 import type { PoseStore } from '../pose.ts';
@@ -81,6 +82,8 @@ export interface PetRouteDeps {
   readonly pageVisibility: PageVisibilityStore;
   /** 待办清单（单个 JSON 文件，读改写串行）。 */
   readonly todos: TodoStore;
+  /** 笔记清单（单个 JSON 文件，读改写串行）。 */
+  readonly notes: NoteStore;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */

@@ -2388,6 +2388,11 @@ paths:
                     description: |
                       待办数据文件绝对路径（`$DSH_HOME/dsh-pet/todos.json`）。
                       一份用户级数据、不分宠物：清单正文、到期时间与完成状态都在这里，删掉等于清空待办。
+                  notes:
+                    type: string
+                    description: |
+                      笔记数据文件绝对路径（`$DSH_HOME/dsh-pet/notes.json`）。
+                      与待办并列但各存一个文件：标题、正文、分类、置顶/归档状态与关联待办都在这里，删掉等于清空笔记。
                   logs:
                     type: string
                     description: |
@@ -3541,6 +3546,163 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TodoRemovedResponse"
+  /dsh-pet-7340/notes:
+    get:
+      tags: [Action]
+      operationId: listNotes
+      summary: 读取笔记清单
+      description: |
+        返回全部笔记（含正文），已按「置顶在前、其余按最近修改倒序、再按创建时刻倒序」排序。
+        数据落在插件的用户目录（`<DSH_HOME>/dsh-pet/notes.json`），浏览器端与桌面端共用同一份。
+
+        清单一次给全，搜索与分类筛选都在客户端做——面板就挂在宠物头顶，为每次输入多跑一趟不值得。
+      responses:
+        "200":
+          description: 笔记清单
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    post:
+      tags: [Action]
+      operationId: createNote
+      summary: 新建一篇笔记
+      description: |
+        所有字段可选。`title` 缺省或 trim 后为空时回落到「未命名笔记」（磁盘上不保存空标题）；
+        `body` 缺省为空串，原样保存不 trim；`category` 缺省或为空时按未分类保存；
+        `todoId` 给了就必须指向存在的待办，否则回 `bad-request`——静默改成 null 会让用户以为关联成功。
+
+        新建的笔记一律未归档：归档是之后在详情里做的动作，不由创建请求决定。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 160
+                  example: SQL 常用查询
+                body:
+                  type: string
+                  description: Markdown 源码；原样保存，不 trim
+                  example: "## 分组统计\n\n- 按部门聚合"
+                category:
+                  type: [string, "null"]
+                  maxLength: 40
+                  description: 单层自由文本分类；`null` / 空串 = 未分类
+                  example: SQL
+                todoId:
+                  type: [string, "null"]
+                  description: 关联的待办 id；`null` / 不传 = 不关联
+                  example: todo-mfh2k1-1
+                isPinned:
+                  type: boolean
+                  default: false
+                  description: 置顶：只影响排序
+      responses:
+        "200":
+          description: "新建结果；字段非法或 `todoId` 指向不存在的待办时回 `ok: false` + `bad-request`"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/NoteResponse"
+                  - $ref: "#/components/schemas/FailureResponse"
+        "400":
+          description: '请求体不是 JSON 对象：`400` + `{"ok":false,"reason":"invalid-json"}`'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          description: '请求体超过 1 MiB：`413` + `{"ok":false,"reason":"payload-too-large"}`'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/notes/{id}:
+    patch:
+      tags: [Action]
+      operationId: updateNote
+      summary: 修改一篇笔记
+      description: |
+        只写请求体里出现的字段，至少要给一个（空对象回 `bad-request`）。
+        `category` 与 `todoId` 显式传 `null`（或空串）表示清空，与「没传」区分开。
+
+        每次成功都会推进 `updatedAt`——它是列表排序与「最近动过」的唯一信号。
+        删待办导致的自动解绑是例外：那时笔记内容没变，不该让列表顺序凭空空跳一次。
+
+        没有 `GET /notes/{id}`：正文随清单一次性返回，详情不需要另开端点。
+      parameters:
+        - $ref: "#/components/parameters/NoteIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 160
+                body:
+                  type: string
+                category:
+                  type: [string, "null"]
+                  maxLength: 40
+                isPinned:
+                  type: boolean
+                isArchived:
+                  type: boolean
+                  description: 归档：互斥视图开关，不是回收站
+                todoId:
+                  type: [string, "null"]
+                  description: 关联的待办 id；`null` / 空串 = 解除关联
+      responses:
+        "200":
+          description: |
+            更新结果。id 不存在时回 `ok: false` + `note-not-found`；字段非法回 `bad-request`。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/NoteResponse"
+                  - $ref: "#/components/schemas/FailureResponse"
+        "400":
+          description: '请求体不是 JSON 对象：`400` + `{"ok":false,"reason":"invalid-json"}`'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          description: '请求体超过 1 MiB：`413` + `{"ok":false,"reason":"payload-too-large"}`'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    delete:
+      tags: [Action]
+      operationId: deleteNote
+      summary: 删除一篇笔记
+      description: "幂等：id 不存在也回 `ok: true`，`removed: 0`。物理删除，没有回收站。"
+      parameters:
+        - $ref: "#/components/parameters/NoteIdPath"
+      responses:
+        "200":
+          description: 删除结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteRemovedResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
@@ -3633,6 +3795,15 @@ components:
       schema:
         type: string
       example: todo-mfh2k1-1
+
+    NoteIdPath:
+      name: id
+      in: path
+      required: true
+      description: 笔记 id（`GET /notes` 返回的 `notes[].id`）；只接受 `[A-Za-z0-9_-]`，最长 64。
+      schema:
+        type: string
+      example: note-mfh2k1-1
 
   responses:
     MethodNotAllowed:
@@ -5003,6 +5174,11 @@ components:
         lastRemindedAt:
           type: [integer, "null"]
           description: 上次提醒时刻；内部字段，前端面板不消费
+        noteCount:
+          type: integer
+          description: |
+            关联的笔记篇数。只有 `GET /todos` 会带这个字段，由宿主与笔记清单 join 得出；
+            不落盘、不参与排序。`POST` / `PATCH` 的响应里没有它（面板改完会重新拉整张清单）。
 
     TodoListResponse:
       type: object
@@ -5030,6 +5206,75 @@ components:
           type: string
 
     TodoRemovedResponse:
+      type: object
+      required: [ok, removed]
+      properties:
+        ok:
+          type: boolean
+        removed:
+          type: integer
+          description: 删掉的条数；0 = 本来就没有（幂等）
+
+    Note:
+      type: object
+      required: [id, title, body, category, isPinned, isArchived, todoId, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          description: 实例内唯一；PATCH / DELETE 的路径段
+        title:
+          type: string
+          description: 标题（trim 后 1–160 个码点）；磁盘上不会为空，空输入回落到「未命名笔记」
+        body:
+          type: string
+          description: Markdown 源码（原样保存不 trim，最多 100000 个码点）
+        category:
+          type: [string, "null"]
+          description: 单层自由文本分类（最多 40 个码点）；null = 未分类，不会出现空字符串
+        isPinned:
+          type: boolean
+          description: 置顶：只影响排序，不影响筛选
+        isArchived:
+          type: boolean
+          description: 归档：互斥视图开关，不是回收站——清空已归档是物理删除
+        todoId:
+          type: [string, "null"]
+          description: |
+            关联的待办 id；null = 未关联。一条待办可被多篇笔记关联，一篇笔记最多关联一条待办。
+            待办被删除时由宿主自动解绑（笔记保留）。
+        createdAt:
+          type: integer
+          description: 创建时刻（epoch ms）
+        updatedAt:
+          type: integer
+          description: 最近修改时刻（epoch ms）；排序依据
+
+    NoteListResponse:
+      type: object
+      required: [ok, notes]
+      properties:
+        ok:
+          type: boolean
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Note"
+
+    NoteResponse:
+      type: object
+      required: [ok, note]
+      properties:
+        ok:
+          type: boolean
+        note:
+          $ref: "#/components/schemas/Note"
+        reason:
+          type: string
+          description: "失败原因（如 `bad-request` / `note-not-found`）"
+        message:
+          type: string
+
+    NoteRemovedResponse:
       type: object
       required: [ok, removed]
       properties:

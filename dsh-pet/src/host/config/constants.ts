@@ -65,6 +65,7 @@ export const GLOBAL_DEFAULT_KEYS = [
   'chatImageEnabled',
   'chatAnimationEnabled',
   'chatImageLimit',
+  'notePanelScale',
   'chatMemoryRounds',
   'memory',
   'whisperModel',

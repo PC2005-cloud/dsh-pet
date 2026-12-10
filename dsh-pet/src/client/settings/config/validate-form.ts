@@ -10,7 +10,13 @@ import type { FontConfig, ModelSelection, Pet, PhysicsParams } from '../../../sh
 
 /** 校验失败时返回的文案键。 */
 export type InvalidKey =
-  'invalid' | 'invalidPhysics' | 'invalidModel' | 'invalidChatMemory' | 'invalidChatImageLimit' | 'invalidFont';
+  | 'invalid'
+  | 'invalidPhysics'
+  | 'invalidModel'
+  | 'invalidChatMemory'
+  | 'invalidChatImageLimit'
+  | 'invalidNotePanelScale'
+  | 'invalidFont';
 
 /** 保存前要校验的全部表单值。 */
 export interface FormValues {
@@ -20,6 +26,8 @@ export interface FormValues {
   chatModel: ModelSelection;
   chatMemory: number;
   chatImageLimit: number;
+  /** 笔记面板缩放倍率（1 = 标准）。 */
+  notePanelScale: number;
   font: FontConfig;
 }
 
@@ -68,6 +76,7 @@ export function validateForm(values: FormValues): InvalidKey | null {
   if (!Number.isFinite(values.chatMemory) || values.chatMemory < 0) return 'invalidChatMemory';
   // 0 = 不限制，合法。
   if (!Number.isFinite(values.chatImageLimit) || values.chatImageLimit < 0) return 'invalidChatImageLimit';
+  if (!Number.isFinite(values.notePanelScale) || values.notePanelScale <= 0) return 'invalidNotePanelScale';
   if (!fontValid(values.font)) return 'invalidFont';
   return null;
 }

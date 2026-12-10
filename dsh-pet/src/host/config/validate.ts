@@ -208,6 +208,13 @@ export function topFieldValid(key: string, value: unknown): boolean {
       const n = Number(value);
       return Number.isFinite(n) && n >= 0;
     }
+    case 'notePanelScale': {
+      // 笔记面板缩放倍率：只接受有限正数。不在这里夹到 0.8~1.5——那是消费者的事
+      // （shared/note/styles 的 clampNotePanelScale），这里拒收会让「手写了 2 倍」变成保存失败，
+      // 而夹回来的行为对用户更友好。
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0;
+    }
     case 'notificationsEnabled':
       return typeof value === 'boolean';
     case 'notifyWhenFocused':

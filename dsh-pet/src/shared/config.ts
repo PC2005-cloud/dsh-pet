@@ -48,6 +48,8 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
         chatImageEnabled: conf.chatImageEnabled as boolean | undefined,
         chatAnimationEnabled: conf.chatAnimationEnabled as boolean | undefined,
         chatImageLimit: conf.chatImageLimit as number | undefined,
+        // 笔记面板缩放：面板尺寸由这一项决定，桌面端算窗口上边距时也要读它，所以必须拍平出来。
+        notePanelScale: conf.notePanelScale as number | undefined,
         assetRoot: entry,
         extra: entry !== 'main',
       });

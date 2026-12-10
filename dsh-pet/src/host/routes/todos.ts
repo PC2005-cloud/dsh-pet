@@ -60,11 +60,16 @@ function readPatch(raw: Record<string, unknown>): TodoPatch | null {
 export async function handleTodoRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
   const { body, method, rest } = input;
   if (rest !== PREFIX && !rest.startsWith(PREFIX + '/')) return undefined;
-  const { log, todos } = deps;
+  const { log, notes, todos } = deps;
 
   try {
     if (rest === 'todos') {
-      if (method === 'GET') return okResult({ ok: true, todos: await todos.list() });
+      if (method === 'GET') {
+        // 待办行要显示「📝 N」，就在这里一次 join 掉：客户端不必为了一个计数再拉一次笔记清单。
+        // 两个 store 各有一条串行队列，彼此不依赖，并发取不会互相等待。
+        const [list, counts] = await Promise.all([todos.list(), notes.countsByTodo()]);
+        return okResult({ ok: true, todos: list.map((todo) => ({ ...todo, noteCount: counts[todo.id] ?? 0 })) });
+      }
       if (method !== 'POST') return methodNotAllowed();
       if (Buffer.byteLength(body ?? '', 'utf8') > TODO_BODY_MAX_BYTES) return payloadTooLarge();
       const raw = parseObjectBody(body);
@@ -92,7 +97,14 @@ export async function handleTodoRoutes(deps: PetRouteDeps, input: RouteInput): P
       return okResult({ ok: true, todo });
     }
 
-    if (method === 'DELETE') return okResult({ ok: true, removed: await todos.remove(id) });
+    if (method === 'DELETE') {
+      const removed = await todos.remove(id);
+      // 待办没了就把它名下的笔记解绑，笔记本身保留——与 wudao-notes 的外键 ON DELETE SET NULL 同义。
+      // 即使这次没删到东西也照样解绑：上一次可能「删成功、解绑失败」回了 500，
+      // 重试时 removed 已经是 0，只有无条件复查才能把那种悬空关联清干净（detachTodo 没命中不写盘）。
+      await notes.detachTodo(id);
+      return okResult({ ok: true, removed });
+    }
 
     return methodNotAllowed();
   } catch (error) {

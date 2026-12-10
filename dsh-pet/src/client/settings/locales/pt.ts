@@ -39,6 +39,7 @@ export const pt: Record<Key, string> = {
   shortcutRowCapture: 'Captura de tela',
   shortcutRowPaste: 'Colar imagem',
   shortcutRowTodo: 'Tarefas',
+  shortcutRowNote: 'Notas',
   shortcutRowSleep: 'Dormir / acordar',
   shortcutRowDisplay: 'Posição de exibição',
   shortcutRowSidebar: 'Abrir chat lateral',
@@ -111,6 +112,8 @@ export const pt: Record<Key, string> = {
   defaultConfig: 'Configuração padrão (somente leitura, referência completa)',
   userConfig: 'Configuração do usuário (sobrescritas personalizadas)',
   todosFile: 'Dados de tarefas (texto, prazo e estado de conclusão; apagar equivale a limpar tudo)',
+  notesFile:
+    'Dados de notas (título, texto, categoria, estado de fixado/arquivado e tarefa vinculada; apagar equivale a limpar tudo)',
   animationDir: 'Pasta de animações (adicione ou personalize animações aqui)',
   memesDir: 'Pasta de memes (adicione ou personalize imagens aqui)',
   logFile: 'Arquivo de log (para diagnóstico; pode ser limpo)',
@@ -279,6 +282,12 @@ export const pt: Record<Key, string> = {
   fontSizeLabel: 'Tamanho da fonte (px)',
   fontSizeHint:
     'Tamanho do texto do balão; a dica e as linhas menores dentro do balão escalam na proporção. Faixa 4–200.',
+  notePanelScaleLabel: 'Tamanho do painel de notas',
+  notePanelScaleHint:
+    'Afeta apenas o tamanho do painel de notas: compacto / padrão / amplo mudam o tamanho do painel (mais linhas visíveis); o tamanho do texto continua seguindo a fonte acima. Balões e a lista de tarefas não mudam.',
+  'notePanelScale.compact': 'Compacto',
+  'notePanelScale.standard': 'Padrão',
+  'notePanelScale.loose': 'Amplo',
   fontFollowToggle: 'Escalar a fonte com o tamanho do pet',
   fontFollowToggleHint:
     'Ligado (padrão): a fonte cresce com o pet — com 462 px de largura fica exatamente no tamanho definido acima. Desligado: o tamanho fica fixo, independente do pet.',
@@ -318,6 +327,8 @@ export const pt: Record<Key, string> = {
   chatImageLimitHint:
     'Quantos memes no máximo são listados ao modelo na conversa ("primeiros N" = os N primeiros da configuração, então mova para o começo os que quer enviar). A lista inteira vai em cada mensagem e os tokens crescem linearmente com a quantidade, então lista longa é gasto puro; limitar aos N primeiros faz o modelo escolher só entre eles. 0 = sem limite (envia tudo). Padrão embutido 10. Padrão global, compartilhado por todos os pets (um pet pack pode sobrescrever no arquivo do próprio tipo). Só afeta a conversa — o sussurro leva só o meme sorteado.',
   invalidChatImageLimit: 'Revise o limite de imagens na conversa: precisa ser um número ≥ 0 (0 = sem limite).',
+  invalidNotePanelScale:
+    'O tamanho do painel de notas precisa ser um número positivo (0,8–1,5; valores fora do intervalo são limitados).',
   notifyTest: 'Testar notificação',
   notifyTestOk: 'Notificação de teste enviada — veja o canto inferior direito do desktop.',
   notifyDenyUnsupported: 'Este ambiente não suporta notificações do sistema (sem API Notification no navegador).',
