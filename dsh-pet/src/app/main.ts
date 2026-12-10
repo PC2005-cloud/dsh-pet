@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { flattenPetList, readAllConfig } from '../host/config.ts';
 import { shouldForceXWayland } from '../host/helper/electron.ts';
-import { dshHomeDir } from '../host/helper-process.ts';
+import { dshHomeDir, petDataDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
 import { createFileLogger, setDefaultLogger } from '../host/log-file.ts';
 import { createStandaloneAi } from '../standalone/ai-provider.ts';
@@ -91,7 +91,7 @@ async function boot(): Promise<void> {
   // 独立应用没有控制台：插件日志、standalone 日志与同进程 Helper/渲染端的 console 全部落盘。
   // 原始 console 方法要先快照——包装后的 console 会转给文件 logger，logger 的 base 必须指向原始方法，
   // 否则 logger → console → logger 无限递归。
-  const logFile = join(dshHomeDir(), 'dsh-pet', 'logs.txt');
+  const logFile = join(petDataDir(dshHomeDir()), 'logs.txt');
   const rawConsole = {
     log: console.log.bind(console),
     info: console.info.bind(console),

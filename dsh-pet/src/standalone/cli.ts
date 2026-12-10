@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { flattenPetList, readAllConfig } from '../host/config.ts';
-import { dshHomeDir, packageRoot } from '../host/helper-process.ts';
+import { dshHomeDir, packageRoot, petDataDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
 import { defaultLog, setDefaultLogger } from '../host/log-file.ts';
 import { runCheck, packageVersion } from './check.ts';
@@ -178,7 +178,7 @@ async function main(): Promise<number> {
     return 0;
   }
   // 独立模式常常没有终端，日志必须同时落盘；插件会复用同一个 logger。
-  const logger = createStandaloneLogger({ file: join(dshHomeDir(), 'dsh-pet', 'logs.txt') });
+  const logger = createStandaloneLogger({ file: join(petDataDir(dshHomeDir()), 'logs.txt') });
   // 纯模块没有 ctx.logger，靠默认出口落盘。
   setDefaultLogger(logger);
   if (options.check) return runCheck(logger);

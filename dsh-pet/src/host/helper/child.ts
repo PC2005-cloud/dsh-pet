@@ -8,10 +8,11 @@
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { dshHomeDir } from '../dsh-home.ts';
 import { HELPER_QUIT_REQUEST_MS, HELPER_QUIT_WAIT_MS, requestHelperQuit } from './quit.ts';
 import { BRIDGE_PREFIX } from './bridge.ts';
 import type { BridgeHandler, BridgeRequest, BridgeResponse } from './bridge.ts';
-import { defaultHelperMain, defaultLaunch, dshHomeDir, readElectronVersion, shouldForceXWayland } from './electron.ts';
+import { defaultHelperMain, defaultLaunch, readElectronVersion, shouldForceXWayland } from './electron.ts';
 import {
   HELPER_STABLE_MS,
   HELPER_STOP_TIMEOUT_MS,

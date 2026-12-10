@@ -5,11 +5,11 @@
  * 必须始终成立：模块外只经本文件使用 Helper 能力，不得旁路拉起进程。
  * @module dsh-pet/src/host/helper-process
  */
+export { dshHomeDir, petDataDir } from './dsh-home.ts';
 export {
   defaultElectronExe,
   defaultHelperMain,
   defaultLaunch,
-  dshHomeDir,
   electronLandingDir,
   ensureElectronDownload,
   hasGraphicalDisplay,
