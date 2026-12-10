@@ -266,6 +266,12 @@ export const NOTE_CSS = [
   '.dsh-pet-note-preview{font-size:1em;line-height:1.6;word-break:break-word;user-select:text}',
   '.dsh-pet-note-preview .dsh-pet-note-p{margin:0 0 .462em}',
   '.dsh-pet-note-preview .dsh-pet-note-h{margin:.615em 0 .308em;font-weight:600;line-height:1.35}',
+  // 六级标题按标签分档：渲染时 `#` 已整体下移两级（h3~h6），这里给每档字号，否则六级全是同一号字、
+  // 只剩加粗，长文里看不出层级。
+  '.dsh-pet-note-preview h3.dsh-pet-note-h{font-size:1.385em}',
+  '.dsh-pet-note-preview h4.dsh-pet-note-h{font-size:1.231em}',
+  '.dsh-pet-note-preview h5.dsh-pet-note-h{font-size:1.077em}',
+  '.dsh-pet-note-preview h6.dsh-pet-note-h{font-size:1em}',
   '.dsh-pet-note-preview .dsh-pet-note-h:first-child{margin-top:0}',
   '.dsh-pet-note-preview .dsh-pet-note-list{margin:0 0 .462em;padding-left:1.231em;display:block;overflow:visible}',
   '.dsh-pet-note-preview .dsh-pet-note-li{margin:.154em 0}',
@@ -275,10 +281,11 @@ export const NOTE_CSS = [
   // 所以 overflow-y 必须显式 hidden——竖向滚动只归正文容器。
   '.dsh-pet-note-preview .dsh-pet-note-code{margin:0 0 .462em;padding:.462em .615em;border-radius:.462em;',
   'background:rgba(0,0,0,.045);overflow-x:auto;overflow-y:hidden;font-size:.923em;line-height:1.5}',
-  '.dsh-pet-note-preview .dsh-pet-note-code-body{font-family:ui-monospace,Menlo,Consolas,monospace}',
-  // 行内代码：独立 class，不能与围栏块共用（见 markdown.ts 的 appendInline）。
-  '.dsh-pet-note-preview .dsh-pet-note-inline,.dsh-pet-note-preview .dsh-pet-note-code{',
-  'font-family:ui-monospace,Menlo,Consolas,monospace}',
+  // 代码不换字体：面板内统一用设置里选的那个字体，只靠底色与缩进区分代码块。
+  // 必须显式 inherit：浏览器对 pre / code 的默认样式自带 monospace，不覆盖就还是两套字形。
+  '.dsh-pet-note-preview .dsh-pet-note-code,.dsh-pet-note-preview .dsh-pet-note-code-body,',
+  '.dsh-pet-note-preview .dsh-pet-note-inline{font-family:inherit}',
+  // 行内代码用独立 class，不能与围栏块共用（见 markdown.ts 的 appendInline）。
   '.dsh-pet-note-preview .dsh-pet-note-inline{padding:0 .154em;border-radius:.231em;background:rgba(0,0,0,.06)}',
   '.dsh-pet-note-preview .dsh-pet-note-link{color:#4466e8;text-decoration:none}',
   '.dsh-pet-note-preview .dsh-pet-note-link:hover{text-decoration:underline}',
