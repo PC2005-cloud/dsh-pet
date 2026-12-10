@@ -160,7 +160,10 @@ export const NOTE_CSS = [
   // 所以外框只负责夹回视口并让内层决定宽度（基础样式的 width:max-content 会贴住内层）。
   'max-width:calc(100vw - 16px);pointer-events:auto;cursor:default}',
   // --t 与 noteRootFontPx 同一口径：先把「气泡字号 × 0.618」抬到最小可读字号。不含档位倍率。
+  // overflow 必须显式 hidden：高度是固定值，子元素一旦溢出，浏览器会把这一层也变成可滚区域，
+  // 结果就是「外层滚整块内容 + 内层滚正文」两条滚动条。滚动只归下面 .dsh-pet-note-body 一个。
   '.dsh-pet-note{--t:calc(max(12px,var(--f)*0.618));display:flex;flex-direction:column;position:relative;',
+  'overflow:hidden;',
   // 宽度按档位取（--note-wm 由 panel.ts 写入，单位是 --t 的倍数）：锚 --t 才能与旧的
   // calc(var(--t)*32) 对齐，小宠物下也不会因为 --f 太小而比原来更窄。再夹回视口。
   'width:min(calc(var(--t)*var(--note-wm,32)),calc(100vw - 16px));',
@@ -186,7 +189,7 @@ export const NOTE_CSS = [
   '.dsh-pet-note-iconbtn.dsh-pet-note-danger.is-armed{background:rgba(192,57,43,.14);color:#a93226}',
 
   // ── 两屏切换 ──
-  '.dsh-pet-note-view{display:none;flex:1;min-height:0;flex-direction:column}',
+  '.dsh-pet-note-view{display:none;flex:1;min-height:0;flex-direction:column;overflow:hidden}',
   '.dsh-pet-note-view.is-on{display:flex}',
 
   // ── 列表屏：搜索行 + 清单 ──
@@ -241,7 +244,8 @@ export const NOTE_CSS = [
   '.dsh-pet-note-foot-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
 
   // ── 详情屏 ──
-  '.dsh-pet-note-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:.462em .692em;scrollbar-width:thin}',
+  '.dsh-pet-note-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;',
+  'padding:.462em .692em;scrollbar-width:thin}',
   '.dsh-pet-note-titleinput{width:100%;border:none;background:transparent;font-family:inherit;',
   'font-size:1.077em;font-weight:600;color:#2b2b2b;padding:.154em 0;box-sizing:border-box}',
   '.dsh-pet-note-titleinput:focus{outline:none}',
@@ -254,8 +258,10 @@ export const NOTE_CSS = [
   '.dsh-pet-note-linkbtn.is-on{color:#4466e8;border-color:rgba(68,102,232,.35);background:rgba(68,102,232,.08)}',
 
   // ── 正文：编辑用 textarea，阅读用渲染结果 ──
+  // 编辑态与阅读态共用同一个滚动区：textarea 不自己滚（高度由 panel-bind / render 同步成内容高），
+  // 否则文本框与正文容器各画一条竖向滚动条，看起来就是「两条」。
   '.dsh-pet-note-textarea{width:100%;border:none;background:transparent;resize:none;font-family:inherit;',
-  'font-size:1em;line-height:1.6;color:#2b2b2b;padding:0;min-height:100%;box-sizing:border-box}',
+  'font-size:1em;line-height:1.6;color:#2b2b2b;padding:0;min-height:100%;box-sizing:border-box;overflow:hidden}',
   '.dsh-pet-note-textarea:focus{outline:none}',
   '.dsh-pet-note-preview{font-size:1em;line-height:1.6;word-break:break-word;user-select:text}',
   '.dsh-pet-note-preview .dsh-pet-note-p{margin:0 0 .462em}',
@@ -265,8 +271,10 @@ export const NOTE_CSS = [
   '.dsh-pet-note-preview .dsh-pet-note-li{margin:.154em 0}',
   '.dsh-pet-note-preview .dsh-pet-note-quote{margin:0 0 .462em;padding-left:.615em;',
   'border-left:.231em solid rgba(68,102,232,.3);color:rgba(43,43,43,.7)}',
+  // 只设 overflow-x 时另一轴会被抬成 auto：代码块会因此变成第二个竖向滚动区，
+  // 所以 overflow-y 必须显式 hidden——竖向滚动只归正文容器。
   '.dsh-pet-note-preview .dsh-pet-note-code{margin:0 0 .462em;padding:.462em .615em;border-radius:.462em;',
-  'background:rgba(0,0,0,.045);overflow-x:auto;font-size:.923em;line-height:1.5}',
+  'background:rgba(0,0,0,.045);overflow-x:auto;overflow-y:hidden;font-size:.923em;line-height:1.5}',
   '.dsh-pet-note-preview .dsh-pet-note-code-body{font-family:ui-monospace,Menlo,Consolas,monospace}',
   // 行内代码：独立 class，不能与围栏块共用（见 markdown.ts 的 appendInline）。
   '.dsh-pet-note-preview .dsh-pet-note-inline,.dsh-pet-note-preview .dsh-pet-note-code{',

@@ -206,6 +206,7 @@ export function renderNoteDetail(view: NoteDetailView): void {
   parts.tools.hidden = !editing;
   if (editing) {
     parts.textarea.value = note.body;
+    syncNoteTextareaHeight(parts.textarea);
   } else {
     parts.preview.textContent = '';
     if (note.body.trim() === '') {
@@ -271,6 +272,20 @@ function applyDeleteArm(parts: NotePanelParts, onDelete: () => void): void {
     }, DELETE_ARM_MS);
     node.dataset.timer = String(timer);
   };
+}
+
+/**
+ * 让正文框按内容长高。
+ *
+ * 编辑态与阅读态必须共用同一个滚动区（正文容器）：textarea 一旦固定高度就会自己再画一条
+ * 竖向滚动条，用户看到的就是「文本框一条 + 整块一条」。所以它不滚，长高，由外层滚。
+ *
+ * @param box - 正文编辑框。
+ */
+export function syncNoteTextareaHeight(box: HTMLTextAreaElement): void {
+  // 先归零再读 scrollHeight：不归零的话元素只会变高不会变矮，删字后底部会留一片空白。
+  box.style.height = 'auto';
+  box.style.height = `${box.scrollHeight}px`;
 }
 
 /**

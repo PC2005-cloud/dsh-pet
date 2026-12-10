@@ -5,7 +5,7 @@
  * 返回一个解绑函数，面板卸载时必须调用：文档级监听不随节点移除而消失。
  * @module dsh-pet/src/shared/note/panel-bind
  */
-import { closeNoteMenu } from './render.ts';
+import { closeNoteMenu, syncNoteTextareaHeight } from './render.ts';
 import { categoryOrNullOf, type NotePanelContext } from './panel-context.ts';
 import type { NoteData } from './panel-data.ts';
 import type { NoteSaver } from './panel-save.ts';
@@ -70,6 +70,8 @@ export function bindPanelEvents(
   const onBodyInput = (): void => {
     ctx.draft.body = parts.textarea.value;
     parts.chars.textContent = `${Array.from(ctx.draft.body).length} 字`;
+    // 框按内容长高，滚动只由正文容器负责（两态共用一个滚动区）。
+    syncNoteTextareaHeight(parts.textarea);
     saver.schedule({ body: ctx.draft.body });
   };
   const onBlur = (): void => void saver.flush();

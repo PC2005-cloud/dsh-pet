@@ -9,7 +9,15 @@ import { loadNotes, patchNote } from './api.ts';
 import { isFiltering } from './format.ts';
 import { categoryOrNullOf, todoTitleOf, todoTitlesOf, type NotePanelContext } from './panel-context.ts';
 import { filterEntriesOf, todoLinkEntriesOf } from './panel-menu.ts';
-import { closeNoteMenu, openNoteMenu, renderNoteDetail, renderNoteList, setNoteError, showNoteView } from './render.ts';
+import {
+  closeNoteMenu,
+  openNoteMenu,
+  renderNoteDetail,
+  renderNoteList,
+  setNoteError,
+  showNoteView,
+  syncNoteTextareaHeight,
+} from './render.ts';
 import { applyMarkdownAction, type MarkdownAction } from './toolbar.ts';
 import { loadTodos } from '../todo/api.ts';
 import type { NoteSaver } from './panel-save.ts';
@@ -126,9 +134,13 @@ export function createNoteViews(ctx: NotePanelContext, saver: NoteSaver): NoteVi
 
   const toggleEdit = async (): Promise<void> => {
     if (!ctx.editing) {
+      // 记下阅读态滚到哪一屏：进编辑态时 renderNoteDetail 会重设 value，光标被移到末尾，
+      // 随后的 focus() 会把末尾滚进视口——不还回去的话，一进编辑就沉到最下面。
+      const keepScrollTop = parts.bodyBox.scrollTop;
       ctx.editing = true;
       paintDetail();
       parts.textarea.focus();
+      parts.bodyBox.scrollTop = keepScrollTop;
       return;
     }
     await saver.flush();
@@ -144,6 +156,7 @@ export function createNoteViews(ctx: NotePanelContext, saver: NoteSaver): NoteVi
       end: box.selectionEnd,
     });
     box.value = result.text;
+    syncNoteTextareaHeight(box);
     ctx.draft.body = result.text;
     parts.chars.textContent = `${Array.from(result.text).length} 字`;
     // 变换后浏览器会重排，等一帧再恢复选区，否则在某些引擎上会被重置到末尾。
