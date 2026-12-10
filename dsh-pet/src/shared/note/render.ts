@@ -192,14 +192,15 @@ export function renderNoteDetail(view: NoteDetailView): void {
 
   parts.pinButton.classList.toggle('is-on', note.isPinned);
   parts.pinButton.setAttribute('aria-pressed', String(note.isPinned));
-  parts.pinButton.title = note.isPinned ? '取消置顶' : '置顶';
+  // 悬浮文字跟着状态变，写进 data-tip；用 title 的话会再弹一次系统提示，与自绘气泡重复。
+  parts.pinButton.dataset.tip = note.isPinned ? '取消置顶' : '置顶';
   parts.archiveButton.classList.toggle('is-on', note.isArchived);
   parts.archiveButton.setAttribute('aria-pressed', String(note.isArchived));
-  parts.archiveButton.title = note.isArchived ? '取消归档' : '归档';
+  parts.archiveButton.dataset.tip = note.isArchived ? '取消归档' : '归档';
   parts.editToggle.textContent = '';
   parts.editToggle.appendChild(createNoteIcon(editing ? 'preview' : 'edit'));
   parts.editToggle.setAttribute('aria-label', editing ? '预览' : '编辑');
-  parts.editToggle.title = editing ? '预览' : '编辑';
+  parts.editToggle.dataset.tip = editing ? '预览' : '编辑';
 
   parts.textarea.hidden = !editing;
   parts.preview.hidden = editing;
@@ -251,7 +252,7 @@ function applyDeleteArm(parts: NotePanelParts, onDelete: () => void): void {
     delete node.dataset.armed;
     node.textContent = '';
     node.appendChild(createNoteIcon('trash'));
-    node.title = '删除';
+    node.dataset.tip = '删除';
     node.classList.remove('is-armed');
   };
   restore();
@@ -263,7 +264,7 @@ function applyDeleteArm(parts: NotePanelParts, onDelete: () => void): void {
     node.dataset.armed = '1';
     // 二次确认只换文案不换位置：按钮宽度会变，但它在头部最后一位，不会把别的按钮挤走。
     node.textContent = '确认删除？';
-    node.title = '再点一次删除';
+    node.dataset.tip = '再点一次删除';
     node.classList.add('is-armed');
     const timer = window.setTimeout(() => {
       if (!node.isConnected) return;
@@ -321,12 +322,30 @@ export interface NoteMenuEntry {
   onPick: () => void;
 }
 
+/** 菜单与展开它的锚点：同一个按钮再点一次是收起，换一个按钮是切换。 */
+const menuAnchorOf = new WeakMap<HTMLElement, HTMLElement>();
+
 /**
- * 在锚点下方打开自绘菜单。
+ * 这一下是不是点在「当前菜单的锚点」上。
+ *
+ * 锚点的点击是开关语义，按下时不能先把菜单关掉：否则 mousedown 关、click 又开，
+ * 表现就是「点同一个按钮永远收不起来」。
+ *
+ * @param parts - 面板元素。
+ * @param target - 事件目标。
+ * @returns 是锚点时为 true。
+ */
+export function isNoteMenuAnchor(parts: NotePanelParts, target: EventTarget | null): boolean {
+  const anchor = menuAnchorOf.get(parts.menu);
+  return anchor !== undefined && target instanceof Node && anchor.contains(target);
+}
+
+/**
+ * 在锚点下方打开自绘菜单；对同一个锚点再次调用则是收起。
  *
  * 用绝对定位而不是原生 select：原生控件在桌面端会被渲染成系统深色控件，与面板视觉完全不搭。
- * 只夹左缘：贴着面板右边界展开时菜单会跑出面板，左缘拉回面板内即可；下方超出由面板自身
- * `overflow` 裁掉——这是既有表现，垂直方向不做夹取。
+ * 位置按菜单**自身尺寸**夹进面板：面板 `overflow:hidden`，只夹左缘不够——锚点靠右时
+ * 菜单仍会伸出面板被裁掉；下方放不下时翻到锚点上方。
  *
  * @param parts - 面板元素。
  * @param anchor - 贴着哪个元素展开。
@@ -334,6 +353,10 @@ export interface NoteMenuEntry {
  */
 export function openNoteMenu(parts: NotePanelParts, anchor: HTMLElement, entries: readonly NoteMenuEntry[]): void {
   const menu = parts.menu;
+  if (!menu.hidden && menuAnchorOf.get(menu) === anchor) {
+    closeNoteMenu(parts);
+    return;
+  }
   menu.textContent = '';
   for (const entry of entries) {
     if (entry.separator === true) {
@@ -348,11 +371,20 @@ export function openNoteMenu(parts: NotePanelParts, anchor: HTMLElement, entries
     menu.append(item);
   }
   menu.hidden = false;
-  // 贴锚点左缘、下方 4px；左缘夹进面板内，避免贴着右边界展开时整块跑到面板外被裁掉。
+  menuAnchorOf.set(menu, anchor);
+  // 贴锚点左缘、下方 4px，再按菜单自身尺寸夹进面板：
+  // 面板是 overflow:hidden，贴右边界展开时若不夹宽度就会整块伸到面板外被裁掉。
   const host = parts.root.getBoundingClientRect();
   const box = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.max(4, box.left - host.left)}px`;
-  menu.style.top = `${box.bottom - host.top + 4}px`;
+  const maxLeft = Math.max(4, host.width - menu.offsetWidth - 4);
+  const left = Math.min(Math.max(4, box.left - host.left), maxLeft);
+  // 纵向同理：下方放不下就翻到锚点上方，仍放不下才从面板顶边贴起（宁可盖住锚点也不被切）。
+  const maxTop = Math.max(4, host.height - menu.offsetHeight - 4);
+  const below = box.bottom - host.top + 4;
+  const above = box.top - host.top - menu.offsetHeight - 4;
+  const top = below <= maxTop ? below : Math.max(4, Math.min(above, maxTop));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
 }
 
 /**
@@ -370,6 +402,43 @@ function buttonOf(entry: NoteMenuEntry): HTMLButtonElement {
 }
 
 /**
+ * 显示某个按钮的悬浮提示。
+ *
+ * 文字取按钮的 `data-tip`；位置按提示自身尺寸夹进面板（面板 `overflow:hidden`，超出的会被裁）：
+ * 横向以按钮中心对齐后夹回面板，纵向优先贴按钮下方，放不下翻到上方。
+ *
+ * @param parts - 面板元素。
+ * @param anchor - 触发提示的按钮。
+ */
+export function showNoteTip(parts: NotePanelParts, anchor: HTMLElement): void {
+  const text = anchor.dataset.tip ?? '';
+  if (text === '') return;
+  const tip = parts.tip;
+  tip.textContent = text;
+  tip.hidden = false;
+  const host = parts.root.getBoundingClientRect();
+  const box = anchor.getBoundingClientRect();
+  const maxLeft = Math.max(4, host.width - tip.offsetWidth - 4);
+  const centered = box.left - host.left + box.width / 2 - tip.offsetWidth / 2;
+  const below = box.bottom - host.top + 4;
+  const maxTop = Math.max(4, host.height - tip.offsetHeight - 4);
+  const above = box.top - host.top - tip.offsetHeight - 4;
+  tip.style.left = `${Math.min(Math.max(4, centered), maxLeft)}px`;
+  tip.style.top = `${below <= maxTop ? below : Math.max(4, Math.min(above, maxTop))}px`;
+  tip.classList.add('is-on');
+}
+
+/**
+ * 收起悬浮提示。
+ *
+ * @param parts - 面板元素。
+ */
+export function hideNoteTip(parts: NotePanelParts): void {
+  parts.tip.classList.remove('is-on');
+  parts.tip.hidden = true;
+}
+
+/**
  * 关掉菜单。
  *
  * @param parts - 面板元素。
@@ -377,4 +446,6 @@ function buttonOf(entry: NoteMenuEntry): HTMLButtonElement {
 export function closeNoteMenu(parts: NotePanelParts): void {
   parts.menu.hidden = true;
   parts.menu.textContent = '';
+  // 锚点映射一起清掉：留着它会让「已收起」的菜单被当成仍挂在某个按钮上。
+  menuAnchorOf.delete(parts.menu);
 }

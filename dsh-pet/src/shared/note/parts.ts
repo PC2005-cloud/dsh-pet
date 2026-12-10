@@ -81,6 +81,8 @@ export interface NotePanelParts {
 
   /** 自绘菜单（挂在根节点里，绝对定位）。 */
   menu: HTMLDivElement;
+  /** 自绘悬浮提示：替代系统 title，随按钮显示在面板内。 */
+  tip: HTMLDivElement;
 }
 
 /** 造一个按钮：一律 `type="button"`，否则在表单里会触发提交。 */
@@ -97,17 +99,18 @@ function button(className: string, text: string, label: string): HTMLButtonEleme
  * 图标是内联 SVG（见 ./icons）：形状不随系统 emoji 字体变，也能跟随按钮的 `color` 着色
  * ——删除按钮要红色，emoji 做不到这一点。
  *
+ * 悬浮文字走 `data-tip` + 面板自绘气泡，不用 `title`：系统提示由 OS 绘制、样式不受控，
+ * 还会盖住面板上边缘。
+ *
  * @param className - 额外 class（如危险态）。
  * @param icon - 图标语义名。
- * @param label - 无障碍名；`withTooltip` 为真时同时作为 tooltip。
- * @param withTooltip - 是否设 `title`。两个面板之间的跳转按钮置 false：原生悬浮提示
- *  会盖住面板上边缘，而它的语义靠图标 + 无障碍名已经够清楚。
+ * @param label - 无障碍名，同时作为悬浮文字。
  */
-function iconButton(className: string, icon: NoteIconName, label: string, withTooltip = true): HTMLButtonElement {
+function iconButton(className: string, icon: NoteIconName, label: string): HTMLButtonElement {
   const node = element('button', 'dsh-pet-note-iconbtn' + (className === '' ? '' : ' ' + className), '');
   node.type = 'button';
   node.setAttribute('aria-label', label);
-  if (withTooltip) node.title = label;
+  node.dataset.tip = label;
   node.appendChild(createNoteIcon(icon));
   return node;
 }
@@ -127,7 +130,7 @@ export function createNoteParts(): NotePanelParts {
   const count = element('span', 'dsh-pet-note-count', '');
   count.setAttribute('aria-live', 'polite');
   const closeButton = iconButton('', 'close', '关闭笔记面板');
-  const jumpTodoButton = iconButton('', 'todo', '打开待办面板', false);
+  const jumpTodoButton = iconButton('', 'todo', '打开待办面板');
   head.append(headTitle, count, jumpTodoButton, closeButton);
 
   // ── 列表屏 ──
@@ -183,7 +186,9 @@ export function createNoteParts(): NotePanelParts {
   categoryInput.setAttribute('aria-label', '笔记分类');
   categoryWrap.append(categoryInput);
   const todoButton = button('dsh-pet-note-linkbtn', '不关联待办', '关联待办');
-  metaRow.append(categoryWrap, todoButton);
+  // 标题、分类、关联待办同处一行：面板窄，省下一行能多露一行正文。
+  // 标题是弹性项（flex:1 + min-width:0），分类与按钮按内容取宽，窄面板下优先压标题。
+  metaRow.append(titleInput, categoryWrap, todoButton);
 
   const textarea = element('textarea', 'dsh-pet-note-textarea');
   textarea.placeholder = '写点什么…支持 Markdown';
@@ -191,7 +196,7 @@ export function createNoteParts(): NotePanelParts {
   textarea.hidden = true;
   const preview = element('div', 'dsh-pet-note-preview');
   preview.hidden = true;
-  bodyBox.append(titleInput, metaRow, textarea, preview);
+  bodyBox.append(metaRow, textarea, preview);
 
   const tools = element('div', 'dsh-pet-note-tools');
   for (const item of MARKDOWN_BUTTONS) {
@@ -215,7 +220,12 @@ export function createNoteParts(): NotePanelParts {
   const menu = element('div', 'dsh-pet-note-menu');
   menu.hidden = true;
 
-  root.append(head, listView, detailView, error, foot, menu);
+  // 悬浮提示与菜单同级、都挂在根上：面板 overflow:hidden，挂在外面会被裁。
+  const tip = element('div', 'dsh-pet-note-tip');
+  tip.hidden = true;
+  tip.setAttribute('role', 'tooltip');
+
+  root.append(head, listView, detailView, error, foot, menu, tip);
 
   return {
     root,
@@ -252,5 +262,6 @@ export function createNoteParts(): NotePanelParts {
     foot,
     footText,
     menu,
+    tip,
   };
 }

@@ -246,7 +246,9 @@ export const NOTE_CSS = [
   // ── 详情屏 ──
   '.dsh-pet-note-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;',
   'padding:.462em .692em;scrollbar-width:thin}',
-  '.dsh-pet-note-titleinput{width:100%;border:none;background:transparent;font-family:inherit;',
+  // 标题与分类、关联按钮同一行：标题吃剩余宽度（flex-basis 取 0，否则输入框的固有宽度会把
+  // 分类与按钮挤到下一行；min-width:0 才允许它真的压缩）。
+  '.dsh-pet-note-titleinput{flex:1 1 0;min-width:0;border:none;background:transparent;font-family:inherit;',
   'font-size:1.077em;font-weight:600;color:#2b2b2b;padding:.154em 0;box-sizing:border-box}',
   '.dsh-pet-note-titleinput:focus{outline:none}',
   '.dsh-pet-note-metarow{display:flex;align-items:center;gap:.385em;margin:.154em 0 .462em;flex-wrap:wrap}',
@@ -302,7 +304,9 @@ export const NOTE_CSS = [
   '.dsh-pet-note-error{padding:0 .692em .385em;font-size:.846em;color:#c0392b;flex:0 0 auto}',
 
   // ── 菜单（自绘：原生 select 在桌面端会被渲染成系统深色控件）──
-  '.dsh-pet-note-menu{position:absolute;z-index:3;min-width:8em;max-height:12em;overflow-y:auto;',
+  // max-width 兜住长分类名：菜单按内容取宽，不设上限时一个长名字就能把它撑出面板。
+  '.dsh-pet-note-menu{position:absolute;z-index:3;min-width:8em;max-width:calc(100% - .923em);max-height:12em;',
+  'overflow-y:auto;',
   'background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:.538em;padding:.231em;',
   'box-shadow:0 4px 16px rgba(0,0,0,.14);font-size:1em}',
   '.dsh-pet-note-menu-item{display:block;width:100%;text-align:left;border:none;background:transparent;',
@@ -312,6 +316,12 @@ export const NOTE_CSS = [
   '.dsh-pet-note-menu-item.is-on{color:#4466e8;font-weight:600}',
   '.dsh-pet-note-menu-item.is-danger{color:#c0392b}',
   '.dsh-pet-note-menu-sep{height:1px;margin:.231em .308em;background:rgba(0,0,0,.08)}',
+  // 自绘悬浮提示：替代系统 title。样式与菜单同源（深底浅字），位置由 render 的 showNoteTip 夹进面板。
+  '.dsh-pet-note-tip{position:absolute;z-index:4;max-width:calc(100% - .923em);padding:.231em .462em;',
+  'border-radius:.385em;background:rgba(43,43,43,.92);color:#fff;font-size:.846em;line-height:1.3;',
+  'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;',
+  'transition:opacity .12s ease}',
+  '.dsh-pet-note-tip.is-on{opacity:1}',
 ].join('');
 
 let noteCssInjected = false;
