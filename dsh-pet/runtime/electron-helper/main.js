@@ -22,7 +22,24 @@ try {
   );
   process.exit(3);
 }
-const { app, BrowserWindow, ipcMain, screen, shell, protocol, Tray, Menu, nativeImage, powerMonitor } = electronApi;
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  screen,
+  shell,
+  protocol,
+  Tray,
+  Menu,
+  nativeImage,
+  powerMonitor,
+  systemPreferences,
+} = electronApi;
+// AppKit 会在异缩放屏之间移动时异步恢复旧窗口边界，与逐帧 setContentBounds 抢位置（issue #403）。
+// 必须在首次建窗前注册；registerDefaults 只作用于本进程，不持久化用户或系统偏好。
+if (process.platform === 'darwin') {
+  systemPreferences.registerDefaults({ NSScreenLayoutAdjustOnWindowMove: false });
+}
 const path = require('node:path');
 const fsPromises = require('node:fs/promises');
 // 点击穿透兜底通道的纯判定（不依赖 Electron 的 forward 鼠标钩子；见文件头）

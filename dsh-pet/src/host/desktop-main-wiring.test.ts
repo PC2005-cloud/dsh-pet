@@ -24,10 +24,11 @@ type StubWin = {
 };
 
 /** 替身 electron：任意未实现的方法都当空函数，避免逐个补齐。 */
-function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>): unknown {
+function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>, lifecycle?: unknown[]): unknown {
   const noop = (): void => {};
   let lastWin: unknown = null;
   const makeWindow = (): unknown => {
+    lifecycle?.push('window');
     const listeners = new Map<string, Array<() => void>>();
     const calls = { top: [] as unknown[], ignore: [] as unknown[] };
     const win = {
@@ -75,6 +76,12 @@ function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>): 
       },
       { fromWebContents: () => (ipc ? lastWin : null), getAllWindows: () => [] },
     ),
+    systemPreferences: {
+      registerDefaults: (defaults: unknown) => lifecycle?.push({ defaults }),
+      setUserDefault: () => {
+        throw new Error('窗口修复不应持久化用户偏好');
+      },
+    },
     Menu: { buildFromTemplate: () => ({}) },
     ipcMain: { on: (ch: string, fn: IpcHandler) => ipc?.set(ch, fn) },
     Tray: function Tray() {
@@ -139,6 +146,51 @@ test('给定一只宠物：主进程会建窗，并加载存在的 index.html', 
   assert.ok(loaded, '窗口必须调用 loadFile（否则窗口是空的）');
   assert.match(loaded.file, /index\.html$/, '加载的必须是渲染端页面');
   assert.ok(existsSync(loaded.file), '页面文件必须真实存在');
+});
+
+test('macOS 在首次建窗前关闭 AppKit 自动跨屏布局，其他平台不调用 macOS 偏好 API', async () => {
+  const loader = Module as unknown as { _load: (...args: unknown[]) => unknown };
+  const helperDir = fileURLToPath(new URL('../../runtime/electron-helper/', import.meta.url));
+  const originalLoad = loader._load;
+  const originalPlatform = process.platform;
+  const originalEnv = { ...process.env };
+  const originalInterval = globalThis.setInterval;
+  const originalTimeout = globalThis.setTimeout;
+  const noTimer = (() => ({ unref: () => {} })) as unknown as typeof setTimeout;
+  globalThis.setTimeout = noTimer;
+  globalThis.setInterval = noTimer as unknown as typeof setInterval;
+  process.env.DSH_PET_PETS = JSON.stringify([{ id: 'main', size: 462 }]);
+  process.env.DSH_PET_FORCE_DSF = '0';
+  delete process.env.DSH_PET_BRIDGE;
+  delete process.env.DSH_PET_APP_MODE;
+  try {
+    for (const platform of ['darwin', 'win32', 'linux']) {
+      const lifecycle: unknown[] = [];
+      const created: StubWin[] = [];
+      const fake = createFakeElectron(created, undefined, lifecycle);
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+      loader._load = (request: unknown, ...rest: unknown[]) => {
+        if (request === 'electron') return fake;
+        if (String(request).endsWith('x11-pointer.js')) return createFakeX11Pointer();
+        return originalLoad.call(Module, request, ...rest);
+      };
+      Object.keys(require.cache).forEach((key) => key.startsWith(helperDir) && delete require.cache[key]);
+      require(helperDir + 'main.js');
+      await new Promise((resolve) => originalTimeout(resolve, 30));
+      assert.equal(created.length, 1, platform + ' 应建出一个窗口');
+      assert.deepEqual(
+        lifecycle,
+        platform === 'darwin' ? [{ defaults: { NSScreenLayoutAdjustOnWindowMove: false } }, 'window'] : ['window'],
+      );
+    }
+  } finally {
+    loader._load = originalLoad;
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+    process.env = originalEnv;
+    globalThis.setInterval = originalInterval;
+    globalThis.setTimeout = originalTimeout;
+    Object.keys(require.cache).forEach((key) => key.startsWith(helperDir) && delete require.cache[key]);
+  }
 });
 
 test('Linux XWayland 窗口接线：裁剪 ShapeInput、重置补刷与静态去重、show/blur 重申置顶、无 SHAPE 回退', async () => {
