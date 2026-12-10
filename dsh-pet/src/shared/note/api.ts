@@ -37,6 +37,9 @@ export interface NotePatchInput {
 /** 内部：HTTP 成功且业务 ok 时的响应体。 */
 type OkBody = Record<string, unknown>;
 
+/** 单次请求超时（ms）：与宿主其余出站请求同一量级；缺了它，服务端僵死会让面板永久停在「加载中…」。 */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 /** 内部发送结论：用独立的判别字段，避免与业务体的 `ok` 撞在一起。 */
 type SendResult = { failed: false; body: OkBody } | { failed: true; message: string };
 
@@ -46,6 +49,7 @@ async function send(url: string, method: string, body?: unknown): Promise<SendRe
     const response = await fetch(url, {
       method,
       cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
     const payload = (await response.json().catch(() => null)) as OkBody | null;

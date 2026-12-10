@@ -44,6 +44,8 @@ function messageOf(error: unknown): string {
 }
 
 export class NoteStore {
+  // declare：只声明字段、不产出类字段代码。es2020 产物会把类字段降级成 defineProperty，
+  // 进而拖出一条 `@oxc-project/runtime` 裸 import，装好的用户 import 插件时直接 ERR_MODULE_NOT_FOUND。
   declare private readonly file: string;
   declare private readonly log: LoggerLike;
   declare private readonly now: () => number;
@@ -219,9 +221,26 @@ export class NoteStore {
     try {
       return parseNoteFile(JSON.parse(raw));
     } catch (error) {
-      // 坏文件不备份、不改写：先按空清单跑，下一次写入自然覆盖。
-      this.log.warn?.(`[dsh-pet] 笔记文件解析失败，按空清单继续：${messageOf(error)}`);
+      // 读不懂的文件先挪走再按空清单跑：留着原路径的话，下一次写入会把它整个盖掉，等于删了用户的笔记。
+      await this.quarantine(messageOf(error));
       return [];
+    }
+  }
+
+  /**
+   * 把读不懂的文件挪到旁边。
+   *
+   * 备份失败不再往上抛：读路径的契约是「拿不到就给空清单」，让路由去归一错误更糟。
+   *
+   * @param reason - 读失败的原因（进日志，不外泄）。
+   */
+  private async quarantine(reason: string): Promise<void> {
+    const backup = `${this.file}.corrupt-${Date.now()}`;
+    try {
+      await rename(this.file, backup);
+      this.log.warn?.(`[dsh-pet] 笔记文件不可用（${reason}），已备份到 ${backup}，本次按空清单继续`);
+    } catch (error) {
+      this.log.warn?.(`[dsh-pet] 笔记文件不可用（${reason}），备份失败：${messageOf(error)}`);
     }
   }
 

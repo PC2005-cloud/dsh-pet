@@ -4,14 +4,14 @@
  *   ② 磁盘是唯一真相：换一个新实例仍能读回同一篇，且文件带版本号；
  *   ③ 所有操作串行：并发创建不丢记录、id 不重复；
  *   ④ 删待办后的解绑：只清 todoId、**不推进 updatedAt**（否则列表顺序会凭空空跳）；
- *   ⑤ 坏文件不炸：解析失败按空清单继续并留告警，下一次写入自然覆盖。
+ *   ⑤ 坏文件不炸：读不懂或版本过高时先备份原文件，再按空清单继续、留一条告警。
  *
  * 跑法：node --experimental-strip-types --test src/host/note/store.test.ts
  */
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { NoteStore, type NoteStoreOptions } from './store.ts';
@@ -36,6 +36,12 @@ function makeStore(overrides: Partial<NoteStoreOptions> = {}): NoteStore {
 /** 建一篇最小笔记，只关心被断言的那部分。 */
 function createNote(store: NoteStore, title = '交周报', extra: Partial<Parameters<NoteStore['create']>[0]> = {}) {
   return store.create({ title, body: '', category: null, todoId: null, isPinned: false, ...extra });
+}
+
+/** 本用例文件被挪走的备份（临时目录是共用的，只能按文件名前缀筛）。 */
+function backupsOf(): string[] {
+  const prefix = basename(file) + '.corrupt-';
+  return readdirSync(dir).filter((name) => name.startsWith(prefix));
 }
 
 before(() => {
@@ -209,15 +215,26 @@ describe('NoteStore —— 与待办的关联', () => {
 });
 
 describe('NoteStore —— 坏文件', () => {
-  test('JSON 坏掉时按空清单继续，并留一条告警', async () => {
+  test('JSON 坏掉时备份原文件、按空清单继续，并留一条告警', async () => {
     writeFileSync(file, '{ not json', 'utf8');
     const store = makeStore();
     assert.deepEqual(await store.list(), []);
-    assert.ok(warnings.some((line) => line.includes('解析失败')));
-    // 下一次写入自然覆盖：不再有坏文件
+    assert.ok(warnings.some((line) => line.includes('已备份到')));
+    // 原文件被挪走而不是原地保留：下一次写入不会盖掉用户的内容
+    const backups = backupsOf();
+    assert.equal(backups.length, 1);
+    assert.equal(readFileSync(join(dir, backups[0]!), 'utf8'), '{ not json');
     await createNote(store, '恢复');
     assert.equal((await store.list()).length, 1);
     assert.doesNotThrow(() => JSON.parse(readFileSync(file, 'utf8')));
+  });
+
+  test('文件版本高于本版本时同样备份，不按旧格式硬读', async () => {
+    writeFileSync(file, JSON.stringify({ version: NOTE_FILE_VERSION + 1, notes: [] }), 'utf8');
+    const store = makeStore();
+    assert.deepEqual(await store.list(), []);
+    assert.ok(warnings.some((line) => line.includes('版本')));
+    assert.equal(backupsOf().length, 1);
   });
 
   test('坏 id 的条目被丢弃，坏标题的条目回落默认标题而不是整条消失', async () => {

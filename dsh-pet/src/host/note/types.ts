@@ -177,9 +177,15 @@ export function parseNoteRecord(raw: unknown): NoteRecord | null {
  *
  * @param raw - `JSON.parse` 的结果。
  * @returns 已校验的记录列表（保持文件顺序，排序交给调用方）。
+ * @throws {Error} 文件版本高于 {@link NOTE_FILE_VERSION} 时：形状可能已变，不按旧口径猜字段。
  */
 export function parseNoteFile(raw: unknown): NoteRecord[] {
   const root = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  // 缺 version 的是本字段引入之前的文件，按当前版本读；高于当前版本说明是更新的 dsh-pet 写的。
+  const version = typeof root.version === 'number' && Number.isFinite(root.version) ? root.version : NOTE_FILE_VERSION;
+  if (version > NOTE_FILE_VERSION) {
+    throw new Error(`笔记文件版本 ${version} 高于本版本支持的 ${NOTE_FILE_VERSION}`);
+  }
   const list = Array.isArray(root.notes) ? root.notes : [];
   const out: NoteRecord[] = [];
   const seen = new Set<string>();
@@ -201,6 +207,8 @@ export function cloneNote(note: NoteRecord): NoteRecord {
  * 展示顺序：置顶在前，其余按最近修改倒序；修改时刻相同再按创建时刻倒序。
  *
  * 时间戳是 epoch 毫秒数字，直接比大小，不依赖字符串字典序。
+ * 与 shared/note/format 的 sortForDisplay 是同一条规则的两份实现（宿主不 import 共享层），
+ * 改其中一侧必须同步另一侧，否则列表顺序会随「哪一端画的」而变。
  *
  * @param list - 任意顺序的记录。
  * @returns 排好序的新数组，不改原数组。
