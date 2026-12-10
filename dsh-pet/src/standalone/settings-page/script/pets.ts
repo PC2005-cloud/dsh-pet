@@ -78,6 +78,11 @@ function pickGlobals(main) {
     font: Object.assign({}, FALLBACK_FONT, source.font || {}),
     chatMemoryRounds: Number.isFinite(Number(source.chatMemoryRounds)) ? Number(source.chatMemoryRounds) : 0,
     chatImageLimit: Number.isFinite(Number(source.chatImageLimit)) ? Number(source.chatImageLimit) : 0,
+    // 笔记面板缩放：0/缺失都不可用（会被夹到下限），所以只认正数，其余回落到 1。
+    notePanelScale:
+      Number.isFinite(Number(source.notePanelScale)) && Number(source.notePanelScale) > 0
+        ? Number(source.notePanelScale)
+        : 1,
     animationWeights: pickWeights(source.animationWeights),
   };
 }
@@ -209,6 +214,7 @@ function petsBody() {
     font: state.globals.font,
     chatMemoryRounds: state.globals.chatMemoryRounds,
     chatImageLimit: state.globals.chatImageLimit,
+    notePanelScale: state.globals.notePanelScale,
     animationWeights: state.globals.animationWeights,
   });
 }

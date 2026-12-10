@@ -126,6 +126,13 @@ function fontCard() {
     selectField('g-font-family', '字体', g.font.family, FONT_IDS.map((id) => ({ value: id, label: id })), (value) => { g.font = Object.assign({}, g.font, { family: value }); }),
     numberField('g-font-size', '字号（px）', g.font.size, (value) => { g.font = Object.assign({}, g.font, { size: clampNumber(value, 4, 200, 21) }); }, { min: 4, max: 200, step: 1, hint: '只影响气泡与悬浮提示，对话窗字号不变。' }),
     toggleRow('g-font-follow', '字号随宠物大小缩放', '关掉后恒为上面的字号，不随窗口尺寸变化。', g.font.followPet, (value) => { g.font = Object.assign({}, g.font, { followPet: value }); }),
+    // 笔记面板大小：三档预设，只改面板的宽与高（一屏多读几行），不改文字大小——
+    // 文字仍由上面的「字号」决定。宽度锚在气泡字号上，所以紧凑档也不会窄于待办面板。
+    selectField('g-note-scale', '笔记面板大小', String(state.globals.notePanelScale), [
+      { value: '0.85', label: '紧凑' },
+      { value: '1', label: '标准' },
+      { value: '1.25', label: '宽松' },
+    ], (value) => setGlobal('notePanelScale', Number(value)), '只改面板的宽与高（一屏多读几行），文字大小仍由上面的字号决定；不影响气泡与待办面板。'),
   ]);
 }
 

@@ -114,7 +114,7 @@ describe('menuGrid —— 纯逻辑', () => {
 });
 
 describe('MenuGrid —— 点按', () => {
-  test('点已显示项：隐藏它；14 格都渲染', () => {
+  test('点已显示项：隐藏它；全部格都渲染', () => {
     const { seen, nodes } = renderGrid([]);
     assert.equal(tiles(nodes).length, MENU_ORDER.length);
     click(tileOf(nodes, 'chat'));

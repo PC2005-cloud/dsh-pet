@@ -18,6 +18,13 @@ export interface TodoItem {
   updatedAt: number;
   /** 完成时刻；未完成为 null。 */
   completedAt: number | null;
+  /**
+   * 关联的笔记篇数（宿主 join 得出，不落盘）。
+   *
+   * **可选**：只有 `GET /todos` 的清单会带它，单条 `POST` / `PATCH` 的响应里没有——
+   * 把「有没有这个字段」如实写进类型，消费方就必须显式给缺省值，而不是以为它一定在。
+   */
+  noteCount?: number;
 }
 
 /** 读一个数字，非法回落。 */
@@ -51,6 +58,7 @@ export function parseTodoItem(raw: unknown): TodoItem | null {
     createdAt: numberOr(record.createdAt, 0),
     updatedAt: numberOr(record.updatedAt, 0),
     completedAt: typeof record.completedAt === 'number' ? record.completedAt : null,
+    noteCount: numberOr(record.noteCount, 0),
   };
 }
 

@@ -47,6 +47,7 @@ export const de: Record<Key, string> = {
   shortcutRowCapture: 'Bildschirmfoto',
   shortcutRowPaste: 'Bild einfügen',
   shortcutRowTodo: 'Aufgaben',
+  shortcutRowNote: 'Notizen',
   shortcutRowSleep: 'Schlafen / Aufwachen',
   shortcutRowDisplay: 'Anzeigeposition',
   shortcutRowSidebar: 'Seitenleisten-Chat öffnen',
@@ -121,6 +122,8 @@ export const de: Record<Key, string> = {
   defaultConfig: 'Standardkonfiguration (schreibgeschützt, vollständige Referenz)',
   userConfig: 'Benutzerkonfiguration (eigene Überschreibungen)',
   todosFile: 'To-do-Daten (Listentext, Fälligkeit und Erledigt-Status; Löschen entspricht alle To-dos leeren)',
+  notesFile:
+    'Notizdaten (Titel, Text, Kategorie, Anheft-/Archivstatus und verknüpfte Aufgabe; Löschen entspricht alle Notizen leeren)',
   animationDir: 'Verzeichnis der Animations-Assets (Animationen anpassen/ergänzen)',
   memesDir: 'Verzeichnis der Meme-Bilder (Bilder anpassen/ergänzen)',
   logFile: 'Protokolldatei (für die Fehlersuche; kann geleert werden)',
@@ -287,6 +290,12 @@ export const de: Record<Key, string> = {
   fontSizeLabel: 'Schriftgröße (px)',
   fontSizeHint:
     'Schriftgröße des Blasentexts; Tooltip und kleinere Zeilen in der Blase skalieren anteilig. Bereich 4–200.',
+  notePanelScaleLabel: 'Größe des Notizfensters',
+  notePanelScaleHint:
+    'Betrifft nur den Rahmen des Notizfensters: Kompakt / Standard / Groß ändern die Fenstergröße (mehr Zeilen auf einen Blick); die Schriftgröße folgt weiterhin der Einstellung oben. Sprechblasen und Aufgabenliste bleiben unberührt.',
+  'notePanelScale.compact': 'Kompakt',
+  'notePanelScale.standard': 'Standard',
+  'notePanelScale.loose': 'Groß',
   fontFollowToggle: 'Schriftgröße mit Pet-Größe skalieren',
   fontFollowToggleHint:
     'An (Standard): die Schrift wächst mit dem Pet – bei 462 px Breite entspricht sie genau der obigen Größe. Aus: die Größe bleibt unabhängig von der Pet-Größe konstant.',
@@ -326,6 +335,8 @@ export const de: Record<Key, string> = {
   chatImageLimitHint:
     'Wie viele Memes beim Chat höchstens an das Modell gelistet werden („erste N" = die ersten N in der Konfiguration; was bevorzugt gesendet werden soll, nach vorne verschieben). Die ganze Liste wird an jede Nachricht angehängt, Token wachsen linear mit der Anzahl – eine lange Liste kostet nur. Mit der Grenze auf die ersten N wählt das Modell nur daraus. 0 = keine Grenze (alles senden). Integrierter Standard 10. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben). Nur Chat-Auswahl: Flüstern führt nur das gezogene Meme mit.',
   invalidChatImageLimit: 'Bitte das Limit für Chat-Bilder prüfen: Zahl ≥ 0 erforderlich (0 = keine Grenze).',
+  invalidNotePanelScale:
+    'Die Größe des Notizfensters muss eine positive Zahl sein (0,8–1,5; Werte außerhalb werden begrenzt).',
   notifyTest: 'Testbenachrichtigung',
   notifyTestOk: 'Testbenachrichtigung gesendet – bitte unten rechts auf dem Desktop prüfen.',
   notifyDenyUnsupported:

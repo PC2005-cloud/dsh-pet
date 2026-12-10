@@ -8,6 +8,7 @@
  */
 import { dirname, join, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dshHomeDir } from '../dsh-home.ts';
 import { type LoggerLike } from '../log-file.ts';
 import { PACKAGE_ROOT } from '../paths.ts';
 import type { HelperOptions } from './child.ts';
@@ -103,12 +104,6 @@ export function hasGraphicalDisplay(): boolean {
   if (process.platform !== 'linux') return true;
   if (process.env.DSH_PET_DESKTOP_FORCE === '1') return true;
   return Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
-}
-
-/** $DSH_HOME（默认 ~/.dsh）；测试与独立模式共用这一处推导。 */
-export function dshHomeDir(): string {
-  const userProfile = process.env.USERPROFILE || process.env.HOME || '';
-  return process.env.DSH_HOME || join(userProfile, '.dsh');
 }
 
 // Electron 官方发布包按平台/架构不同：win32 解压出 electron.exe + 散文件，darwin 是 Electron.app

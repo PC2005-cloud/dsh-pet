@@ -48,6 +48,7 @@ export const fr: Record<Key, string> = {
   shortcutRowCapture: 'Capture d’écran',
   shortcutRowPaste: 'Coller une image',
   shortcutRowTodo: 'Tâches',
+  shortcutRowNote: 'Notes',
   shortcutRowSleep: 'Dormir / réveiller',
   shortcutRowDisplay: 'Position d’affichage',
   shortcutRowSidebar: 'Ouvrir le chat latéral',
@@ -122,6 +123,8 @@ export const fr: Record<Key, string> = {
   defaultConfig: 'Configuration par défaut (lecture seule, référence complète)',
   userConfig: 'Configuration utilisateur (remplacements personnalisés)',
   todosFile: 'Données de tâches (texte, échéance et état ; les supprimer vide toutes les tâches)',
+  notesFile:
+    'Données de notes (titre, contenu, catégorie, état épinglé/archivé et tâche liée ; les supprimer vide toutes les notes)',
   animationDir: 'Dossier des animations (pour ajouter ou personnaliser des animations)',
   memesDir: 'Dossier des mèmes (pour ajouter ou personnaliser des images)',
   logFile: 'Fichier journal (pour le dépannage ; peut être vidé)',
@@ -291,6 +294,12 @@ export const fr: Record<Key, string> = {
   fontSizeLabel: 'Taille de police (px)',
   fontSizeHint:
     "Taille du texte des bulles ; l'infobulle et les petites lignes de la bulle suivent proportionnellement. Plage 4 à 200.",
+  notePanelScaleLabel: 'Taille du panneau de notes',
+  notePanelScaleHint:
+    "N'affecte que la taille du panneau de notes : compact / standard / large changent la taille du panneau (plus de lignes visibles) ; la taille du texte suit toujours le réglage ci-dessus. Les bulles et la liste des tâches ne changent pas.",
+  'notePanelScale.compact': 'Compact',
+  'notePanelScale.standard': 'Standard',
+  'notePanelScale.loose': 'Large',
   fontFollowToggle: "Mettre la police à l'échelle du compagnon",
   fontFollowToggleHint:
     'Activé (par défaut) : la police grandit avec le compagnon — à 462 px de largeur, elle correspond exactement à la taille ci-dessus. Désactivé : la taille reste fixe quelle que soit la taille du compagnon.',
@@ -330,6 +339,8 @@ export const fr: Record<Key, string> = {
   chatImageLimitHint:
     'Nombre maximal de mèmes proposés au modèle pendant la discussion (« N premiers » = les N premières entrées de la configuration ; déplacez en tête celles que vous voulez voir partir en priorité). Toute la liste est jointe à chaque message et les tokens croissent linéairement avec le nombre, donc une longue liste coûte cher ; la limiter aux N premières restreint le choix du modèle à celles-là. 0 = aucune limite (tout envoyer). Valeur intégrée par défaut : 10. Valeur globale par défaut, partagée par tous les compagnons (un pet pack peut la remplacer dans son propre fichier de type). Discussion uniquement — un murmure ne porte que le mème tiré.',
   invalidChatImageLimit: "Vérifiez la limite d'images de discussion : il faut un nombre ≥ 0 (0 = aucune limite).",
+  invalidNotePanelScale:
+    'La taille du panneau de notes doit être un nombre positif (0,8–1,5 ; les valeurs hors plage sont bornées).',
   notifyTest: 'Tester la notification',
   notifyTestOk: 'Notification de test envoyée — regardez en bas à droite de votre bureau.',
   notifyDenyUnsupported:

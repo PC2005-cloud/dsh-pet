@@ -1,4 +1,4 @@
-/** 「右键菜单」卡（src/client/settings/menu-card.ts）的契约测试：14 格全量、切换、最后一项保护、恢复默认。 */
+/** 「右键菜单」卡（src/client/settings/menu-card.ts）的契约测试：全项平铺（数量随 MENU_ORDER 走）、切换、最后一项保护、恢复默认。 */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -73,10 +73,10 @@ function markup(value: readonly string[] = [], busy = false): string {
   return renderToStaticMarkup(RealCard({ busy, value, onChange: () => {} }) as never);
 }
 
-describe('MenuCard —— 14 格平铺', () => {
-  test('默认态：14 个菜单项全部 aria-pressed=true，且都渲染在卡片里', () => {
+describe('MenuCard —— 全项平铺', () => {
+  test('默认态：全部菜单项 aria-pressed=true，且都渲染在卡片里', () => {
     const html = markup();
-    assert.equal(html.match(/data-menu-id="/g)?.length, MENU_ORDER.length, '14 项必须全部平铺出来');
+    assert.equal(html.match(/data-menu-id="/g)?.length, MENU_ORDER.length, `${MENU_ORDER.length} 项必须全部平铺出来`);
     assert.equal(html.match(/aria-pressed="true"/g)?.length, MENU_ORDER.length, '默认态全部为显示');
     assert.ok(!html.includes('aria-pressed="false"'), '默认态不该出现隐藏项');
   });
@@ -91,7 +91,7 @@ describe('MenuCard —— 14 格平铺', () => {
     assert.equal(byClass(nodes, 'menuTileIdx').length, 0);
   });
 
-  test('网格是 role=group 的容器，14 格按目录顺序排列', () => {
+  test('网格是 role=group 的容器，全部格按目录顺序排列', () => {
     const { nodes } = renderCard([]);
     const grid = nodes.find((node) => String(node.props.className ?? '').includes('menuGrid'));
     assert.equal(grid?.props.role, 'group');
@@ -103,12 +103,12 @@ describe('MenuCard —— 14 格平铺', () => {
 });
 
 describe('MenuCard —— 点按切换', () => {
-  test('只开 chat：chat 亮、其余 13 项暗，且 chat 被挪到最前', () => {
+  test('只开 chat：chat 亮、其余项暗，且 chat 被挪到最前', () => {
     const { nodes } = renderCard(['chat']);
     const all = tiles(nodes);
     assert.equal(all.length, MENU_ORDER.length);
     assert.equal(tileOf(nodes, 'chat').props['aria-pressed'], true);
-    assert.equal(all.filter((node) => node.props['aria-pressed'] === false).length, 13);
+    assert.equal(all.filter((node) => node.props['aria-pressed'] === false).length, MENU_ORDER.length - 1);
     assert.equal(all[0]?.props['data-menu-id'], 'chat', '显示项在前，自定义顺序不能回到目录序');
   });
 
@@ -152,7 +152,7 @@ describe('MenuCard —— 点按切换', () => {
     assert.equal(tileOf(nodes, 'open-site').props['aria-disabled'], undefined, '隐藏项不受此保护');
   });
 
-  test('busy：14 格全部 disabled，点击不生效', () => {
+  test('busy：全部格 disabled，点击不生效', () => {
     const { seen, nodes } = renderCard([], true);
     const all = tiles(nodes);
     assert.equal(all.length, MENU_ORDER.length);
@@ -176,7 +176,7 @@ describe('MenuCard —— 恢复默认', () => {
     const reset = resetOf(nodes);
     assert.equal(reset.props.disabled, false);
     (reset.props.onClick as () => void)();
-    assert.deepEqual(seen[0], [], '恢复默认必须折回空数组，而不是 14 个 id 的列表');
+    assert.deepEqual(seen[0], [], '恢复默认必须折回空数组，而不是全部 id 的列表');
     assert.equal(menuSelectionRows(seen[0]).length, MENU_ORDER.length);
   });
 

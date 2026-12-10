@@ -160,7 +160,7 @@ const SETTINGS_CSS = [
   '.dsh-pet-cfg__row{display:flex;gap:8px;align-items:center}',
   '.dsh-pet-cfg__row>.dsh-pet-cfg__inp{flex:1;min-width:0}',
 
-  // 一级菜单卡：14 格平铺。亮色实边 = 显示，暗色虚线凹槽 = 隐藏；点按即切换，顺序仍按行模型的显示段。
+  // 一级菜单卡：全项平铺（数量随 MENU_ORDER 走）。亮色实边 = 显示，暗色虚线凹槽 = 隐藏；点按即切换，顺序仍按行模型的显示段。
   // 网格是卡内网格，容器查询的容器是内容列 .dsh-pet-cfg__main（卡片只按内容宽度算列数）。
   '.dsh-pet-cfg__menuActs{display:inline-flex;align-items:center;gap:8px;min-width:0}',
   '.dsh-pet-cfg__menuCount{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}',

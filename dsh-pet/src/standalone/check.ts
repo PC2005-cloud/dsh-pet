@@ -33,16 +33,18 @@ export function packageVersion(root: string): string {
 /**
  * 打印体检报告。
  * @param logger - 输出目标。
+ * @param dataDir - 本次启动解析出的数据根（托盘开关决定的那一个）。
  * @returns 进程退出码：0 表示就绪，1 表示缺包内默认配置或配置读不出来。
  */
-export function runCheck(logger: StandaloneLogger): number {
+export function runCheck(logger: StandaloneLogger, dataDir: string): number {
   const home = dshHomeDir();
-  const paths = configPathsFor(packageRoot, home);
+  const paths = configPathsFor(packageRoot, home, dataDir);
   const electron = resolveElectronPath();
   const lines: string[] = [
     `Node            ${process.version}（${process.platform}-${process.arch}）`,
     `插件            dsh-pet@${packageVersion(packageRoot)}  ${packageRoot}`,
     `DSH_HOME        ${home}`,
+    `数据目录        ${dataDir}`,
     `用户配置        ${paths.userFile}${existsSync(paths.userFile) ? '' : '（不存在 → 用包内默认）'}`,
     `文件宠物目录    ${paths.petDir}${existsSync(paths.petDir) ? '' : '（不存在）'}`,
     `内置默认配置    ${paths.defaultFile}${existsSync(paths.defaultFile) ? '' : '  ✗ 缺失'}`,

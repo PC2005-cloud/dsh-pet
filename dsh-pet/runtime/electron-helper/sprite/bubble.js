@@ -56,9 +56,34 @@ Object.assign(PetSprite.prototype, {
     // 面板是外部塞进来的 DOM，重建 innerHTML 会把它自己抹掉，所以这一段只补显隐与让位。
     this.bubble.classList.toggle('dsh-pet-todo-bubble', this.todoOpen);
     if (this.todoOpen) {
-      this.bubble.classList.remove('is-whisper', 'is-clickable', 'is-expanded', S.MEME_BUBBLE_CLASS);
+      // 面板分支提前 return，必须在这里把槽位改掉：留着 'whisper' 会让点击分流把它当成戳破。
+      this.bubbleSlot = 'todo';
+      this.bubble.classList.remove(
+        'is-whisper',
+        'is-clickable',
+        'is-expanded',
+        S.MEME_BUBBLE_CLASS,
+        'dsh-pet-note-bubble',
+      );
       this.bubble.classList.add('is-on');
       window.__dshPetDebug.lastBubbleTitle = '待办事项';
+      this.syncInputBusy();
+      return;
+    }
+    // 笔记面板同样是外部塞进来的 DOM：只补显隐与让位，不重建 innerHTML（会把它自己抹掉）。
+    this.bubble.classList.toggle('dsh-pet-note-bubble', this.noteOpen);
+    if (this.noteOpen) {
+      // 同 todoOpen：占槽即改槽位，否则点击会被当成戳破碎碎念。
+      this.bubbleSlot = 'note';
+      this.bubble.classList.remove(
+        'is-whisper',
+        'is-clickable',
+        'is-expanded',
+        S.MEME_BUBBLE_CLASS,
+        'dsh-pet-todo-bubble',
+      );
+      this.bubble.classList.add('is-on');
+      window.__dshPetDebug.lastBubbleTitle = '笔记';
       this.syncInputBusy();
       return;
     }

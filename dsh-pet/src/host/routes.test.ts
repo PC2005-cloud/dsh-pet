@@ -1029,3 +1029,79 @@ describe('/todos —— 待办清单的完整往返', () => {
     );
   });
 });
+
+describe('/notes —— 笔记清单的完整往返', () => {
+  test('新建 → 列表 → 改 → 关联待办 → 删待办后自动解绑 → 删除', async () => {
+    // ① 先建一条待办，作为关联目标
+    const todoCreated = JSON.parse(
+      (await call('/dsh-pet-7340/todos', 'POST', JSON.stringify({ text: '常州大屏改版', dueAt: null }))).body,
+    ) as { ok: boolean; todo: { id: string } };
+    const todoId = todoCreated.todo.id;
+
+    // ② 建一篇关联它的笔记：空标题必须回落默认文案
+    const create = await call(
+      '/dsh-pet-7340/notes',
+      'POST',
+      JSON.stringify({ body: '## 部署\n\n- build-images', category: '部署', todoId }),
+    );
+    assert.equal(create.status, 200);
+    const created = JSON.parse(create.body) as {
+      ok: boolean;
+      note: { id: string; title: string; body: string; category: string | null; todoId: string | null };
+    };
+    assert.equal(created.ok, true);
+    assert.equal(created.note.title, '未命名笔记');
+    assert.equal(created.note.body, '## 部署\n\n- build-images');
+    assert.equal(created.note.category, '部署');
+    assert.equal(created.note.todoId, todoId);
+    const noteId = created.note.id;
+
+    // ③ 清单里能看到它，且正文随清单一次性返回（没有 GET /notes/{id}）
+    const listed = JSON.parse((await call('/dsh-pet-7340/notes')).body) as {
+      notes: Array<{ id: string; body: string }>;
+    };
+    const found = listed.notes.find((note) => note.id === noteId);
+    assert.ok(found, '新建的笔记必须出现在清单里');
+    assert.equal(found?.body, '## 部署\n\n- build-images');
+
+    // ④ 待办那条要带上 noteCount（宿主 join 得出，不落盘）
+    const todosWithCount = JSON.parse((await call('/dsh-pet-7340/todos')).body) as {
+      todos: Array<{ id: string; noteCount: number }>;
+    };
+    assert.equal(
+      todosWithCount.todos.find((todo) => todo.id === todoId)?.noteCount,
+      1,
+      '被笔记关联的待办必须带上 noteCount',
+    );
+
+    // ⑤ 改笔记
+    const patched = JSON.parse(
+      (await call('/dsh-pet-7340/notes/' + noteId, 'PATCH', JSON.stringify({ title: '部署命令', isPinned: true })))
+        .body,
+    ) as { ok: boolean; note: { title: string; isPinned: boolean } };
+    assert.equal(patched.ok, true);
+    assert.equal(patched.note.title, '部署命令');
+    assert.equal(patched.note.isPinned, true);
+
+    // ⑥ 删掉待办：笔记留下、关联被清掉
+    assert.equal(JSON.parse((await call('/dsh-pet-7340/todos/' + todoId, 'DELETE')).body).removed as number, 1);
+    const afterDetach = JSON.parse((await call('/dsh-pet-7340/notes')).body) as {
+      notes: Array<{ id: string; todoId: string | null }>;
+    };
+    const detached = afterDetach.notes.find((note) => note.id === noteId);
+    assert.ok(detached, '删待办不得连带删掉笔记');
+    assert.equal(detached?.todoId, null, '删待办后必须解绑');
+
+    // ⑦ 删笔记
+    const removed = JSON.parse((await call('/dsh-pet-7340/notes/' + noteId, 'DELETE')).body) as {
+      removed: number;
+    };
+    assert.equal(removed.removed, 1);
+    const after = JSON.parse((await call('/dsh-pet-7340/notes')).body) as { notes: Array<{ id: string }> };
+    assert.equal(
+      after.notes.some((note) => note.id === noteId),
+      false,
+      '删除后不得再出现在清单里',
+    );
+  });
+});

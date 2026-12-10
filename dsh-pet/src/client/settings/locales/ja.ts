@@ -47,6 +47,7 @@ export const ja: Record<Key, string> = {
   shortcutRowCapture: 'スクリーンショット',
   shortcutRowPaste: '画像を貼り付け',
   shortcutRowTodo: 'ToDo',
+  shortcutRowNote: 'ノート',
   shortcutRowSleep: '寝る / 起きる',
   shortcutRowDisplay: '表示位置',
   shortcutRowSidebar: 'サイドバーの会話を開く',
@@ -121,6 +122,8 @@ export const ja: Record<Key, string> = {
   defaultConfig: 'デフォルト設定（読み取り専用、完全なリファレンス）',
   userConfig: 'ユーザー設定（カスタム上書き）',
   todosFile: 'ToDo データ（リストの内容、期限、完了状態。削除すると ToDo がすべて消えます）',
+  notesFile:
+    'ノートデータ（タイトル、本文、カテゴリ、ピン留め/アーカイブ状態、関連 ToDo。削除するとノートがすべて消えます）',
   animationDir: 'アニメーション素材ディレクトリ（アニメーションをカスタマイズ / 追加できます）',
   memesDir: 'ミーム画像ディレクトリ（画像をカスタマイズ / 追加できます）',
   logFile: 'ログファイル（トラブルシューティング用。消去しても問題ありません）',
@@ -280,6 +283,12 @@ export const ja: Record<Key, string> = {
     '「キャンディフォント（内蔵）」はプラグインに同梱されています。それ以外はシステムフォントで、このマシンにインストールされていない場合はフォントスタックの次のものへ自動的にフォールバックします（空白になったりエラーになったりはしません）。',
   fontSizeLabel: '文字サイズ（px）',
   fontSizeHint: 'バブル本文の文字サイズ。ツールチップとバブル内の小さい文字は既存の比率で算出されます。範囲は 4～200。',
+  notePanelScaleLabel: 'ノートパネルの大きさ',
+  notePanelScaleHint:
+    'ノートパネルの大きさだけに効きます：コンパクト / 標準 / ゆったり はパネルの幅と高さを変えるだけで（一度に多くの行を読めます）、文字の大きさは上の文字サイズ設定に従います。吹き出しや ToDo パネルには影響しません。',
+  'notePanelScale.compact': 'コンパクト',
+  'notePanelScale.standard': '標準',
+  'notePanelScale.loose': 'ゆったり',
   fontFollowToggle: '文字サイズをペットの大きさに合わせて拡大縮小',
   fontFollowToggleHint:
     'オン（デフォルト）：ペットを大きくすると文字サイズも比例して大きくなり、幅 462 のときに上の設定値と一致します。オフ：文字サイズは一定で、ペットの大きさに左右されません。',
@@ -319,6 +328,7 @@ export const ja: Record<Key, string> = {
   chatImageLimitHint:
     'チャット時にモデルへ送るミーム画像一覧の最大枚数（「先頭 N 枚」= 設定の先頭に書いた N 件。優先して送りたい画像は順番を前にしてください）。一覧全体はメッセージごとに添付され、トークンは枚数に比例して増えるため、多いとそのままコストになります。先頭 N 枚に制限すると、モデルはその中からだけ選びます。0 = 制限なし（すべて送信）。内蔵デフォルトは 10。グローバルデフォルトで、すべてのペットに共通です（pet pack は自身の種類ファイルで上書きできます）。影響するのはチャットの画像選択だけです：ひとりごとは選んだ1枚だけを含めます。',
   invalidChatImageLimit: 'チャット画像の上限枚数を確認してください：0 以上の数値である必要があります（0 = 制限なし）。',
+  invalidNotePanelScale: 'ノートパネルの大きさは正の数にしてください（0.8〜1.5、範囲外は端に丸められます）。',
   notifyTest: 'テスト通知',
   notifyTestOk: 'テスト通知を送信しました。デスクトップの右下を確認してください。',
   notifyDenyUnsupported:

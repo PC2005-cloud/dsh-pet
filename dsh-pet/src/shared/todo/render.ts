@@ -6,6 +6,7 @@
  */
 import { createDuePicker, type DuePicker } from './due-picker.ts';
 import { metaLabel, todoUrgency } from './format.ts';
+import { createNoteIcon } from '../note/icons.ts';
 import type { TodoItem } from './types.ts';
 
 /** 面板里需要被面板逻辑持有的元素。 */
@@ -26,6 +27,8 @@ export interface TodoPanelParts {
   empty: HTMLDivElement;
   /** 顶部的未完成计数。 */
   count: HTMLSpanElement;
+  /** 右上角「打开笔记」：与笔记面板头部的「打开待办」对称，两个面板能互跳。 */
+  notesButton: HTMLButtonElement;
   /** 右上角关闭按钮；桌面端窗口余量是穿透的，点空白收不起来，只能靠它。 */
   closeButton: HTMLButtonElement;
   /** 错误行（隐藏时为 `hidden`）。 */
@@ -38,6 +41,9 @@ export interface TodoListHandlers {
   onToggle: (todo: TodoItem, done: boolean) => void;
   /** 删除（调用方已确认过一次）。 */
   onDelete: (todo: TodoItem) => void;
+  /** 点「📝 N」：请调用方打开这条待办名下的笔记。传的是**待办 id**——待办侧只有篇数，
+   *  没有「第一篇是哪篇」，按 id 找到具体笔记是笔记面板自己的事（它本来就持有全部笔记）。 */
+  onOpenNotesForTodo?: (todoId: string) => void;
 }
 
 /** 删除按钮的二次确认窗口（ms）：超时自动复原，避免「确认」态一直挂着。 */
@@ -87,7 +93,12 @@ export function createTodoPanelParts(): TodoPanelParts {
   const closeButton = element('button', 'dsh-pet-todo-close', '✕');
   closeButton.type = 'button';
   closeButton.setAttribute('aria-label', '关闭待办面板');
-  head.append(title, count, closeButton);
+  // 不给 title：这是图标按钮，原生悬浮提示会盖住面板上边缘，语义靠图标与无障碍名足够。
+  const notesButton = element('button', 'dsh-pet-todo-jump', '');
+  notesButton.type = 'button';
+  notesButton.setAttribute('aria-label', '打开笔记面板');
+  notesButton.appendChild(createNoteIcon('note'));
+  head.append(title, count, notesButton, closeButton);
 
   const form = element('form', 'dsh-pet-todo-form');
   const input = element('input', 'dsh-pet-todo-input');
@@ -117,7 +128,7 @@ export function createTodoPanelParts(): TodoPanelParts {
   const lower = element('div', 'dsh-pet-todo-lower');
   lower.append(fold('is-cal', [duePicker.calendar]), fold('is-list', [error, empty, list, hint]));
   root.append(head, form, lower);
-  return { root, form, input, duePicker, addButton, list, empty, count, closeButton, error };
+  return { root, form, input, duePicker, addButton, list, empty, count, notesButton, closeButton, error };
 }
 
 /**
@@ -180,6 +191,16 @@ function renderItem(todo: TodoItem, handlers: TodoListHandlers, now: number): HT
   const meta = element('div', 'dsh-pet-todo-meta', metaLabel(todo, now));
   main.append(text, meta);
 
+  // 有笔记就出一个笔记徽标：它是进笔记面板的唯一入口，所以只在真的有关联时才出现，
+  // 否则每行都挂一个不可点的图标，反而把清单挤满。
+  // 图标走矢量（与头部「打开笔记」同源）：emoji 在系统字体里是彩色的，与面板其余图标不搭。
+  const noteCount = todo.noteCount ?? 0;
+  const noteButton = element('button', 'dsh-pet-todo-notes', '');
+  noteButton.type = 'button';
+  noteButton.setAttribute('aria-label', `查看关联的 ${noteCount} 篇笔记：` + todo.text);
+  noteButton.append(createNoteIcon('note'), element('span', 'dsh-pet-todo-notes-n', String(noteCount)));
+  noteButton.addEventListener('click', () => handlers.onOpenNotesForTodo?.(todo.id));
+
   const remove = element('button', 'dsh-pet-todo-del', '✕');
   remove.type = 'button';
   remove.setAttribute('aria-label', '删除：' + todo.text);
@@ -201,7 +222,10 @@ function renderItem(todo: TodoItem, handlers: TodoListHandlers, now: number): HT
     handlers.onDelete(todo);
   });
 
-  item.append(check, main, remove);
+  item.append(check, main);
+  // 没有关联笔记就不挂徽标：每行都挂一个「0 篇」的图标会白白占掉正文的宽度。
+  if (noteCount > 0) item.append(noteButton);
+  item.append(remove);
   return item;
 }
 

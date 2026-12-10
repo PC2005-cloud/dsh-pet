@@ -30,6 +30,8 @@ describe('parseTodoItem —— 单条收窄', () => {
       createdAt: 10,
       updatedAt: 20,
       completedAt: null,
+      // 单条响应里没有 noteCount，收窄时补 0：面板不必到处判 undefined。
+      noteCount: 0,
     });
   });
 

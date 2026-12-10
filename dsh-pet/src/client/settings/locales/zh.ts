@@ -47,6 +47,7 @@ export const zh = {
   shortcutRowCapture: '截图',
   shortcutRowPaste: '粘贴图片',
   shortcutRowTodo: '待办事项',
+  shortcutRowNote: '笔记',
   shortcutRowSleep: '睡觉 / 起来',
   shortcutRowDisplay: '显示位置',
   shortcutRowSidebar: '打开侧栏对话',
@@ -117,6 +118,7 @@ export const zh = {
   defaultConfig: '默认配置（只读，完整参考）',
   userConfig: '用户配置（自定义覆盖）',
   todosFile: '待办数据（清单正文、到期时间与完成状态；删掉等于清空待办）',
+  notesFile: '笔记数据（标题、正文、分类、置顶/归档与关联待办；删掉等于清空笔记）',
   animationDir: '动画素材目录（可自定义/扩充动画）',
   memesDir: '表情包目录（可自定义/扩充配图）',
   logFile: '日志文件（排障用，可清空）',
@@ -268,6 +270,12 @@ export const zh = {
     '「软糖体（内置）」随插件提供；其余为系统字体，机器上没装时自动回退到字体栈里的下一个（不会空白或报错）。',
   fontSizeLabel: '字号（px）',
   fontSizeHint: '气泡正文字号；悬浮提示与气泡内的小字按既有比例派生。范围 4~200。',
+  notePanelScaleLabel: '笔记面板大小',
+  notePanelScaleHint:
+    '只影响笔记面板的宽高：紧凑 / 标准 / 宽松只改面板大小（一屏多读几行），文字大小仍由上面的字号决定，不影响气泡与待办面板。',
+  'notePanelScale.compact': '紧凑',
+  'notePanelScale.standard': '标准',
+  'notePanelScale.loose': '宽松',
   fontFollowToggle: '字号随宠物大小缩放',
   fontFollowToggleHint:
     '开启（默认）：宠物调大时字号等比放大，462 宽时正好是上面设定的字号；关闭：字号恒定，不随宠物大小变化。',
@@ -303,6 +311,7 @@ export const zh = {
   chatImageLimitHint:
     '对话时发给模型的表情包清单最多几张（「前 N 张」= 配置里写在前面的那 N 条，想让哪几张优先被发出去就把顺序往前挪）。整张清单是每条消息都要附的，token 随张数线性增长——张数一多就是纯烧钱，限制成前 N 张，模型只从这几张里挑。0 = 不限制（全部发）。内置默认 10。全局默认，所有宠物共用（pet pack 可在自己种类文件里覆盖）。只影响对话选图：碎碎念只带抽中的那一张。',
   invalidChatImageLimit: '请检查对话配图张数上限：需为 ≥ 0 的数字（0 = 不限制）。',
+  invalidNotePanelScale: '笔记面板大小需要是正数（0.8 ~ 1.5 之间，越界会按边界处理）。',
   notifyTest: '测试弹窗',
   notifyTestOk: '测试通知已发送，请查看桌面右下角。',
   notifyDenyUnsupported: '当前环境不支持系统通知（浏览器无 Notification API）。',

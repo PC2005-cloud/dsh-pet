@@ -48,6 +48,11 @@ export const TODO_CSS = [
   '.dsh-pet-todo-close{border:none;background:transparent;color:rgba(43,43,43,.5);font-family:inherit;',
   'font-size:1em;line-height:1;padding:.308em .385em;border-radius:.462em;cursor:pointer}',
   '.dsh-pet-todo-close:hover{background:rgba(0,0,0,.06);color:rgba(43,43,43,.9)}',
+  // 「打开笔记」图标按钮：与 ✕ 同一档视觉重量，只是换成矢量图标。
+  '.dsh-pet-todo-jump{border:none;background:transparent;color:rgba(43,43,43,.5);padding:.308em .385em;',
+  'border-radius:.462em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
+  '.dsh-pet-todo-jump:hover{background:rgba(0,0,0,.06);color:rgba(43,43,43,.9)}',
+  '.dsh-pet-todo-jump>svg{display:block;width:1.231em;height:1.231em}',
   '.dsh-pet-todo-form{display:flex;flex-direction:column;gap:.462em;padding:0 .923em .769em;',
   'border-bottom:1px solid rgba(0,0,0,.07)}',
   '.dsh-pet-todo-input{width:100%;border:1px solid rgba(0,0,0,.12);border-radius:.615em;',
@@ -132,6 +137,14 @@ export const TODO_CSS = [
   'min-width:calc(var(--t)*1.692)}',
   '.dsh-pet-todo-del:hover{background:rgba(0,0,0,.07);color:rgba(43,43,43,.8)}',
   '.dsh-pet-todo-del.is-armed{background:rgba(217,79,61,.12);color:#d94f3d}',
+  // 关联笔记徽标：只在 noteCount > 0 时出现，点击跳到那篇笔记。
+  '.dsh-pet-todo-notes{border:none;background:rgba(68,102,232,.09);color:#4466e8;font-family:inherit;',
+  'font-size:.846em;line-height:1.4;padding:.154em .462em;border-radius:999px;cursor:pointer;flex:0 0 auto;',
+  'white-space:nowrap;display:inline-flex;align-items:center;gap:.308em}',
+  '.dsh-pet-todo-notes:hover{background:rgba(68,102,232,.16)}',
+  // 图标尺寸锚字号、颜色跟随 currentColor（见 note/icons 的 createNoteIcon）。
+  '.dsh-pet-todo-notes>svg{display:block;width:1em;height:1em}',
+  '.dsh-pet-todo-notes-n{font-variant-numeric:tabular-nums}',
   '.dsh-pet-todo-empty{padding:calc(var(--t)*1.538) calc(var(--t)*0.923);text-align:center;',
   'color:rgba(43,43,43,.44);font-size:.923em}',
   '.dsh-pet-todo-empty[hidden]{display:none}',

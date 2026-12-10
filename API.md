@@ -133,6 +133,25 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `PATCH /dsh-pet-7340/todos/{id}` | 修改一条（至少给一个字段） |
 | `DELETE /dsh-pet-7340/todos/{id}` | 删除一条（幂等） |
 
+- `GET /todos` 的每条待办会带一个 `noteCount`（关联的笔记篇数）。它由宿主与笔记清单 join 得出，不落盘；`POST` / `PATCH` 的响应里没有它。删除待办时会自动把关联的笔记解绑（笔记本身保留）。
+- 数据落在 `$DSH_HOME/dsh-pet/todos.json`，一份用户级清单、不分宠物。
+
+## 十一、笔记
+
+| 接口 | 功能 |
+| --- | --- |
+| `GET /dsh-pet-7340/notes` | 读取笔记清单（含正文；置顶在前，其余按最近修改倒序） |
+| `POST /dsh-pet-7340/notes` | 新建一篇（所有字段可选） |
+| `PATCH /dsh-pet-7340/notes/{id}` | 修改一篇（至少给一个字段） |
+| `DELETE /dsh-pet-7340/notes/{id}` | 删除一篇（幂等，物理删除无回收站） |
+
+- 字段：`title`（trim 后 1–160 个码点，空输入回落「未命名笔记」）、`body`（Markdown 源码，不 trim，≤ 100 000 个码点）、`category`（单层自由文本，≤ 40 个码点，`null` = 未分类）、`isPinned`、`isArchived`、`todoId`（关联的待办，`null` = 未关联）。
+- `PATCH` 里 `category` / `todoId` 显式传 `null`（或空串）表示清空，与「没传」区分开。
+- `todoId` 必须指向存在的待办，否则回 `bad-request`；指向不存在时**不会**静默改成 `null`。
+- 一次待办可以挂多篇笔记，一篇笔记最多挂一条待办。没有 `GET /notes/{id}`：正文随清单一次性返回。
+- 请求体上限 1 MiB（待办是 16 KiB），因为正文可以很长。
+- 数据落在 `$DSH_HOME/dsh-pet/notes.json`，与待办并列但各自一个文件。
+
 ---
 
 ## state 详解

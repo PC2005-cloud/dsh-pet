@@ -53,6 +53,8 @@ Object.assign(PetSprite.prototype, {
       { label: S.MENU_LABELS['show-environment'], action: 'show-environment' },
       // 「待办事项」是待办面板的唯一入口（单击宠物不再弹面板），排在余额之后。
       { label: S.MENU_LABELS.todo, action: 'todo', hint: S.TODO_HOTKEY_HINT },
+      // 「笔记」紧跟待办：两者是同一件事的两面（什么时候做什么 / 这件事怎么做的）。
+      { label: S.MENU_LABELS.note, action: 'note', hint: S.NOTE_HOTKEY_HINT },
       { label: S.MENU_LABELS.whisper, action: 'whisper' },
       { label: S.MENU_LABELS.chat, action: 'chat', hint: S.CHAT_HOTKEY_HINT },
     ];
@@ -169,6 +171,10 @@ Object.assign(PetSprite.prototype, {
     }
     if (leaf.action === 'todo') {
       this.toggleTodo(); // 打开待办面板（右键菜单入口）
+      return;
+    }
+    if (leaf.action === 'note') {
+      this.toggleNote(); // 打开笔记面板（右键菜单入口）
       return;
     }
     if (leaf.action === 'home') {
@@ -388,6 +394,10 @@ Object.assign(PetSprite.prototype, {
       onClose: () => this.closeTodo(),
       // 点宠物本体不收起：拖它走是常见需求，收起就没法一边看清单一边挪位置。
       keepOpenOn: (target) => typeof target?.closest === 'function' && target.closest('.pet-hit') !== null,
+      // 行内「📝 N」：切到笔记面板，并翻到这条待办名下的第一篇。
+      onOpenNotesForTodo: (todoId) => this.openNotesForTodo(todoId),
+      // 头部「打开笔记」：切到笔记面板的列表屏（不带定位，落回全部笔记）。
+      onOpenNotes: () => this.openNotePanel(null),
     });
     // replaceChildren 而不是 appendChild：气泡里还留着上一次渲染的行（碎碎念/余额），
     // 而 renderBubble 在面板开着时会提前返回、走不到清空那一步，不清就会叠在面板上方。
@@ -409,7 +419,65 @@ Object.assign(PetSprite.prototype, {
     this.todoOpen = false;
     window.__dshPetDebug.todoOpen = false;
     this.renderBubble();
-    if (!this.menuOpen && !this.chatOpen) this.setInteractive(false);
+    if (!this.menuOpen && !this.chatOpen && !this.noteOpen) this.setInteractive(false);
+  },
+
+  // 笔记面板开关：与待办同款（占气泡槽、整窗可交互、关闭后交还穿透）。
+  // 与浏览器半侧共用 shared/note/panel；桌面是 file:// 页面，接口必须给绝对地址。
+  toggleNote() {
+    if (this.notePanel) {
+      this.closeNote();
+      return;
+    }
+    this.openNotePanel(null);
+  },
+
+  // 从待办的「📝 N」进来：只给待办 id，具体是哪篇由笔记面板自己挑。
+  openNotesForTodo(todoId) {
+    this.openNotePanel(todoId);
+  },
+
+  // 从笔记跳回它关联的待办：关笔记、开待办。
+  openTodoFromNote() {
+    this.closeNote();
+    if (!this.todoPanel) this.toggleTodo();
+  },
+
+  // 建笔记面板并放进气泡槽。todoId 非空表示要直接翻到那条待办名下的第一篇。
+  openNotePanel(todoId) {
+    // 两个面板互斥：已开着待办就先关掉，否则两个面板的节点会叠在同一个气泡里。
+    if (this.todoPanel) this.closeTodo();
+    const panel = S.createNotePanel({
+      baseUrl: BASE + '/notes',
+      // 待办清单只用来显示「关联『交周报』」与关联菜单，取不到也不影响笔记本身。
+      todosUrl: BASE + '/todos',
+      onClose: () => this.closeNote(),
+      keepOpenOn: (target) => typeof target?.closest === 'function' && target.closest('.pet-hit') !== null,
+      onOpenTodo: () => this.openTodoFromNote(),
+      // 面板缩放由配置决定（外观与字体卡里的三档），与算窗口上边距用的是同一个值。
+      scale: this.pet.notePanelScale,
+    });
+    this.bubble.replaceChildren(panel.el);
+    this.notePanel = panel;
+    this.noteOpen = true;
+    window.__dshPetDebug.noteOpen = true;
+    // 面板要先挂上再翻页：清单是异步拉的，showNotesForTodo 自己会在拉到后重试一次。
+    if (todoId) panel.showNotesForTodo(todoId);
+    this.renderBubble();
+    this.syncInputBusy();
+    this.setInteractive(true);
+  },
+
+  // 收起笔记面板：与 closeTodo 同款，只在没有别的浮层时交还穿透。
+  closeNote() {
+    const panel = this.notePanel;
+    if (!panel) return;
+    panel.dispose();
+    this.notePanel = null;
+    this.noteOpen = false;
+    window.__dshPetDebug.noteOpen = false;
+    this.renderBubble();
+    if (!this.menuOpen && !this.chatOpen && !this.todoOpen) this.setInteractive(false);
   },
 
   // 「回到初始位置」菜单：停掉漫游/移动，清掉会话位置，回到配置角落

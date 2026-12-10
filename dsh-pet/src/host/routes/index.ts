@@ -26,6 +26,7 @@ import { handleRevealRoutes } from './reveal.ts';
 import { handleSessionRoutes } from './session.ts';
 import { handleStateRoutes } from './state.ts';
 import { handleSleepRoutes } from './sleep.ts';
+import { handleNoteRoutes } from './notes.ts';
 import { handleTodoRoutes } from './todos.ts';
 import { handleVisibilityRoutes } from './visibility.ts';
 import { handleVoiceRoutes } from './voice.ts';
@@ -51,6 +52,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleMemoryRoutes,
   handleAttachmentRoutes,
   handleTodoRoutes,
+  handleNoteRoutes,
   handleVoiceRoutes,
   handleAvatarRoutes,
   handleCharacterRoutes,
@@ -67,6 +69,9 @@ const HANDLERS: readonly RouteHandler[] = [
 function sleepGated(rest: string, method: string): boolean {
   if (rest === 'chat') return method === 'POST';
   if (rest === 'todos') return method === 'POST' || method === 'DELETE';
+  // 笔记与待办同款：清单是全局数据（不分宠物），面板不会带 ?pet=，
+  // 所以这条实际上不会拦到东西；保留它只是让「带宠物归属来调用」时的行为与待办一致。
+  if (rest === 'notes') return method === 'POST' || method === 'DELETE';
   return (
     rest === 'anim' ||
     rest === 'whisper' ||

@@ -21,10 +21,13 @@ import type * as ReactNS from 'react';
 import type { jsx } from 'react/jsx-runtime';
 
 /** 当前该挂哪个气泡；`none` 表示哪个条件都不成立。 */
-export type BubbleSlot = 'todo' | 'work-terminal' | 'whisper' | 'balance' | 'env' | 'work' | 'none';
+export type BubbleSlot = 'note' | 'todo' | 'work-terminal' | 'whisper' | 'balance' | 'env' | 'work' | 'none';
 
 /** 优先级判定的输入：全部是渲染期的既成事实，判定本身不产生副作用。 */
 export interface BubbleSlotInput {
+  /** 笔记面板是否打开；打开时独占槽位。排在待办之前：从待办点「📝 N」跳进笔记后，
+   *  两个面板可能同时处于「开着」的状态，此时应当显示笔记那一层（用户最后进的是它）。 */
+  noteOn: boolean;
   /** 待办面板是否打开；打开时独占槽位，其余气泡一律让位。 */
   todoOn: boolean;
   /** 工作状态是否为终态（success / error）。 */
@@ -63,6 +66,8 @@ export interface BubbleSlotInput {
  */
 export function decideBubbleSlot(input: BubbleSlotInput): BubbleSlot {
   // 面板是用户主动打开的窗口：它占槽时其余气泡一律让位，关掉后按原规则恢复。
+  // 笔记排在待办之前——两个面板都「开着」时，用户最后进的是笔记那一层。
+  if (input.noteOn) return 'note';
   if (input.todoOn) return 'todo';
   if (input.workTerminal && input.workOn && input.workText && input.workStatusEnabled) return 'work-terminal';
   if (input.whisperOn && input.whisperText) return 'whisper';
@@ -119,7 +124,24 @@ export interface BubbleSlotsRuntime {
 }
 
 /** 待办面板气泡组件；props 与 `client/todo-bubble.ts` 的 TodoBubble 一致。 */
-export type TodoBubbleComponent = (props: { on: boolean; onClose: () => void }) => ReactNode;
+export type TodoBubbleComponent = (props: {
+  on: boolean;
+  onClose: () => void;
+  /** 点某条待办的「📝 N」时回调，由槽位切到笔记面板。 */
+  onOpenNote?: (noteId: string) => void;
+  /** 点头部「打开笔记」时回调：切到笔记面板的列表屏。 */
+  onOpenNotes?: () => void;
+}) => ReactNode;
+
+/** 笔记面板气泡组件；props 与 `client/note-bubble.ts` 的 NoteBubble 一致。 */
+export type NoteBubbleComponent = (props: {
+  on: boolean;
+  onClose: () => void;
+  /** 要直接打开的那一篇；null = 停在列表。 */
+  noteId: string | null;
+  /** 点笔记里的「关联待办」时回调，由槽位切回待办面板。 */
+  onOpenTodo?: (todoId: string) => void;
+}) => ReactNode;
 
 /** 环境气泡组件；props 与 `client/bubble.ts` 的 EnvBubble 一致。 */
 export type EnvBubbleComponent = (props: { state: EnvState; on: boolean }) => ReactNode;
@@ -132,6 +154,8 @@ export interface BubbleComponents {
   envBubble: EnvBubbleComponent;
   /** 待办面板气泡。 */
   todoBubble: TodoBubbleComponent;
+  /** 笔记面板气泡。 */
+  noteBubble: NoteBubbleComponent;
   /** 说话气泡。 */
   whisperBubble: WhisperBubbleComponent;
 }
@@ -156,6 +180,8 @@ export interface BubbleSlotsInput {
   assetRoot?: string;
   /** 最近一次环境结果；只有 petId 与本宠物相符时容器才会传。 */
   env: EnvState | null;
+  /** 笔记面板的整体缩放倍率（配置项）；缺省按 1，面板自己会夹到允许区间。 */
+  notePanelScale?: number;
 }
 
 /** 气泡单槽对外的读写面。 */
@@ -184,6 +210,16 @@ export interface BubbleSlots {
   hideTodo(): void;
   /** 开关待办面板：已开则收起，供快捷键使用。 */
   toggleTodo(): void;
+  /** 打开笔记面板；给了 noteId 就直接翻到那一篇（待办里点「📝 N」走这条）。 */
+  showNote(noteId?: string | null): void;
+  /** 打开笔记面板并翻到某条待办名下的某篇笔记。 */
+  showNotesForTodo(todoId: string): void;
+  /** 收起笔记面板。 */
+  hideNote(): void;
+  /** 开关笔记面板：已开则收起，供快捷键使用。 */
+  toggleNote(): void;
+  /** 从笔记跳到它关联的待办：切到待办面板。 */
+  openTodoFromNote(): void;
   /** 按优先级渲染当前该挂的气泡；无气泡时为 null。 */
   node(): ReactNode;
 }
@@ -200,6 +236,7 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
   const BalanceBubble = components.balanceBubble;
   const EnvBubble = components.envBubble;
   const TodoBubble = components.todoBubble;
+  const NoteBubble = components.noteBubble;
   const WhisperBubble = components.whisperBubble;
 
   return function useBubbleSlots(input: BubbleSlotsInput): BubbleSlots {
@@ -221,6 +258,12 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
     const whisperTimerRef = useRef<number | null>(null);
     // 待办面板：独占槽位，没有停留计时，显隐只由用户开关。
     const [todoOn, setTodoOn] = useState(false);
+    // 笔记面板：同样独占槽位；noteId 非空表示要直接翻到那一篇。
+    // 不在这里清 noteId：用户从笔记返回列表是面板内部的事，槽位只在「跳进去」时给一次地址。
+    const [noteOn, setNoteOn] = useState(false);
+    const [noteId, setNoteId] = useState<string | null>(null);
+    // 按待办打开时给的目标待办；与 noteId 二选一，面板自己决定翻到哪一篇。
+    const [noteTodoId, setNoteTodoId] = useState<string | null>(null);
     // 工作状态气泡：显隐与文本。
     const [workOn, setWorkOn] = useState(false);
     const [workText, setWorkText] = useState<string | null>(null);
@@ -336,8 +379,41 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
     const hideTodo = (): void => setTodoOn(false);
     const toggleTodo = (): void => setTodoOn((on) => !on);
 
+    // 笔记与待办互斥：打开一个就把另一个关掉，避免单槽里两个面板互相抢（优先级已保证显示顺序，
+    // 但让另一个继续「开着」会让用户按 Esc 或点关闭后突然跳回一个他没在看的面板）。
+    const showNote = (id: string | null = null): void => {
+      setNoteId(id);
+      setNoteTodoId(null);
+      setNoteOn(true);
+      setTodoOn(false);
+    };
+    /** 从待办的「📝 N」进来：只给待办 id，具体是哪篇由笔记面板自己挑。 */
+    const showNotesForTodo = (todoId: string): void => {
+      setNoteId(null);
+      setNoteTodoId(todoId);
+      setNoteOn(true);
+      setTodoOn(false);
+    };
+    const hideNote = (): void => setNoteOn(false);
+    const toggleNote = (): void => {
+      setNoteOn((on) => {
+        if (on) return false;
+        setTodoOn(false);
+        setNoteId(null);
+        setNoteTodoId(null);
+        return true;
+      });
+    };
+    /** 从笔记跳到关联的待办：切回待办面板。
+     *  目前不按具体待办定位（待办面板没有「高亮某一条」的能力），所以这里不接 todoId。 */
+    const openTodoFromNote = (): void => {
+      setNoteOn(false);
+      setTodoOn(true);
+    };
+
     const node = (): ReactNode => {
       const slot = decideBubbleSlot({
+        noteOn,
         todoOn,
         workTerminal: input.workTerminal,
         workOn,
@@ -352,7 +428,24 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
         envOn,
         envAvailable: input.env !== null,
       });
-      if (slot === 'todo') return h(TodoBubble, { on: todoOn, onClose: hideTodo });
+      if (slot === 'note') {
+        return h(NoteBubble, {
+          on: noteOn,
+          noteId,
+          todoId: noteTodoId,
+          onClose: hideNote,
+          onOpenTodo: openTodoFromNote,
+          ...(input.notePanelScale === undefined ? {} : { scale: input.notePanelScale }),
+        });
+      }
+      if (slot === 'todo') {
+        return h(TodoBubble, {
+          on: todoOn,
+          onClose: hideTodo,
+          onOpenNote: (id: string) => showNotesForTodo(id),
+          onOpenNotes: () => showNote(null),
+        });
+      }
       if (slot === 'env') {
         return input.env === null ? null : h(EnvBubble, { state: input.env, on: envOn });
       }
@@ -394,15 +487,20 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
     return {
       clearWhisper,
       cycleBalance,
+      hideNote,
       hideTodo,
       hideWork,
       lightWork,
       node,
+      openTodoFromNote,
       resetWork,
       showBalance,
       showEnv,
+      showNote,
+      showNotesForTodo,
       showTodo,
       showWhisper,
+      toggleNote,
       toggleTodo,
       updateWorkText: setWorkText,
     };

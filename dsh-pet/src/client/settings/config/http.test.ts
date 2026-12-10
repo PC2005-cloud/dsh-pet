@@ -241,6 +241,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       chatModel: { provider: '', model: '' },
       chatMemoryRounds: 5,
       chatImageLimit: 10,
+      notePanelScale: 1,
       font: {},
       animationWeights: { idle: 10, turn: 5, move: 5 },
     } as unknown as SaveFields;
@@ -260,6 +261,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'memory',
       'menu',
       'nameTooltipEnabled',
+      'notePanelScale',
       'notificationsEnabled',
       'notifyWhenFocused',
       'pets',
