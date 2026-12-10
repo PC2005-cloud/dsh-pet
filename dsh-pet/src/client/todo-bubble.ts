@@ -25,6 +25,8 @@ export interface TodoBubbleProps {
   onClose: () => void;
   /** 点某条待办的「📝 N」时回调；传待办 id，由槽位切到笔记面板。 */
   onOpenNote?: (todoId: string) => void;
+  /** 点头部「打开笔记」时回调：由槽位切到笔记面板的列表屏。 */
+  onOpenNotes?: () => void;
 }
 
 /**
@@ -36,13 +38,15 @@ export interface TodoBubbleProps {
 export function makeTodoBubble(rt: TodoBubbleRuntime) {
   const { h, useRef, useEffect } = rt;
 
-  return function TodoBubble({ on, onClose, onOpenNote }: TodoBubbleProps) {
+  return function TodoBubble({ on, onClose, onOpenNote, onOpenNotes }: TodoBubbleProps) {
     const hostRef = useRef<HTMLDivElement | null>(null);
     // 回调存 ref：面板只在挂载时拿一次 onClose，直接闭包会捕获旧的那份。
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
     const openNoteRef = useRef(onOpenNote);
     openNoteRef.current = onOpenNote;
+    const openNotesRef = useRef(onOpenNotes);
+    openNotesRef.current = onOpenNotes;
 
     useEffect(() => {
       const host = hostRef.current;
@@ -52,6 +56,7 @@ export function makeTodoBubble(rt: TodoBubbleRuntime) {
         // 点宠物本体不收起：拖它走是常见需求，收起就没法一边看清单一边挪位置。
         keepOpenOn: (target) => target instanceof Element && target.closest('.dsh-pet-hit') !== null,
         onOpenNotesForTodo: (todoId) => openNoteRef.current?.(todoId),
+        onOpenNotes: () => openNotesRef.current?.(),
       });
       host.appendChild(panel.el);
       return () => panel.dispose();

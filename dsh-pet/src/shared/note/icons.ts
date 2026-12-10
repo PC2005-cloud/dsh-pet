@@ -29,6 +29,8 @@ export type NoteIconName =
   | 'edit'
   /** 预览（眼睛）。 */
   | 'preview'
+  /** 笔记（纸张 + 横线）：待办面板头部那颗「打开笔记」用它。 */
+  | 'note'
   /** 关闭面板（叉）。 */
   | 'close';
 
@@ -67,6 +69,8 @@ export const NOTE_ICON_SHAPES: Readonly<Record<NoteIconName, NoteIconShape>> = {
       'M7 3h10v4H7z', // 帽
     ],
   },
+  // 笔记：纸张折角 + 两条横线。与 todo 的「勾选框清单」区分开，24px 下不会认错。
+  note: { paths: ['M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M9 12h6M9 16h6'] },
   // 归档：顶盖 + 盒身 + 指向盒内的向下箭头。
   archive: {
     paths: ['M3 4h18v4H3z', 'M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8', 'M12 11v5', 'm9.5 13.5 2.5 2.5 2.5-2.5'],

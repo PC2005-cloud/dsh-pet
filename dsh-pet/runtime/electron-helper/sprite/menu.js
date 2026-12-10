@@ -396,6 +396,8 @@ Object.assign(PetSprite.prototype, {
       keepOpenOn: (target) => typeof target?.closest === 'function' && target.closest('.pet-hit') !== null,
       // 行内「📝 N」：切到笔记面板，并翻到这条待办名下的第一篇。
       onOpenNotesForTodo: (todoId) => this.openNotesForTodo(todoId),
+      // 头部「打开笔记」：切到笔记面板的列表屏（不带定位，落回全部笔记）。
+      onOpenNotes: () => this.openNotePanel(null),
     });
     // replaceChildren 而不是 appendChild：气泡里还留着上一次渲染的行（碎碎念/余额），
     // 而 renderBubble 在面板开着时会提前返回、走不到清空那一步，不清就会叠在面板上方。

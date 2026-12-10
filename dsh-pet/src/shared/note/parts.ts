@@ -99,13 +99,15 @@ function button(className: string, text: string, label: string): HTMLButtonEleme
  *
  * @param className - 额外 class（如危险态）。
  * @param icon - 图标语义名。
- * @param label - 无障碍名与 tooltip。
+ * @param label - 无障碍名；`withTooltip` 为真时同时作为 tooltip。
+ * @param withTooltip - 是否设 `title`。两个面板之间的跳转按钮置 false：原生悬浮提示
+ *  会盖住面板上边缘，而它的语义靠图标 + 无障碍名已经够清楚。
  */
-function iconButton(className: string, icon: NoteIconName, label: string): HTMLButtonElement {
+function iconButton(className: string, icon: NoteIconName, label: string, withTooltip = true): HTMLButtonElement {
   const node = element('button', 'dsh-pet-note-iconbtn' + (className === '' ? '' : ' ' + className), '');
   node.type = 'button';
   node.setAttribute('aria-label', label);
-  node.title = label;
+  if (withTooltip) node.title = label;
   node.appendChild(createNoteIcon(icon));
   return node;
 }
@@ -125,7 +127,7 @@ export function createNoteParts(): NotePanelParts {
   const count = element('span', 'dsh-pet-note-count', '');
   count.setAttribute('aria-live', 'polite');
   const closeButton = iconButton('', 'close', '关闭笔记面板');
-  const jumpTodoButton = iconButton('', 'todo', '打开待办面板');
+  const jumpTodoButton = iconButton('', 'todo', '打开待办面板', false);
   head.append(headTitle, count, jumpTodoButton, closeButton);
 
   // ── 列表屏 ──

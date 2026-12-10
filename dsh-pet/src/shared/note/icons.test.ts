@@ -11,7 +11,17 @@ import assert from 'node:assert/strict';
 import { NOTE_ICON_SHAPES, type NoteIconName } from './icons.ts';
 
 /** 面板会用到的全部图标；新增按钮时这里要跟着加。 */
-const EXPECTED: readonly NoteIconName[] = ['back', 'close', 'todo', 'pin', 'archive', 'trash', 'edit', 'preview'];
+const EXPECTED: readonly NoteIconName[] = [
+  'back',
+  'close',
+  'todo',
+  'note',
+  'pin',
+  'archive',
+  'trash',
+  'edit',
+  'preview',
+];
 
 describe('NOTE_ICON_SHAPES —— 画法表', () => {
   test('每个图标都有画法，且名字与面板用的一致', () => {

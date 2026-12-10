@@ -20,6 +20,8 @@ export interface TodoPanelOptions {
   keepOpenOn?: (target: EventTarget | null) => boolean;
   /** 点某条待办的「📝 N」时回调；传待办 id，由调用方决定打开哪篇笔记。 */
   onOpenNotesForTodo?: (todoId: string) => void;
+  /** 点右上角「打开笔记」时回调：切到笔记面板的列表屏。 */
+  onOpenNotes?: () => void;
 }
 
 /** 面板句柄。 */
@@ -130,6 +132,7 @@ export function createTodoPanel(options: TodoPanelOptions = {}): TodoPanel {
   };
   document.addEventListener('mousedown', onDocMouseDown, true);
   parts.closeButton.addEventListener('click', () => options.onClose?.());
+  parts.notesButton.addEventListener('click', () => options.onOpenNotes?.());
   // 面板里的点击一律不外传：桌面端面板与气泡共用同一个 DOM 节点，✕ 关掉面板后槽位会立刻
   // 重算回「工作气泡」，这一下继续冒泡到气泡的点击分流就会被当成「点工作气泡」，把窗口叫到前台。
   // 顺带也挡掉网页浮层那侧：点面板里的按钮不该让宠物播一次点击回应。

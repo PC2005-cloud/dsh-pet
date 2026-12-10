@@ -129,6 +129,8 @@ export type TodoBubbleComponent = (props: {
   onClose: () => void;
   /** 点某条待办的「📝 N」时回调，由槽位切到笔记面板。 */
   onOpenNote?: (noteId: string) => void;
+  /** 点头部「打开笔记」时回调：切到笔记面板的列表屏。 */
+  onOpenNotes?: () => void;
 }) => ReactNode;
 
 /** 笔记面板气泡组件；props 与 `client/note-bubble.ts` 的 NoteBubble 一致。 */
@@ -437,7 +439,12 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
         });
       }
       if (slot === 'todo') {
-        return h(TodoBubble, { on: todoOn, onClose: hideTodo, onOpenNote: (id: string) => showNotesForTodo(id) });
+        return h(TodoBubble, {
+          on: todoOn,
+          onClose: hideTodo,
+          onOpenNote: (id: string) => showNotesForTodo(id),
+          onOpenNotes: () => showNote(null),
+        });
       }
       if (slot === 'env') {
         return input.env === null ? null : h(EnvBubble, { state: input.env, on: envOn });
