@@ -57,7 +57,7 @@ const FALLBACK_FONT = ${JSON.stringify(consts.font)};
 const FALLBACK_WEIGHTS = ${JSON.stringify(consts.weights)};
 const POWERCONTEXT_ID = ${JSON.stringify(consts.powerContextProviderId)};
 const FALLBACK_INTERVAL_SEC = 300;
-const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null };
+const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, petDirty: false, aiDirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null };
 
 function byId(id) {
   return document.getElementById(id);
@@ -93,10 +93,22 @@ function setStatus(node, text, kind) {
   node.dataset.ok = kind === 'ok' ? 'true' : 'false';
 }
 
-function markDirty(value) {
-  state.dirty = value;
-  const badge = byId('dirty');
+/** 桌宠组与 AI 组各记各的未保存状态：两组保存互不影响，徽标不能共用一个。 */
+function markPetDirty(value) {
+  state.petDirty = value;
+  const badge = byId('dirty-pet');
   if (badge) badge.hidden = !value;
+}
+
+function markAiDirty(value) {
+  state.aiDirty = value;
+  const badge = byId('dirty-ai');
+  if (badge) badge.hidden = !value;
+}
+
+/** 离开页面前是否还有任何一组没保存。 */
+function hasDirty() {
+  return state.petDirty || state.aiDirty;
 }
 
 async function callApi(method, path, body) {

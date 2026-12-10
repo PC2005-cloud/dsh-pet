@@ -6,6 +6,14 @@ import type { Key } from './zh.ts';
 export const pt: Record<Key, string> = {
   nav: 'Configuração do pet',
   intro: 'Gerencie vários pets: cada um tem tamanho e posição próprios (aplicado na hora após salvar).',
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': 'Pets',
+  'section.look': 'Aparência',
+  'section.motion': 'Movimento',
+  'section.talk': 'Voz e chat',
+  'section.system': 'Sistema e entrada',
+  'section.advanced': 'Avançado',
+  sectionAria: 'Seções de configuração',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet',
   avatarLabel: 'Avatar',
@@ -95,6 +103,8 @@ export const pt: Record<Key, string> = {
   marginX: 'Deslocamento horizontal',
   marginY: 'Deslocamento vertical',
   save: 'Salvar',
+  saveAll: 'Salvar tudo',
+  dirtyHint: 'Alterações não salvas',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Sincronizar',
   confirmSync:
@@ -210,13 +220,12 @@ export const pt: Record<Key, string> = {
     'Volume de reprodução em decimal 0–1: 1 é o volume máximo (100%) e 0 silencia. Altera apenas a intensidade e não sintetiza o áudio de novo, então ajustá-lo não custa nada extra. Os quatro tipos de fala compartilham este mesmo volume.',
   menuTitle: 'Menu de contexto',
   menuHint:
-    'Apenas o primeiro nível: um clique oculta e outro adiciona de volta no fim; arraste a alça ⠿ para ordenar. Pools de ações e imagens soltas não mudam.',
+    'Um clique na cartela mostra ou oculta o item (ao voltar, ele fica no fim); para reordenar, arraste a cartela ou focalize-a e pressione Alt + ←/→. Afeta apenas o primeiro nível: pools de ações e imagens soltas não mudam.',
   menuSummary: '{n} ativos',
   menuShown: 'Mostrados',
   menuHidden: 'Ocultos',
   menuReset: 'Restaurar',
   menuDesktop: 'Desktop',
-  menuGrip: 'Arrastar para ordenar',
   environmentTitle: 'Ambiente e localização',
   environmentHint: 'Qual cidade é usada para a previsão do tempo. As alterações são gravadas com «Salvar».',
   environmentCityLabel: 'Cidade',

@@ -6,6 +6,14 @@ import type { Key } from './zh.ts';
 export const de: Record<Key, string> = {
   nav: 'Desktop-Pet-Konfiguration',
   intro: 'Mehrere Pets verwalten: Jedes Pet hat eigene Größe und Position (gilt sofort nach dem Speichern).',
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': 'Haustiere',
+  'section.look': 'Aussehen & Szene',
+  'section.motion': 'Bewegung',
+  'section.talk': 'Stimme & Chat',
+  'section.system': 'System & Eingabe',
+  'section.advanced': 'Erweitert',
+  sectionAria: 'Einstellungsbereiche',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet-Konfiguration',
   avatarLabel: 'Avatar',
@@ -95,6 +103,8 @@ export const de: Record<Key, string> = {
   marginX: 'Horizontaler Versatz',
   marginY: 'Vertikaler Versatz',
   save: 'Speichern',
+  saveAll: 'Alles speichern',
+  dirtyHint: 'Ungespeicherte Änderungen',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Synchronisieren',
   confirmSync:
@@ -211,13 +221,12 @@ export const de: Record<Key, string> = {
     'Wiedergabelautstärke als Dezimalzahl 0–1: 1 ist die maximale Lautstärke (100 %), 0 ist stumm. Ändert nur die Lautheit und synthetisiert kein Audio neu, kostet also nichts extra. Alle vier Arten von Sprachausgabe teilen sich diese eine Lautstärke.',
   menuTitle: 'Rechtsklick-Menü',
   menuHint:
-    'Nur die oberste Ebene: Klick blendet aus, erneuter Klick fügt am Ende wieder hinzu; am Griff ⠿ ziehen ändert die Reihenfolge. Aktionspools und einzelne Bilder bleiben unverändert.',
+    'Ein Klick auf eine Kachel zeigt oder verbirgt den Eintrag (zurückgeholte Einträge landen am Ende); zum Sortieren eine Kachel ziehen oder fokussieren und Alt + ←/→ drücken. Gilt nur für die oberste Ebene – Aktionspools und einzelne Bilder bleiben unverändert.',
   menuSummary: '{n} aktiv',
   menuShown: 'Angezeigt',
   menuHidden: 'Ausgeblendet',
   menuReset: 'Standard wiederherstellen',
   menuDesktop: 'Desktop',
-  menuGrip: 'Zum Sortieren ziehen',
   environmentTitle: 'Umgebung und Standort',
   environmentHint: 'Für welche Stadt das Wetter abgefragt wird. Änderungen werden mit „Speichern“ geschrieben.',
   environmentCityLabel: 'Stadt',

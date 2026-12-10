@@ -44,7 +44,7 @@ function addPet() {
     position: { corner: 'bottom-right', marginX: 40, marginY: 40 },
   });
   state.petIndex = list.length - 1;
-  markDirty(true);
+  markPetDirty(true);
   renderPetsPanel();
 }
 
@@ -73,7 +73,7 @@ async function removePet() {
   if (!confirmed) return;
   list.splice(state.petIndex, 1);
   state.petIndex = Math.max(0, Math.min(state.petIndex, list.length - 1));
-  markDirty(true);
+  markPetDirty(true);
   renderPetsPanel();
 }
 
@@ -141,7 +141,7 @@ function personaWrap(pet) {
     if (text) pet.whisperPrompt = area.value;
     else delete pet.whisperPrompt;
     count.textContent = area.value.length + ' 字';
-    markDirty(true);
+    markPetDirty(true);
   });
   wrap.append(area, count);
   return wrap;

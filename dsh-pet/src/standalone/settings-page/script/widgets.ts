@@ -28,7 +28,7 @@ function textField(id, label, value, onChange, opts) {
   }
   input.addEventListener('input', () => {
     onChange(input.value);
-    markDirty(true);
+    markPetDirty(true);
   });
   return fieldRow(id, label, input, opts && opts.hint);
 }
@@ -49,7 +49,7 @@ function numberField(id, label, value, onChange, opts) {
     const parsed = Number(input.value);
     if (input.value === '' || !Number.isFinite(parsed)) return;
     onChange(parsed);
-    markDirty(true);
+    markPetDirty(true);
   });
   return fieldRow(id, label, input, opts && opts.hint);
 }
@@ -57,7 +57,7 @@ function numberField(id, label, value, onChange, opts) {
 function selectField(id, label, value, options, onChange, hint) {
   const select = createSelect(options, value, (picked) => {
     onChange(picked);
-    markDirty(true);
+    markPetDirty(true);
   });
   select.root.id = id;
   const labelId = id + '-label';
@@ -73,7 +73,7 @@ function toggleRow(id, title, hint, checked, onChange) {
   const box = make('input', { type: 'checkbox', id: id, checked: checked });
   box.addEventListener('change', () => {
     onChange(box.checked);
-    markDirty(true);
+    markPetDirty(true);
   });
   return make('label', { class: 'rowCheck' }, [
     box,

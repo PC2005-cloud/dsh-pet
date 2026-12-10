@@ -22,7 +22,10 @@ function mountProtocolSelect() {
       { value: 'anthropic', label: 'Anthropic' },
     ],
     'openai-compatible',
-    () => forgetModelOptions(),
+    () => {
+      forgetModelOptions();
+      markAiDirty(true);
+    },
   );
   protocolSelect.root.firstElementChild.setAttribute('aria-labelledby', 'protocol-label');
   host.append(protocolSelect.root);
@@ -43,26 +46,67 @@ function selectTab(name) {
   for (const cell of document.querySelectorAll('[data-tab]')) {
     const active = cell.dataset.tab === name;
     cell.setAttribute('aria-selected', active ? 'true' : 'false');
+    // roving tabindex：Tab 键只在选中项上停一次，方向键负责在项之间移动。
+    cell.tabIndex = active ? 0 : -1;
     const panel = byId('panel-' + cell.dataset.tab);
     if (panel) panel.hidden = !active;
-    if (active && cell.dataset.title) {
-      const title = byId('page-title');
-      if (title) title.textContent = cell.dataset.title;
+    if (active) {
+      // 顶栏标题已并进浏览器标签页：板块名只保留导航上的可见文字这一份。
+      const name = cell.textContent.trim();
+      document.title = name ? '桌宠设置 · ' + name : '桌宠设置';
     }
+  }
+  // 对话不是设置板块：底部保存条只在六个设置板块里常驻，回到对话时让面板自己的输入区独占底部。
+  const bar = byId('action-bar');
+  if (bar) bar.hidden = name === 'chat';
+  // AI 保存按钮只属于「语音与对话」：表单在别的板块是隐藏的，按钮也不该出现。
+  const aiGroup = byId('ai-group');
+  if (aiGroup) aiGroup.hidden = name !== 'talk';
+  // 内容列回到顶部：每个板块有自己的滚动容器，切过去从头看。
+  const scroller = byId('scroll-' + name);
+  if (scroller) scroller.scrollTop = 0;
+  syncTabAvailability();
+}
+
+/** 文件宠物条目下没有全局可编辑项的板块：说明只留在宠物板块，其余板块禁用。 */
+const PACK_ONLY_LOCKED = ['look', 'motion', 'talk', 'system', 'advanced'];
+
+function tabLocked(name) {
+  return state.entry !== 'main' && PACK_ONLY_LOCKED.indexOf(name) >= 0;
+}
+
+/** 按当前条目同步导航可用性：禁用的页签置 aria-disabled、退出 Tab 序列，恢复默认条目后立即恢复。 */
+function syncTabAvailability() {
+  for (const cell of document.querySelectorAll('[data-tab]')) {
+    const locked = tabLocked(cell.dataset.tab);
+    if (locked) cell.setAttribute('aria-disabled', 'true');
+    else cell.removeAttribute('aria-disabled');
+    const active = cell.getAttribute('aria-selected') === 'true';
+    cell.tabIndex = !locked && active ? 0 : -1;
   }
 }
 
 function wireTabs() {
   const cells = Array.prototype.slice.call(document.querySelectorAll('.navCell'));
-  cells.forEach((cell, index) => {
-    cell.addEventListener('click', () => selectTab(cell.dataset.tab));
+  // 方向键只在可用页签之间循环；禁用的板块整块跳过。
+  const enabledCells = () => cells.filter((cell) => cell.getAttribute('aria-disabled') !== 'true');
+  cells.forEach((cell) => {
+    cell.addEventListener('click', () => {
+      if (cell.getAttribute('aria-disabled') === 'true') return;
+      selectTab(cell.dataset.tab);
+    });
     cell.addEventListener('keydown', (event) => {
-      const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
-      const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
-      if (!forward && !backward) return;
+      const list = enabledCells();
+      const current = list.indexOf(cell);
+      if (current < 0) return;
+      let next = null;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = list[(current + 1) % list.length];
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = list[(current - 1 + list.length) % list.length];
+      else if (event.key === 'Home') next = list[0];
+      else if (event.key === 'End') next = list[list.length - 1];
+      if (!next) return;
       event.preventDefault();
-      const step = forward ? 1 : -1;
-      const next = cells[(index + step + cells.length) % cells.length];
+      // 方向键移动焦点同时切换板块；切换后焦点留在 tab 上，不落进面板。
       next.focus();
       selectTab(next.dataset.tab);
     });
@@ -145,7 +189,7 @@ function boot() {
   wireAiPanel();
   byId('pet-save').addEventListener('click', savePets);
   window.addEventListener('beforeunload', (event) => {
-    if (!state.dirty) return;
+    if (!hasDirty()) return;
     event.preventDefault();
     event.returnValue = '';
   });

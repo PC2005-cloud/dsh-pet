@@ -6,6 +6,14 @@ import type { Key } from './zh.ts';
 export const en: Record<Key, string> = {
   nav: 'Pet Config',
   intro: 'Manage multiple pets: each pet has its own size and position (applies instantly after saving).',
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': 'Pets',
+  'section.look': 'Appearance',
+  'section.motion': 'Motion',
+  'section.talk': 'Voice & Chat',
+  'section.system': 'System & Input',
+  'section.advanced': 'Advanced',
+  sectionAria: 'Settings sections',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet',
   avatarLabel: 'Avatar',
@@ -95,6 +103,8 @@ export const en: Record<Key, string> = {
   marginX: 'Horizontal offset',
   marginY: 'Vertical offset',
   save: 'Save',
+  saveAll: 'Save all',
+  dirtyHint: 'Unsaved changes',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Sync',
   confirmSync:
@@ -210,13 +220,12 @@ export const en: Record<Key, string> = {
     'Playback volume as a 0–1 decimal: 1 is full volume (100%), 0 is muted. Changes loudness only and never re-synthesizes audio, so adjusting it costs nothing extra. All four kinds of speech share this one volume.',
   menuTitle: 'Right-click menu',
   menuHint:
-    'Top level only: click to hide, click again to add back (appended last); drag the ⠿ handle to reorder. Action pools and individual memes are unaffected.',
+    'Click a tile to show or hide it (hidden items come back last); drag a tile, or focus it and press Alt + ←/→, to reorder. Top-level menu only — action pools and individual images are unaffected.',
   menuSummary: '{n} shown',
   menuShown: 'Shown',
   menuHidden: 'Hidden',
   menuReset: 'Restore defaults',
   menuDesktop: 'Desktop',
-  menuGrip: 'Drag to reorder',
   environmentTitle: 'Location',
   environmentHint: 'Which city the weather is looked up for. Changes are written with "Save".',
   environmentCityLabel: 'City',

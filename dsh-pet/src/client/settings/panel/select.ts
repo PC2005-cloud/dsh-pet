@@ -84,7 +84,8 @@ export function makeSelect(
             root.getBoundingClientRect(),
             { width: window.innerWidth, height: window.innerHeight },
             // 与触发器等宽：240 的下限是给「服务商 + 模型」两段文字留的，单行下拉不该继承。
-            { minWidthPx: 0 },
+            // 高度上限与 CSS 的 --dshpet-panel-max 一致：320，超出后清单自己滚。
+            { minWidthPx: 0, maxHeightPx: 320 },
           ),
         );
       };

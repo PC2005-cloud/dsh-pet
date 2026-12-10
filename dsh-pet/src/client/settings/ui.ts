@@ -170,7 +170,7 @@ export function makeUiKit(rt: Pick<SettingsRuntime, 'h' | 't'>): SettingsUiKit {
                 disabled,
                 onChange: (e: ChangeEvent<HTMLInputElement>) => onToggle(e.target.checked),
               }),
-              h('span', { key: 't', children: t(label) }),
+              h('span', { key: 't', title: t(label), children: t(label) }),
             ],
           }),
           q(t(label + 'Hint')),

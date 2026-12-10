@@ -21,6 +21,8 @@ export interface ActionsProps {
   msg: Feedback;
   /** 测试通知的结果。 */
   permMsg: Feedback;
+  /** 有卡片改过、还没成功保存：保存按钮加主色点并显示提示。 */
+  dirty: boolean;
   /** 保存全部配置。 */
   onSave: () => void;
   /** 请求同步（会先弹确认）。 */
@@ -48,11 +50,22 @@ export function makeActions(rt: SettingsRuntime): FunctionComponent<ActionsProps
           type: 'button',
           disabled: busy,
           onClick: props.onSave,
-          className: 'dsh-pet-cfg__btn is-primary',
+          className: 'dsh-pet-cfg__btn is-primary dsh-pet-cfg__btnSave',
           // 悬浮按钮即出快捷键气泡。
           ...tip(t('saveHotkey')),
-          children: t('save'),
+          children: [
+            // 主色点：有未保存改动时提示「这次点击不是多余的重新保存」。
+            props.dirty ? h('span', { key: 'dot', className: 'dsh-pet-cfg__saveDot', 'aria-hidden': 'true' }) : null,
+            t('saveAll'),
+          ],
         }),
+        props.dirty
+          ? h('span', {
+              key: 'dirty',
+              className: 'dsh-pet-cfg__dirty',
+              children: t('dirtyHint'),
+            })
+          : null,
         h('button', {
           type: 'button',
           disabled: busy,
@@ -70,13 +83,19 @@ export function makeActions(rt: SettingsRuntime): FunctionComponent<ActionsProps
         // 两个反馈各归各的：msg 是保存 / 同步结果，permMsg 是测试通知结果。
         msg.text
           ? h('span', {
+              key: 'msg',
               className: 'dsh-pet-cfg__msg' + (msg.kind === 'err' ? ' is-err' : ''),
+              role: 'status',
+              'aria-live': 'polite',
               children: msg.text,
             })
           : null,
         permMsg.text
           ? h('span', {
+              key: 'permMsg',
               className: 'dsh-pet-cfg__msg' + (permMsg.kind === 'err' ? ' is-err' : ''),
+              role: 'status',
+              'aria-live': 'polite',
               children: permMsg.text,
             })
           : null,

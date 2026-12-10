@@ -87,10 +87,12 @@ export function makeModelPicker(
       const place = (): void => {
         if (!el) return;
         setPos(
-          computePanelPlacement(el.getBoundingClientRect(), {
-            width: window.innerWidth,
-            height: window.innerHeight,
-          }),
+          computePanelPlacement(
+            el.getBoundingClientRect(),
+            { width: window.innerWidth, height: window.innerHeight },
+            // 与浮层 CSS 的 --dshpet-panel-max 同值：模型多时清单内部滚动，不把面板撑过 320。
+            { maxHeightPx: 320 },
+          ),
         );
       };
       place();

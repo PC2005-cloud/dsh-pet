@@ -6,6 +6,14 @@ import type { Key } from './zh.ts';
 export const ja: Record<Key, string> = {
   nav: 'デスクトップペット設定',
   intro: '複数のペットを管理できます。ペットごとにサイズと位置を個別に設定できます（保存するとすぐに反映されます）。',
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': 'ペット',
+  'section.look': '見た目とシーン',
+  'section.motion': '動きと手触り',
+  'section.talk': '音声と会話',
+  'section.system': 'システムと操作',
+  'section.advanced': '詳細',
+  sectionAria: '設定セクション',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'ペットの設定',
   avatarLabel: 'アバター',
@@ -95,6 +103,8 @@ export const ja: Record<Key, string> = {
   marginX: '水平オフセット',
   marginY: '垂直オフセット',
   save: '保存',
+  saveAll: 'すべて保存',
+  dirtyHint: '未保存の変更があります',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: '同期',
   confirmSync:
@@ -207,13 +217,12 @@ export const ja: Record<Key, string> = {
     '読み上げの音量（0〜1 の小数）。1 が最大音量（100%）、0 は消音です。変わるのは再生の大きさだけで、音声の再合成は行いません。4種類の音声はこの1つの音量を共有します。',
   menuTitle: '右クリックメニュー',
   menuHint:
-    '最上位のみ対象です。クリックで非表示、もう一度で末尾に追加。⠿ をドラッグで並べ替え。アクションの分類や個々の画像は変わりません。',
+    'カードをクリックすると表示／非表示を切り替えます（非表示から戻すと末尾に追加）。並べ替えるにはカードをドラッグするか、フォーカスして Alt + ←/→ を押します。対象は最上位メニューのみで、アクションの分類や個々の画像は変わりません。',
   menuSummary: '{n} 件表示',
   menuShown: '表示中',
   menuHidden: '非表示',
   menuReset: '既定に戻す',
   menuDesktop: 'デスクトップ',
-  menuGrip: 'ドラッグで並べ替え',
   environmentTitle: '環境と位置情報',
   environmentHint: '天気をどの都市で調べるか。変更は「保存」で書き込まれます。',
   environmentCityLabel: '都市',

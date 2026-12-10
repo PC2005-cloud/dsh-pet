@@ -5,6 +5,14 @@
 export const zh = {
   nav: '桌宠配置',
   intro: '管理多个桌宠：每个宠物可独立设置大小与位置（保存后即时生效）。',
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': '宠物',
+  'section.look': '外观与场景',
+  'section.motion': '动作与手感',
+  'section.talk': '语音与对话',
+  'section.system': '系统与交互',
+  'section.advanced': '高级与数据',
+  sectionAria: '设置分区',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: '宠物配置',
   avatarLabel: '头像',
@@ -92,6 +100,8 @@ export const zh = {
   marginX: '水平偏移',
   marginY: '垂直偏移',
   save: '保存',
+  saveAll: '保存全部',
+  dirtyHint: '有未保存的改动',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: '同步',
   confirmSync: '确定同步吗？将用项目内置的默认配置（完整字段 + 注释）覆盖用户配置，当前的自定义内容会丢失。',
@@ -198,13 +208,12 @@ export const zh = {
     '播报音量，0–1 的小数：1 是最大音量（100%），0 是静音。只改播放响度，不会重新合成音频，调它不额外花钱。四类语音共用这一个音量。',
   menuTitle: '右键菜单',
   menuHint:
-    '只作用于一级菜单：点一下隐藏、再点一下加回（加回排在最末）；按住 ⠿ 拖动换顺序。动作里的分类、配图里的单张图不受影响。',
+    '点一下卡片显示、再点一下隐藏（加回排在最末）；拖动卡片或聚焦后按 Alt + ←/→ 调整顺序。只作用于一级菜单，动作分类与单张配图不受影响。',
   menuSummary: '已选 {n} 项',
   menuShown: '已显示',
   menuHidden: '未显示',
   menuReset: '恢复默认',
   menuDesktop: '桌面',
-  menuGrip: '拖动排序',
   environmentTitle: '环境与定位',
   environmentHint: '天气查哪座城市由这里决定。修改随「保存」写入用户配置。',
   environmentCityLabel: '城市',

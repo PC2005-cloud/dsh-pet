@@ -7,6 +7,14 @@ export const fr: Record<Key, string> = {
   nav: 'Configuration des compagnons',
   intro:
     "Gérez plusieurs compagnons : chacun a sa taille et sa position (appliquées immédiatement après l'enregistrement).",
+  // 左侧分区导航：六个板块的 id / 名称 / 顺序两套设置页共用，sectionAria 只作 nav 的无障碍名。
+  'section.pet': 'Animaux',
+  'section.look': 'Apparence',
+  'section.motion': 'Mouvement',
+  'section.talk': 'Voix et chat',
+  'section.system': 'Système et saisie',
+  'section.advanced': 'Avancé',
+  sectionAria: 'Sections de réglages',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Compagnon',
   avatarLabel: 'Avatar',
@@ -96,6 +104,8 @@ export const fr: Record<Key, string> = {
   marginX: 'Décalage horizontal',
   marginY: 'Décalage vertical',
   save: 'Enregistrer',
+  saveAll: 'Tout enregistrer',
+  dirtyHint: 'Modifications non enregistrées',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Synchroniser',
   confirmSync:
@@ -212,13 +222,12 @@ export const fr: Record<Key, string> = {
     'Volume de lecture en décimal 0–1 : 1 correspond au volume maximal (100 %), 0 coupe le son. Seule l’intensité change et l’audio n’est pas resynthétisé, donc le régler ne coûte rien de plus. Les quatre types de parole partagent ce même volume.',
   menuTitle: 'Menu contextuel',
   menuHint:
-    "Premier niveau uniquement : un clic masque, un autre le remet à la fin ; faites glisser la poignée ⠿ pour réordonner. Les pools d'actions et les images ne changent pas.",
+    'Un clic sur une tuile affiche ou masque l’entrée (celle qu’on réaffiche repart à la fin) ; pour réordonner, faites glisser la tuile ou focalisez-la puis appuyez sur Alt + ←/→. Premier niveau uniquement : les pools d’actions et les images individuelles ne changent pas.',
   menuSummary: '{n} affichés',
   menuShown: 'Affichés',
   menuHidden: 'Masqués',
   menuReset: 'Rétablir',
   menuDesktop: 'Bureau',
-  menuGrip: 'Glisser pour réordonner',
   environmentTitle: 'Environnement et localisation',
   environmentHint: 'Quelle ville sert à la météo. Les modifications sont écrites avec « Enregistrer ».',
   environmentCityLabel: 'Ville',

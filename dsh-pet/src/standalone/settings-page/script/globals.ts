@@ -2,7 +2,9 @@
  * 「桌宠配置」面板的全局部分：开关、语音、外观、物理、移动端、对话模型与落盘位置。
  *
  * 全部读写 state.globals（main 条目的全局字段），由 ./pets 的保存一并提交。
- * 卡片按 builder 数组返回，渲染时机由 ./pets 决定——这里不自己找容器。
+ * 卡片按 { section, build } 数组返回，渲染时机由 ./pets 决定——这里不自己找容器。
+ * section 取设置板块 id（pet / look / motion / talk / system / advanced），与 DSH 版信息架构一致；
+ * talk 面板中间夹着静态的 AI 表单，所以 AI 表单之后的卡片再带 after: true，落进它的尾部宿主。
  * @module dsh-pet/src/standalone/settings-page/script/globals
  */
 
@@ -10,7 +12,18 @@
 export function globalsScript(): string {
   return `
 function globalCards() {
-  return [globalFlagsCard, voiceCard, balanceCard, fontCard, physicsCard, motionCard, modelCard, memoryCard, environmentCard, advancedCard];
+  return [
+    { section: 'system', build: globalFlagsCard },
+    { section: 'talk', build: voiceCard },
+    { section: 'talk', build: modelCard, after: true },
+    { section: 'talk', build: memoryCard, after: true },
+    { section: 'talk', build: balanceCard, after: true },
+    { section: 'look', build: fontCard },
+    { section: 'look', build: environmentCard },
+    { section: 'motion', build: physicsCard },
+    { section: 'motion', build: motionCard },
+    { section: 'advanced', build: advancedCard },
+  ];
 }
 
 function setGlobal(key, value) {
@@ -44,7 +57,7 @@ function environmentCard() {
   input.placeholder = '留空 = 自动定位';
   input.addEventListener('input', () => {
     setGlobal('environmentCity', input.value);
-    markDirty(true);
+    markPetDirty(true);
     feedback.hidden = true;
   });
   // 检测走宿主已有的环境查询（不带 pet = 纯查询，不点亮气泡），把 IP 定位结果回填。
@@ -62,7 +75,7 @@ function environmentCard() {
         }
         input.value = facts.city;
         setGlobal('environmentCity', facts.city);
-        markDirty(true);
+        markPetDirty(true);
         show('已填入：' + facts.city + '（点保存生效）');
       })
       .catch((error) => show('检测失败：' + (error && error.message ? error.message : String(error))))
@@ -244,7 +257,7 @@ async function syncFromDefault() {
   try {
     const merged = await callApi('POST', '/config');
     initDrafts(merged);
-    markDirty(false);
+    markPetDirty(false);
     renderPetsPanel();
     setStatus(status, '已用内置默认覆盖用户配置。', 'ok');
   } catch (error) {

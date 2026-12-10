@@ -117,21 +117,57 @@ function entryTabs(keys) {
 function packNote() {
   return card('条目说明', null, [
     make('p', { class: 'cardHint', text: '这个条目来自文件宠物，只保存它自己的实例；全局开关与语音外观在「默认条目」里改。' }),
+    make('div', { class: 'testRow' }, [
+      button('切回默认条目', () => {
+        state.entry = 'main';
+        state.petIndex = 0;
+        renderPetsPanel();
+      }),
+    ]),
   ]);
 }
 
-function renderPetsPanel() {
-  const host = byId('pet-cards');
-  if (!host) return;
-  host.textContent = '';
-  const keys = Object.keys(state.pets);
-  if (keys.length > 1) host.append(entryTabs(keys));
-  host.append(petCard());
-  if (state.entry === 'main') {
-    for (const builder of globalCards()) host.append(builder());
-  } else {
-    host.append(packNote());
+/** 六个设置板块的宿主 id；talk 面板中间夹着静态 AI 表单，后半段卡片落进 section-talk-tail。 */
+const SETTINGS_SECTIONS = ['pet', 'look', 'motion', 'talk', 'system', 'advanced'];
+
+function sectionHosts() {
+  const hosts = {};
+  for (const id of SETTINGS_SECTIONS) {
+    const host = byId('section-' + id);
+    if (host) hosts[id] = host;
   }
+  return hosts;
+}
+
+function renderPetsPanel() {
+  // 每次重渲染先清空六个板块宿主，再按 globalCards() 的 section 重排；宿主缺失（旧缓存页面）时跳过。
+  const hosts = sectionHosts();
+  for (const id of SETTINGS_SECTIONS) {
+    if (hosts[id]) hosts[id].textContent = '';
+  }
+  const talkTail = byId('section-talk-tail');
+  if (talkTail) talkTail.textContent = '';
+
+  const keys = Object.keys(state.pets);
+  if (hosts.pet) {
+    if (keys.length > 1) hosts.pet.append(entryTabs(keys));
+    hosts.pet.append(petCard());
+    if (state.entry !== 'main') hosts.pet.append(packNote());
+  }
+
+  if (state.entry === 'main') {
+    for (const item of globalCards()) {
+      // talk 的 AI 表单是静态 HTML、夹在面板中间：它之后的卡片走尾部宿主，顺序才和 DSH 版一致。
+      const host = item.after && item.section === 'talk' ? talkTail || hosts.talk : hosts[item.section];
+      if (host) host.append(item.build());
+    }
+  } else {
+    // 文件宠物条目只写它自己的实例：全局卡片在这里改了也不会被 POST /pet-config 保存，整块不放；
+    // 说明卡只留在宠物板块，其余五个板块直接禁用（否则点过去只剩一句同样的说明）。
+    syncTabAvailability();
+    return;
+  }
+  syncTabAvailability();
 }
 
 /** 提交用的 physics 段：原配置没写过的可选键不带出去，避免保存时凭空补键。 */
@@ -212,7 +248,7 @@ async function savePets() {
       return;
     }
     initDrafts(merged);
-    markDirty(false);
+    markPetDirty(false);
     renderPetsPanel();
     setStatus(status, '已保存到本机。', 'ok');
   } catch (error) {

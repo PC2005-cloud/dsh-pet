@@ -11,7 +11,7 @@ import { DEFAULT_FONT } from '../shared/fonts.ts';
 import type { MemoryConfig } from '../shared/memory.ts';
 import { DEFAULT_PHYSICS } from '../shared/physics.ts';
 import type { FontConfig, ModelSelection, PhysicsParams, Weights } from '../shared/types.ts';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { requestNotificationPermission } from './notify.ts';
 import { injectSettingsCss } from './settings/css.ts';
 import { type Feedback, makeActions } from './settings/actions.ts';
@@ -45,6 +45,7 @@ import { makePetTabs } from './settings/pet-tabs.ts';
 import { createWriteFlow } from './settings/config/index.ts';
 import { createDefaults } from './settings/defaults.ts';
 import { makePhysicsCard } from './settings/physics-card.ts';
+import { scrollSectionToTop } from './settings/section-scroll.ts';
 import { makeShortcutsCard } from './settings/shortcuts-card.ts';
 import { attachTipLayer } from './settings/tip-layer.ts';
 import type { ShortcutHost } from './app-shortcut.ts';
@@ -60,6 +61,68 @@ import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
 export { dicts, NS } from './settings/locales/index.ts';
 export type { Key } from './settings/locales/index.ts';
 export { petBridge };
+
+/** 单个图标的 SVG 元素描述：tag 是元素名，attrs 原样交给 React。 */
+interface NavGlyphNode {
+  tag: 'path' | 'circle' | 'rect' | 'ellipse';
+  attrs: Record<string, string | number>;
+}
+
+/**
+ * 六个设置板块的线性图标：16×16、stroke 1.2、无填充，描边色由外层 svg 的 currentColor 给出。
+ * 与独立模式 `settings-page/chrome.ts` 的 `SECTION_GLYPHS` 是同一套 path 数据，两边必须逐字一致；
+ * 独立模式的 `settings.test.ts` 会读本文件核对 path，避免两套图标悄悄分叉。
+ */
+const NAV_GLYPHS: Record<string, ReadonlyArray<NavGlyphNode>> = {
+  // 宠物：四趾 + 掌垫。
+  pet: [
+    {
+      tag: 'path',
+      attrs: {
+        d: 'M8 8.9c-1.8 0-3.3 1.2-3.3 2.4 0 .8.9 1.3 2 1.3.6 0 1.1-.2 1.3-.3.2.1.7.3 1.3.3 1.1 0 2-.5 2-1.3 0-1.2-1.5-2.4-3.3-2.4Z',
+      },
+    },
+    { tag: 'circle', attrs: { cx: 4.9, cy: 5.7, r: 1 } },
+    { tag: 'circle', attrs: { cx: 6.95, cy: 4.25, r: 1 } },
+    { tag: 'circle', attrs: { cx: 9.05, cy: 4.25, r: 1 } },
+    { tag: 'circle', attrs: { cx: 11.1, cy: 5.7, r: 1 } },
+  ],
+  // 外观与场景：相框里一轮太阳与山脊。
+  look: [
+    { tag: 'rect', attrs: { x: 2.2, y: 2.8, width: 11.6, height: 10.4, rx: 1.8 } },
+    { tag: 'circle', attrs: { cx: 5.8, cy: 6.2, r: 1.1 } },
+    { tag: 'path', attrs: { d: 'M3.4 11.6l2.9-3 2.1 2.1 1.6-1.5 2.6 2.4' } },
+  ],
+  // 动作与手感：向右滚动的球与三道速度线。
+  motion: [
+    { tag: 'circle', attrs: { cx: 9.9, cy: 8.1, r: 3.1 } },
+    { tag: 'path', attrs: { d: 'M2 5.7h2.6M1.7 8.1h2.9M2.4 10.5h2.2' } },
+  ],
+  // 语音与对话：麦克风。
+  talk: [
+    { tag: 'rect', attrs: { x: 6.2, y: 2.6, width: 3.6, height: 6, rx: 1.8 } },
+    { tag: 'path', attrs: { d: 'M4.6 8.2v.5a3.4 3.4 0 0 0 6.8 0v-.5M8 12.1v1.7M6.3 13.8h3.4' } },
+  ],
+  // 系统与交互：齿轮（外圈 + 轮毂 + 八齿）。
+  system: [
+    { tag: 'circle', attrs: { cx: 8, cy: 8, r: 3.3 } },
+    { tag: 'circle', attrs: { cx: 8, cy: 8, r: 1.35 } },
+    {
+      tag: 'path',
+      attrs: {
+        d: 'M11.3 8h1.6M8 11.3v1.6M4.7 8H3.1M8 4.7V3.1M10.33 10.33l1.14 1.14M5.67 10.33 4.53 11.47M5.67 5.67 4.53 4.53M10.33 5.67l1.14-1.14',
+      },
+    },
+  ],
+  // 高级与数据：数据库圆柱。
+  advanced: [
+    { tag: 'ellipse', attrs: { cx: 8, cy: 4.4, rx: 4.4, ry: 1.7 } },
+    {
+      tag: 'path',
+      attrs: { d: 'M3.6 4.4v7.2a4.4 1.7 0 0 0 8.8 0V4.4M3.6 8.1a4.4 1.7 0 0 0 8.8 0' },
+    },
+  ],
+};
 
 /**
  * 制造「桌宠配置」设置页组件。
@@ -111,8 +174,43 @@ export function makePetConfigSection(
     const [msg, setMsg] = useState<Feedback>({ kind: '', text: '' });
     // 权限申请的反馈，就地显示在按钮旁，与保存反馈分离。
     const [permMsg, setPermMsg] = useState<Feedback>({ kind: '', text: '' });
+    // 当前设置板块：导航与面板都由它驱动，切换时只换 hidden，不卸载卡片（下拉与展开态才不会丢）。
+    const [tab, setTab] = useState<string>('pet');
+    // 有卡片改过、还没成功写盘：保存按钮加主色点，操作条出现提示；保存成功后清掉。
+    const [dirty, setDirty] = useState(false);
+    const markDirty = useCallback(() => setDirty(true), []);
+    // 保存成功的反馈一出现就清掉未保存标记；校验失败 / 写盘失败保留，用户还得接着存。
+    const reportMsg = useCallback((feedback: Feedback) => {
+      setMsg(feedback);
+      if (feedback.kind === 'ok') setDirty(false);
+    }, []);
+    // 切换板块顺手清掉上一个板块的保存 / 失败反馈：常驻操作条不会跟着换内容，
+    // 留着「已保存」会让用户在 B 板块改动后误以为也存过了。
+    const switchTab = useCallback((id: string) => {
+      setTab(id);
+      setMsg({ kind: '', text: '' });
+    }, []);
+    // 任何改配置的动作都先置「未保存」，再交给原来的处理器；卡片各自的状态逻辑不变。
+    const dirtying = <A extends unknown[]>(fn: (...args: A) => void): ((...args: A) => void) => {
+      return (...args: A) => {
+        markDirty();
+        fn(...args);
+      };
+    };
     // 设置页根节点：Ctrl+S 只在它可见时接管（DSH 若在别的设置页保持本组件挂载，不能把别人的快捷键抢走）
     const rootRef = useRef<HTMLElement | null>(null);
+    // 切板块把整页收回顶部：只滚最近的真正可滚动祖先，让它带着导航栏一起露出来。
+    // 不滚内容列——单列布局下导航栏就在内容列上方，把内容列滚到顶等于把 rail 顶出视口。
+    const prevTab = useRef<string | null>(null);
+    useEffect(() => {
+      if (prevTab.current === null) {
+        prevTab.current = tab;
+        return;
+      }
+      if (prevTab.current === tab) return;
+      prevTab.current = tab;
+      scrollSectionToTop(rootRef.current);
+    }, [tab]);
     // 确认 / 提示弹窗：remove 删除宠物、lastOne 只剩一只删不了、sync 同步覆盖、corrupt 用户配置已损坏。
     const [dialog, setDialog] = useState<DialogState>(null);
     // 宠物列表的增删改与选中项都在 settings/use-pet-list.ts：列表覆盖全部条目（main + 文件宠物）。
@@ -456,14 +554,18 @@ export function makePetConfigSection(
       }),
       busy: () => busy,
       setBusy,
-      setMsg,
+      setMsg: reportMsg,
       setDialog,
       dialog: () => dialog,
       applyConfig,
       packWrites,
       userFile: () => paths?.user ?? '',
       t,
-      onRemove: remove,
+      onRemove: () => {
+        // 确认删除只改本地列表，还要再点保存才写盘。
+        markDirty();
+        remove();
+      },
     });
 
     // 每张卡的「恢复默认」共用一条路径：卡片只发默认值，先弹确认，确认后才填表并立即保存一次。
@@ -473,6 +575,8 @@ export function makePetConfigSection(
     const resetCard = (apply: () => void, override: Partial<SaveFields>): void => {
       pendingReset.current = () => {
         apply();
+        // 恢复默认会立刻保存；先置未保存，写盘失败时提示与状态才不会自相矛盾。
+        markDirty();
         // setState 还没生效，新值只能靠 override 带进保存，否则写回磁盘的是旧值
         void write.save({ override });
       };
@@ -630,147 +734,329 @@ export function makePetConfigSection(
             },
           };
 
-    // 卡片顺序即阅读顺序：先编辑宠物，再改全局默认，最后是落盘位置与弹窗。
+    // 六个设置板块：id / 名称 / 顺序是两套设置页共用的信息架构，导航、面板与独立模式 chrome 都照这份表。
+    // 面板全部挂载、hidden 切换：切换时卸载会丢下拉浮层与折叠态，也会让未访问的卡片重复拉数据。
+    const sections = [
+      {
+        id: 'pet',
+        title: t('section.pet'),
+        children: [
+          h(KindTabs, { key: 'kinds', kinds, kind, busy, onSelect: selectKind }),
+          h(PetTabs, {
+            key: 'pets',
+            pets: visiblePets,
+            selId,
+            busy,
+            onSelect: select,
+            onAdd: () => {
+              markDirty();
+              add();
+            },
+          }),
+          h(PetCard, {
+            key: 'pet',
+            pet: cur,
+            busy,
+            msg,
+            entryPrompt,
+            // 预览与聊天面板同一个地址：内置回默认 logo，所以无需区分「有没有头像」。
+            avatarSrc: avatarUrl(cur?.assetRoot ?? '', avatarVersion),
+            avatarBusy,
+            // 内置条目没有这个能力：不传 onAvatar，卡片就只渲染预览。
+            ...(avatarEditable ? { onAvatar: uploadAvatar } : {}),
+            onChange: dirtying(update),
+            onSave: () => void write.save(),
+            onRemove: requestRemove,
+          }),
+        ],
+      },
+      {
+        id: 'look',
+        title: t('section.look'),
+        children: [
+          h(FontCard, {
+            key: 'font',
+            busy,
+            font,
+            onChange: dirtying(patchFont),
+            defaults: defaults?.font ?? null,
+            onReset: resetFont,
+          }),
+          h(EnvironmentCard, {
+            key: 'environment',
+            busy,
+            city: environmentCity,
+            onChange: dirtying(setEnvironmentCity),
+            defaults: defaults?.environmentCity ?? null,
+            onReset: resetEnvironment,
+          }),
+        ],
+      },
+      {
+        id: 'motion',
+        title: t('section.motion'),
+        children: [
+          h(PhysicsCard, {
+            key: 'physics',
+            busy,
+            physics,
+            defaults: defaults?.physics ?? null,
+            onReset: resetPhysics,
+            onChange: dirtying(patchPhysics),
+          }),
+          h(MotionCard, {
+            key: 'motion',
+            busy,
+            weights,
+            onChange: dirtying(setWeights),
+            defaults: defaults?.animationWeights ?? null,
+            onReset: resetWeights,
+          }),
+          h(MobileCard, {
+            key: 'mobile',
+            busy,
+            physics,
+            onChange: dirtying(patchPhysics),
+            defaults: defaults?.physics ?? null,
+            onReset: resetPhysics,
+          }),
+        ],
+      },
+      {
+        id: 'talk',
+        title: t('section.talk'),
+        children: [
+          h(VoiceCard, {
+            key: 'voice',
+            busy,
+            enabled: voiceEnabled,
+            voiceName,
+            volume: voiceVolume,
+            voices: voiceOptions,
+            whisperEnabled: voiceWhisperEnabled,
+            todoEnabled: voiceTodoEnabled,
+            notifyEnabled: voiceNotifyEnabled,
+            speechProvider,
+            speechProviders,
+            onSpeechProviderChange: dirtying(setSpeechProvider),
+            onToggle: dirtying(setVoiceEnabled),
+            onVoiceChange: dirtying(setVoiceName),
+            onVolumeChange: dirtying(setVoiceVolume),
+            onWhisperToggle: dirtying(setVoiceWhisperEnabled),
+            onTodoToggle: dirtying(setVoiceTodoEnabled),
+            onNotifyToggle: dirtying(setVoiceNotifyEnabled),
+            defaults: defaultsVoice,
+            onReset: resetVoice,
+          }),
+          h(ModelCard, {
+            key: 'model',
+            busy,
+            catalog,
+            failed: catalogFailed,
+            whisperModel,
+            chatModel,
+            onModelChange: dirtying(setModel),
+            chatMemory,
+            chatImageLimit,
+            onChatMemoryChange: dirtying(setChatMemory),
+            onChatImageLimitChange: dirtying(setChatImageLimit),
+            values: chatFlags,
+            onFlagChange: dirtying(setChatFlag),
+            defaults: defaultsModel,
+            onReset: resetModel,
+          }),
+          h(MemoryCard, {
+            key: 'memory',
+            busy,
+            provider: memory.provider,
+            providers: memoryProviders,
+            onProviderChange: dirtying((provider: string) => patchMemory({ provider })),
+            powercontext: memory.powercontext,
+            onPowerContextChange: dirtying(patchPowerContext),
+            defaults: defaults?.memory ?? null,
+            onReset: resetMemory,
+          }),
+          h(BalanceCard, {
+            key: 'balance',
+            busy,
+            provider: balanceProvider,
+            providers: balanceProviders,
+            onProviderChange: dirtying(setBalanceProvider),
+          }),
+        ],
+      },
+      {
+        id: 'system',
+        title: t('section.system'),
+        children: [
+          h(GlobalCard, {
+            key: 'global',
+            busy,
+            values: globalFlags,
+            onChange: dirtying(setGlobalFlag),
+            defaults: defaultsGlobal,
+            onReset: resetGlobal,
+          }),
+          h(MenuCard, { key: 'menu', busy, value: menu, onChange: dirtying(setMenu) }),
+          // 快捷键是只读参考卡：改不改都不用点保存。
+          h(ShortcutsCard, { key: 'shortcuts' }),
+        ],
+      },
+      {
+        id: 'advanced',
+        title: t('section.advanced'),
+        // 落盘位置两张卡都靠 meta，读不到就整块不出现。
+        children: [
+          paths ? h(ConfigMetaCard, { key: 'meta', paths }) : null,
+          paths ? h(StorageCard, { key: 'storage', paths }) : null,
+        ],
+      },
+    ];
+
+    // 键盘导航：↑↓←→ 循环、Home / End 到首末，移动焦点同时切换板块（Enter / Space 由按钮原生点击再兜一次）。
+    // tabIndex 只留在选中项上，Tab 键进出导航栏各只停一次；切换后焦点仍在 tab 上，不落进面板。
+    const onSectionKey = (event: ReactKeyboardEvent<HTMLButtonElement>, id: string): void => {
+      const index = sections.findIndex((section) => section.id === id);
+      if (index < 0) return;
+      const last = sections.length - 1;
+      let next = -1;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = last;
+      if (next < 0) return;
+      event.preventDefault();
+      const target = sections[next];
+      switchTab(target.id);
+      // 焦点跟着走；滚动交给上面的复位统一负责，不让 focus 自己再滚一次。
+      document.getElementById('dsh-pet-tab-' + target.id)?.focus({ preventScroll: true });
+    };
+
+    // 导航图标：描边属性挂在 svg 根上、由子元素继承；路径全部经 h() 造节点，
+    // 不用 dangerouslySetInnerHTML / innerHTML，React 仍按正常方式 diff。
+    const sectionGlyph = (id: string) =>
+      h('svg', {
+        key: 'icon',
+        className: 'dsh-pet-cfg__navIcon',
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.2,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+        children: NAV_GLYPHS[id].map((node, index) => h(node.tag, { key: index, ...node.attrs })),
+      });
+
     return h('section', {
       ref: rootRef,
       className: 'dsh-pet-cfg',
-      style: { maxWidth: '720px' },
+      style: { maxWidth: '880px' },
       children: [
-        // 标题：intro 与「额外宠物」说明都收进问号。
-        h('h2', {
-          className: 'dsh-pet-cfg__title',
+        h('div', {
+          key: 'layout',
+          className: 'dsh-pet-cfg__layout',
           children: [
-            t('nav'),
-            q(packCount > 0 ? t('intro') + '\n' + t('extraPetsHint').replace('{n}', String(packCount)) : t('intro')),
+            // 左栏：拟态玻璃圆角导航。不画整条分隔线，靠 20px 空隙、栏的 1px 亮边与外侧柔和投影分组。
+            h('aside', {
+              key: 'rail',
+              className: 'dsh-pet-cfg__rail',
+              children: [
+                h('nav', {
+                  key: 'nav',
+                  'aria-label': t('sectionAria'),
+                  children: [
+                    h('div', {
+                      key: 'list',
+                      className: 'dsh-pet-cfg__nav',
+                      role: 'tablist',
+                      'aria-orientation': 'vertical',
+                      children: sections.map((section) =>
+                        h('button', {
+                          key: section.id,
+                          type: 'button',
+                          role: 'tab',
+                          id: 'dsh-pet-tab-' + section.id,
+                          className: 'dsh-pet-cfg__navItem',
+                          'aria-selected': section.id === tab,
+                          'aria-controls': 'dsh-pet-panel-' + section.id,
+                          tabIndex: section.id === tab ? 0 : -1,
+                          // 长标题会在 176px 栏里截断，title 兜底给完整名称。
+                          title: section.title,
+                          onClick: () => switchTab(section.id),
+                          onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => onSectionKey(event, section.id),
+                          children: [
+                            // 图标与独立模式同一套 16×16 线性路径；尺寸由 .dsh-pet-cfg__navIcon 固定，间距不变。
+                            sectionGlyph(section.id),
+                            h('span', { key: 'label', className: 'dsh-pet-cfg__navLabel', children: section.title }),
+                          ],
+                        }),
+                      ),
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            h('div', {
+              key: 'main',
+              className: 'dsh-pet-cfg__main',
+              children: [
+                // 标题：intro 与「额外宠物」说明都收进问号。
+                h('h2', {
+                  key: 'title',
+                  className: 'dsh-pet-cfg__title',
+                  children: [
+                    t('nav'),
+                    q(
+                      packCount > 0
+                        ? t('intro') + '\n' + t('extraPetsHint').replace('{n}', String(packCount))
+                        : t('intro'),
+                    ),
+                  ],
+                }),
+                h(LoadStatus, { key: 'status', loadState, onRetry: retry }),
+                sections.map((section) =>
+                  h('div', {
+                    key: section.id,
+                    className: 'dsh-pet-cfg__panel',
+                    role: 'tabpanel',
+                    id: 'dsh-pet-panel-' + section.id,
+                    'aria-labelledby': 'dsh-pet-tab-' + section.id,
+                    hidden: section.id !== tab,
+                    children: section.children,
+                  }),
+                ),
+                // 常驻底部操作条：保存 / 同步 / 测试通知。宿主滚动容器不成立时 sticky 自然退化为流内一条。
+                h('div', {
+                  key: 'actions',
+                  className: 'dsh-pet-cfg__actionBar',
+                  children: [
+                    h(Actions, {
+                      key: 'actions',
+                      busy,
+                      msg,
+                      permMsg,
+                      dirty,
+                      onSave: () => void write.save(),
+                      onSync: write.requestSync,
+                      onTestNotification: testNotification,
+                    }),
+                  ],
+                }),
+              ],
+            }),
           ],
         }),
-
-        h(LoadStatus, { loadState, onRetry: retry }),
-
-        h(KindTabs, { kinds, kind, busy, onSelect: selectKind }),
-        h(PetTabs, { pets: visiblePets, selId, busy, onSelect: select, onAdd: add }),
-        h(PetCard, {
-          pet: cur,
-          busy,
-          msg,
-          entryPrompt,
-          // 预览与聊天面板同一个地址：内置回默认 logo，所以无需区分「有没有头像」。
-          avatarSrc: avatarUrl(cur?.assetRoot ?? '', avatarVersion),
-          avatarBusy,
-          // 内置条目没有这个能力：不传 onAvatar，卡片就只渲染预览。
-          ...(avatarEditable ? { onAvatar: uploadAvatar } : {}),
-          onChange: update,
-          onSave: () => void write.save(),
-          onRemove: requestRemove,
-        }),
-        h(GlobalCard, {
-          busy,
-          values: globalFlags,
-          onChange: setGlobalFlag,
-          defaults: defaultsGlobal,
-          onReset: resetGlobal,
-        }),
-        h(VoiceCard, {
-          busy,
-          enabled: voiceEnabled,
-          voiceName,
-          volume: voiceVolume,
-          voices: voiceOptions,
-          whisperEnabled: voiceWhisperEnabled,
-          todoEnabled: voiceTodoEnabled,
-          notifyEnabled: voiceNotifyEnabled,
-          speechProvider,
-          speechProviders,
-          onSpeechProviderChange: setSpeechProvider,
-          onToggle: setVoiceEnabled,
-          onVoiceChange: setVoiceName,
-          onVolumeChange: setVoiceVolume,
-          onWhisperToggle: setVoiceWhisperEnabled,
-          onTodoToggle: setVoiceTodoEnabled,
-          onNotifyToggle: setVoiceNotifyEnabled,
-          defaults: defaultsVoice,
-          onReset: resetVoice,
-        }),
-        h(FontCard, { busy, font, onChange: patchFont, defaults: defaults?.font ?? null, onReset: resetFont }),
-        h(ModelCard, {
-          busy,
-          catalog,
-          failed: catalogFailed,
-          whisperModel,
-          chatModel,
-          onModelChange: setModel,
-          chatMemory,
-          chatImageLimit,
-          onChatMemoryChange: setChatMemory,
-          onChatImageLimitChange: setChatImageLimit,
-          values: chatFlags,
-          onFlagChange: setChatFlag,
-          defaults: defaultsModel,
-          onReset: resetModel,
-        }),
-        h(MemoryCard, {
-          busy,
-          provider: memory.provider,
-          providers: memoryProviders,
-          onProviderChange: (provider: string) => patchMemory({ provider }),
-          powercontext: memory.powercontext,
-          onPowerContextChange: patchPowerContext,
-          defaults: defaults?.memory ?? null,
-          onReset: resetMemory,
-        }),
-        h(BalanceCard, {
-          busy,
-          provider: balanceProvider,
-          providers: balanceProviders,
-          onProviderChange: setBalanceProvider,
-        }),
-        h(PhysicsCard, {
-          busy,
-          physics,
-          defaults: defaults?.physics ?? null,
-          onReset: resetPhysics,
-          onChange: patchPhysics,
-        }),
-        h(MotionCard, {
-          busy,
-          weights,
-          onChange: setWeights,
-          defaults: defaults?.animationWeights ?? null,
-          onReset: resetWeights,
-        }),
-        h(MobileCard, {
-          busy,
-          physics,
-          onChange: patchPhysics,
-          defaults: defaults?.physics ?? null,
-          onReset: resetPhysics,
-        }),
-        h(EnvironmentCard, {
-          busy,
-          city: environmentCity,
-          onChange: setEnvironmentCity,
-          defaults: defaults?.environmentCity ?? null,
-          onReset: resetEnvironment,
-        }),
-        h(MenuCard, { busy, value: menu, onChange: setMenu }),
-        h(Actions, {
-          busy,
-          msg,
-          permMsg,
-          onSave: () => void write.save(),
-          onSync: write.requestSync,
-          onTestNotification: testNotification,
-        }),
-
-        // 保存按钮以下是参考类卡片：只读说明，改不改都不用点保存。
-        h(ShortcutsCard, {}),
-
-        // 落盘位置两张卡都靠 meta，读不到就整块不出现。
-        paths ? h(ConfigMetaCard, { paths }) : null,
-        paths ? h(StorageCard, { paths }) : null,
-
+        // 弹窗留在 section 末尾：放进面板会被面板的 hidden 一起带走。
         dialog
-          ? h(SettingsDialog, { dialog, selId, onDismiss: () => setDialog(null), onConfirm: confirmDialog })
+          ? h(SettingsDialog, {
+              key: 'dialog',
+              dialog,
+              selId,
+              onDismiss: () => setDialog(null),
+              onConfirm: confirmDialog,
+            })
           : null,
       ],
     });

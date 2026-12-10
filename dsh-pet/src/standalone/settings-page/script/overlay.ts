@@ -39,7 +39,8 @@ function placeMenu(menu, trigger, widthOf) {
   const rect = trigger.getBoundingClientRect();
   const span = widthOf ? widthOf.getBoundingClientRect() : rect;
   const below = window.innerHeight - rect.bottom;
-  const height = Math.min(260, Math.max(120, below > 200 ? below - 16 : rect.top - 16));
+  // 与 DSH 版浮层同值：高度上限 320（CSS 里也有 --dshpet-panel-max 兜底）。
+  const height = Math.min(320, Math.max(120, below > 200 ? below - 16 : rect.top - 16));
   menu.style.left = Math.round(span.left) + 'px';
   menu.style.width = Math.round(span.width) + 'px';
   menu.style.maxHeight = Math.round(height) + 'px';

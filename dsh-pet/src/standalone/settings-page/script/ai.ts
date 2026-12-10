@@ -133,7 +133,7 @@ function onServicePicked(id) {
     result.dataset.ok = '';
     result.dataset.error = '';
   }
-  markDirty(true);
+  markAiDirty(true);
 }
 
 /** 把余额结果翻成一行可读文案；失败一律说明原因，不显示伪造数字。 */
@@ -267,6 +267,26 @@ function wireTest(testBtn, testResult) {
 }
 
 function wireSave(form, save, status) {
+  // 保存按钮在操作条上，被它提交的表单却藏在 talk 面板里：地址非法时浏览器聚焦不到隐藏控件，
+  // 提交会被静默拦下。这里接住 invalid：先把 talk 切出来、把原因写进可见的 #status，再聚焦非法字段。
+  let reportingInvalid = false;
+  form.addEventListener(
+    'invalid',
+    (event) => {
+      event.preventDefault();
+      if (reportingInvalid) return;
+      reportingInvalid = true;
+      setTimeout(() => {
+        reportingInvalid = false;
+        const panel = byId('panel-talk');
+        if (panel && panel.hidden) selectTab('talk');
+        setStatus(status, 'AI 设置未保存：请检查标红的字段，接口地址要以 http:// 或 https:// 开头。', 'error');
+        const field = typeof form.querySelector === 'function' ? form.querySelector(':invalid') : null;
+        if (field && typeof field.focus === 'function') field.focus();
+      }, 0);
+    },
+    true,
+  );
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
@@ -292,6 +312,7 @@ function wireSave(form, save, status) {
     byId('deepseekApiKey').value = '';
     try {
       populateAi(await aiRequest('POST', input));
+      markAiDirty(false);
       setStatus(status, '已保存到本机。', 'ok');
     } catch (error) {
       setStatus(status, error && error.message ? error.message : String(error), 'error');
@@ -308,6 +329,11 @@ function wireAiPanel() {
   wireDeepseekKeyDelete(status);
   wireTest(byId('test-btn'), byId('test-result'));
   wireBalanceQuery();
+  // AI 表单是静态 HTML，不在 widgets 的 markPetDirty 路径里：手填任何一格都要点亮 AI 组的徽标。
+  for (const id of ['baseUrl', 'model', 'apiKey', 'deepseekApiKey']) {
+    const input = byId(id);
+    if (input) input.addEventListener('input', () => markAiDirty(true));
+  }
   wireSave(byId('settings'), byId('save'), status);
 }
 `;

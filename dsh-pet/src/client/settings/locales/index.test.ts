@@ -51,4 +51,13 @@ describe('设置页字典', () => {
       }
     }
   });
+
+  test('操作条：八种语言都有「保存全部」与未保存提示，中文以「保存全部」为准', () => {
+    assert.equal(zh.saveAll, '保存全部');
+    assert.equal(zh.dirtyHint, '有未保存的改动');
+    for (const [language, dict] of pairs) {
+      assert.ok(dict.saveAll.trim().length > 0, `${language} 缺少 saveAll`);
+      assert.ok(dict.dirtyHint.trim().length > 0, `${language} 缺少 dirtyHint`);
+    }
+  });
 });
