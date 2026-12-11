@@ -70,7 +70,22 @@ test('scaleSeams —— 只把「左右相邻且缩放不同」的屏算成接�
     workArea: { x: 1710, y: 30, width: 2560, height: 1329 },
     scaleFactor: 1,
   };
-  assert.deepEqual(buildDeskGeometry([left, right], 1, 'darwin').scaleSeams, [1710]);
+  assert.deepEqual(buildDeskGeometry([left, right], 1, 'darwin').scaleSeams, [], 'macOS 使用原生连续跨屏');
+  for (const platform of ['win32', 'linux']) {
+    assert.deepEqual(buildDeskGeometry([left, right], 1, platform).scaleSeams, [1710]);
+    // 对调高低缩放侧不改变非 macOS 平台的接缝几何。
+    assert.deepEqual(
+      buildDeskGeometry(
+        [
+          { ...left, scaleFactor: 1 },
+          { ...right, scaleFactor: 2 },
+        ],
+        1,
+        platform,
+      ).scaleSeams,
+      [1710],
+    );
+  }
 
   // 两屏缩放相同：窗口跨过去不会翻转 backing scale，不算接缝
   assert.deepEqual(
@@ -124,5 +139,8 @@ test('scaleSeams —— 三屏里只有异缩放那一侧是接缝', () => {
     scaleFactor: 1,
   };
   // 2×|1×|1×：只有 1710 是异缩放缝，4270 两侧同为 1× 不是
-  assert.deepEqual(buildDeskGeometry([a, b, c], 1, 'darwin').scaleSeams, [1710]);
+  assert.deepEqual(buildDeskGeometry([a, b, c], 1, 'darwin').scaleSeams, []);
+  for (const platform of ['win32', 'linux']) {
+    assert.deepEqual(buildDeskGeometry([a, b, c], 1, platform).scaleSeams, [1710]);
+  }
 });

@@ -10,9 +10,8 @@ const { HIT_BOX, STAGE_W, CANVAS_H, FEET_Y } = require('./pointer-target.js');
 /**
  * 缩放不同的显示器之间的竖直接缝（屏幕坐标 x）。
  *
- * 窗口只能有一个 backing scale：横跨两块 scaleFactor 不同的屏时，Chromium 得给整窗选一个，
- * 并在带内逐次翻转，表现为整窗瞬移（issue #403）。渲染端据此收掉面向接缝那一侧的透明余量，
- * 让窗口永不跨这条缝。
+ * 供仍需接缝规避的平台收掉面向接缝的透明余量。macOS 在 main.js 关闭 AppKit 的自动边界恢复，
+ * 允许窗口自然跨屏，不再需要这项几何规避。
  *
  * 只算竖直缝：桌面宠物按左右排布最常见，且横向余量才是窗口变宽的主因（纵向余量还要留给气泡）。
  * 两块屏必须真的左右相邻（y 区间有重叠）才算一条缝，上下叠放的左右边界不是缝。
@@ -72,8 +71,8 @@ function buildDeskGeometry(displays, primaryId, platform) {
       displays.findIndex((d) => d.id === primaryId),
     ),
     topInsetRatio: platform === 'darwin' ? (HIT_BOX.y0 + CANVAS_H - FEET_Y) / STAGE_W : 0,
-    // 异缩放相邻屏之间的竖直接缝（见 scaleSeamsOf）：渲染端据此收余量，避免窗口骑缝
-    scaleSeams: scaleSeamsOf(displays),
+    // macOS 的自动跨屏布局已在建窗前关闭；首帧与热插拔都保持完整窗口余量。
+    scaleSeams: platform === 'darwin' ? [] : scaleSeamsOf(displays),
   };
 }
 
