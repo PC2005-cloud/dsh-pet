@@ -37,6 +37,8 @@ const browserGlobals = {
   // 语音输入：shared/hear 在渲染端开 16kHz 采集上下文（经 shared-core.js 进 bundle）
   AudioContext: 'readonly',
   Image: 'readonly',
+  // 笔记面板：菜单锚点判断用 `target instanceof Node`（经 shared-core.js 进 bundle）
+  Node: 'readonly',
   getComputedStyle: 'readonly',
   requestAnimationFrame: 'readonly',
   cancelAnimationFrame: 'readonly',

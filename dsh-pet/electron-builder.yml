@@ -75,7 +75,7 @@ linux:
 mac:
   category: public.app-category.entertainment
   # 临时签名不能开加固运行时：Electron 自带的 framework 团队 ID 对不上，启动会被系统杀掉。
-  identity: "-"
+  identity: '-'
   hardenedRuntime: false
   target:
     - dir
