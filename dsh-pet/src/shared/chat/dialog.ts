@@ -10,6 +10,7 @@ import { createChatDom } from './dom.ts';
 import { createCompositionWatch, decideEnter } from './enter.ts';
 import type { EncodedImage } from './encode.ts';
 import { chatDialogBounds, chatDialogPosition, type ChatAnchor, type ChatClampRect } from './layout.ts';
+import { historySignature, parseChatHistory } from './history.ts';
 import { sendChat, type ChatAttachment } from './send.ts';
 import { injectChatCss } from './styles.ts';
 
@@ -149,6 +150,11 @@ export interface ChatDialogOptions {
   /** 截屏实现：浏览器传 getDisplayMedia 抓帧，桌面传 preload 的 IPC 调用；缺省 = 不支持。 */
   capture?: () => Promise<EncodedImage>;
   /**
+   * 显示最近多少轮对话历史（GET /chat 的 rounds）；缺省 0 = 不显示、发送后关闭（旧行为）。
+   * 大于 0 时弹窗上方渲染历史列表并每 2 秒刷新，发送成功后不关闭、原地刷新。
+   */
+  history?: number;
+  /**
    * 识别地址；缺省按 `baseUrl` 去掉尾部 `/chat` 推导（两端传进来的都是 `.../chat`）。
    * 给了也用不上时（环境不能录音）按钮不出现，见 createChatDom。
    */
@@ -165,7 +171,15 @@ export function mountChatDialog(opts: ChatDialogOptions): ChatDialogMount {
   const baseUrl = opts.baseUrl ?? ROUTE_PATH + '/chat';
   // `surface` 必填（宿主校验）；这个 URL 只用于 POST 发送——GET 读记忆那条路不需要它
   const withPet = baseUrl + '?pet=' + encodeURIComponent(petId) + '&surface=' + surface;
-  const dom = createChatDom({ capture: opts.capture, hearUrl: opts.hearUrl ?? hearUrlOf(baseUrl) });
+  const historyRounds =
+    typeof opts.history === 'number' && Number.isFinite(opts.history)
+      ? Math.min(Math.max(Math.floor(opts.history), 0), 200)
+      : 0;
+  const dom = createChatDom({
+    capture: opts.capture,
+    hearUrl: opts.hearUrl ?? hearUrlOf(baseUrl),
+    history: historyRounds > 0,
+  });
   const { root, input, err } = dom;
 
   let bounds: ChatClampRect;
@@ -191,10 +205,13 @@ export function mountChatDialog(opts: ChatDialogOptions): ChatDialogMount {
   const observer = new ResizeObserver(place);
 
   let closed = false;
+  let historyTimer = 0;
+  let historySig = '';
   let unbindDismiss = (): void => {};
   const close = (): void => {
     if (closed) return;
     closed = true;
+    window.clearInterval(historyTimer);
     observer.disconnect();
     window.removeEventListener('resize', refreshLayout);
     unbindDismiss();
@@ -204,14 +221,55 @@ export function mountChatDialog(opts: ChatDialogOptions): ChatDialogMount {
     if (onClose) onClose();
   };
   unbindDismiss = bindDismiss(root, () => closed, close);
+  /** 历史地址：GET 不需要 surface（与宿主的读记忆口径一致）。 */
+  const historyUrl =
+    historyRounds > 0 ? baseUrl + '?pet=' + encodeURIComponent(petId) + '&rounds=' + historyRounds : '';
+  const refreshHistory = (): void => {
+    if (closed || historyUrl === '') return;
+    void fetch(historyUrl, { signal: AbortSignal.timeout(10_000) })
+      .then((res) => res.json())
+      .then((body: unknown) => {
+        if (closed) return;
+        const messages = parseChatHistory(body);
+        const sig = historySignature(messages);
+        if (sig === historySig) return;
+        historySig = sig;
+        const list = dom.historyList;
+        list.replaceChildren();
+        for (const m of messages) {
+          const line = document.createElement('div');
+          line.className = 'dsh-pet-chat-msg';
+          line.dataset.role = m.role;
+          line.textContent = m.content;
+          list.appendChild(line);
+        }
+        list.dataset.on = messages.length > 0 ? '1' : '0';
+        list.scrollTop = list.scrollHeight;
+      })
+      .catch(() => undefined);
+  };
+  if (historyUrl !== '') {
+    refreshHistory();
+    historyTimer = window.setInterval(refreshHistory, 2000);
+  }
   bindSend({
     input,
     err,
     url: withPet,
     isClosed: () => closed,
     onOk: () => {
-      close();
-      if (onSent) onSent();
+      if (historyRounds > 0) {
+        // 保留弹窗：清掉刚发出的输入与附图，列表里会立刻出现这一轮
+        input.value = '';
+        dom.clearAttach();
+        dom.resizeInput();
+        historySig = '';
+        refreshHistory();
+        if (onSent) onSent();
+      } else {
+        close();
+        if (onSent) onSent();
+      }
     },
     attachment: () => dom.getAttachment(),
     isEncoding: () => dom.isEncoding(),

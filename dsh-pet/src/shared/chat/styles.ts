@@ -24,14 +24,14 @@ export const CHAT_CSS = [
   // 滚动条：根容器（弹窗位置溢出）与输入框（超过 220px）都会滚。Chromium 系走 ::-webkit-scrollbar，
   // Firefox 走 scrollbar-width/scrollbar-color；thumb 用 border + background-clip 内缩留白，
   // 与右键菜单同一套观感，避免桌面端露出原生黑白滚动条。
-  '.dsh-pet-chat,.dsh-pet-chat-input{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.22) transparent}',
-  '.dsh-pet-chat::-webkit-scrollbar,.dsh-pet-chat-input::-webkit-scrollbar{width:8px;height:8px}',
-  '.dsh-pet-chat::-webkit-scrollbar-track,.dsh-pet-chat-input::-webkit-scrollbar-track{background:transparent}',
-  '.dsh-pet-chat::-webkit-scrollbar-thumb,.dsh-pet-chat-input::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border-radius:4px;',
+  '.dsh-pet-chat,.dsh-pet-chat-input,.dsh-pet-chat-history{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.22) transparent}',
+  '.dsh-pet-chat::-webkit-scrollbar,.dsh-pet-chat-input::-webkit-scrollbar,.dsh-pet-chat-history::-webkit-scrollbar{width:8px;height:8px}',
+  '.dsh-pet-chat::-webkit-scrollbar-track,.dsh-pet-chat-input::-webkit-scrollbar-track,.dsh-pet-chat-history::-webkit-scrollbar-track{background:transparent}',
+  '.dsh-pet-chat::-webkit-scrollbar-thumb,.dsh-pet-chat-input::-webkit-scrollbar-thumb,.dsh-pet-chat-history::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border-radius:4px;',
   'border:2px solid transparent;background-clip:content-box}',
-  '.dsh-pet-chat::-webkit-scrollbar-thumb:hover,.dsh-pet-chat-input::-webkit-scrollbar-thumb:hover{background:rgba(43,99,255,.4);',
+  '.dsh-pet-chat::-webkit-scrollbar-thumb:hover,.dsh-pet-chat-input::-webkit-scrollbar-thumb:hover,.dsh-pet-chat-history::-webkit-scrollbar-thumb:hover{background:rgba(43,99,255,.4);',
   'border:2px solid transparent;background-clip:content-box}',
-  '.dsh-pet-chat::-webkit-scrollbar-corner,.dsh-pet-chat-input::-webkit-scrollbar-corner{background:transparent}',
+  '.dsh-pet-chat::-webkit-scrollbar-corner,.dsh-pet-chat-input::-webkit-scrollbar-corner,.dsh-pet-chat-history::-webkit-scrollbar-corner{background:transparent}',
   '.dsh-pet-chat-input{display:block;width:100%;border:none;outline:none;background:transparent;',
   'padding:8px 11px 9px;font-size:14px;line-height:1.45;color:#2b2b2b;font-family:inherit;',
   `resize:none;flex:0 1 auto;min-height:${CHAT_INPUT_MIN_H}px;max-height:220px;overflow-x:hidden;overflow-y:auto;`,
@@ -60,12 +60,21 @@ export const CHAT_CSS = [
   '.dsh-pet-chat-attach-x{border:none;background:transparent;color:rgba(43,43,43,.45);cursor:pointer;',
   'font-size:12px;line-height:1;padding:2px 3px;border-radius:4px}',
   '.dsh-pet-chat-attach-x:hover{background:rgba(0,0,0,.08);color:rgba(43,43,43,.85)}',
+  // 历史消息：放在输入框上方的滚动区；有消息才显示（data-on="1"）。
+  '.dsh-pet-chat-history{display:none;flex-shrink:0;max-height:260px;overflow-y:auto;padding:8px 10px;',
+  'border-bottom:1px solid rgba(0,0,0,.08);font-size:13px;line-height:1.45;user-select:text;gap:6px}',
+  '.dsh-pet-chat-history[data-on="1"]{display:flex;flex-direction:column}',
+  '.dsh-pet-chat-msg{max-width:86%;padding:5px 8px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}',
+  '.dsh-pet-chat-msg[data-role="user"]{align-self:flex-end;background:rgba(43,99,255,.12)}',
+  '.dsh-pet-chat-msg[data-role="assistant"]{align-self:flex-start;background:rgba(0,0,0,.06)}',
   '.dsh-pet-chat-hint{display:none;color:rgba(43,43,43,.55);font-size:12px;padding:0 12px 8px}',
   '.dsh-pet-chat-err,.dsh-pet-chat-limit{color:#d94f3d;font-size:12px;padding:0 12px 8px;white-space:pre-wrap;overflow-wrap:anywhere}',
 ].join('');
 
 /** 输入框宽度自适应参数：初始小宽，随文本增宽，封顶后折行增高。 */
 export const CHAT_MIN_W = 160;
+/** 带历史记录的对话窗最小宽度：要放得下一行像样的对话气泡。 */
+export const CHAT_HISTORY_MIN_W = 240;
 export const CHAT_MAX_W = 340;
 /** 输入框水平 padding 补偿（11×2） */
 export const CHAT_H_PAD = 22;
