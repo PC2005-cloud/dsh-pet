@@ -339,6 +339,7 @@ Object.assign(PetSprite.prototype, {
       petId: this.pet.id,
       baseUrl: BASE + '/chat',
       surface: 'desktop',
+      history: 20, // 桌面端对话窗常驻显示最近 20 轮记录，发送后不关闭
       getAnchor: () => {
         const hit = this.hit.getBoundingClientRect();
         return { x: Math.max(4, hit.right + 6), y: Math.max(4, hit.top + 6) };

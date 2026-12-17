@@ -9,7 +9,7 @@ import { IMAGE_ACCEPT, firstImageFromClipboard, isImageFile } from './image-pick
 import { cameraIcon, micIcon, pictureIcon } from './icons.ts';
 import { CHAT_MESSAGE_LIMIT, isChatMessageTooLong } from './length.ts';
 import type { ChatAttachment } from './send.ts';
-import { CHAT_H_PAD, CHAT_INPUT_MIN_H, CHAT_MAX_W, CHAT_MIN_W } from './styles.ts';
+import { CHAT_H_PAD, CHAT_HISTORY_MIN_W, CHAT_INPUT_MIN_H, CHAT_MAX_W, CHAT_MIN_W } from './styles.ts';
 
 /** 提示自动收起的时间（ms）。 */
 const HINT_MS = 2200;
@@ -19,6 +19,8 @@ export interface ChatDom {
   readonly root: HTMLDivElement;
   readonly input: HTMLTextAreaElement;
   readonly err: HTMLDivElement;
+  /** 历史消息列表（放在输入框上方）；默认隐藏，由 dialog 灌入内容后点亮。 */
+  readonly historyList: HTMLDivElement;
   readonly shotBtn: HTMLButtonElement;
   /** 输入框与根宽度随文本自适应；挂到文档后调用一次，输入时自动重算。 */
   readonly resizeInput: () => void;
@@ -58,14 +60,19 @@ function iconButton(title: string, icon: SVGElement): HTMLButtonElement {
 }
 
 /** 折行后高度由内容撑开，超过 CSS 上限则在输入框内滚动。 */
-function enableAutoResize(input: HTMLTextAreaElement, root: HTMLElement, updateLimit: () => boolean): () => void {
+function enableAutoResize(
+  input: HTMLTextAreaElement,
+  root: HTMLElement,
+  updateLimit: () => boolean,
+  minWidth = CHAT_MIN_W,
+): () => void {
   let measureCtx: CanvasRenderingContext2D | null = null;
   const resize = (editing = false): void => {
     const ctx =
       measureCtx ?? (measureCtx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D);
     ctx.font = getComputedStyle(input).font; // 每次取当前计算样式（挂载前后都准）
     const textW = ctx.measureText(input.value || ' ').width;
-    const w = Math.max(CHAT_MIN_W, Math.min(Math.ceil(textW + CHAT_H_PAD), CHAT_MAX_W));
+    const w = Math.max(minWidth, Math.min(Math.ceil(textW + CHAT_H_PAD), CHAT_MAX_W));
     root.style.width = w + 'px'; // 根宽度跟随 → 夹回仍按实际宽
     const scrollTop = input.scrollTop;
     input.style.height = 'auto';
@@ -85,9 +92,14 @@ function enableAutoResize(input: HTMLTextAreaElement, root: HTMLElement, updateL
  *   （录不了时按住说话的按钮照样在，点它给一句原因）。
  * @returns 元素引用与行为（清理附件、临时提示、自适应、释放计时器）。
  */
-export function createChatDom(opts: { capture?: () => Promise<EncodedImage>; hearUrl?: string } = {}): ChatDom {
+export function createChatDom(
+  opts: { capture?: () => Promise<EncodedImage>; hearUrl?: string; history?: boolean } = {},
+): ChatDom {
   const root = document.createElement('div');
   root.className = 'dsh-pet-chat';
+
+  const historyList = document.createElement('div');
+  historyList.className = 'dsh-pet-chat-history';
 
   const input = document.createElement('textarea');
   input.className = 'dsh-pet-chat-input';
@@ -157,10 +169,15 @@ export function createChatDom(opts: { capture?: () => Promise<EncodedImage>; hea
   actions.className = 'dsh-pet-chat-actions';
   actions.append(pickBtn, shotBtn, micBtn, fileInput, attach);
 
-  root.append(input, limit, actions, hint, err);
+  root.append(historyList, input, limit, actions, hint, err);
   document.body.appendChild(root);
 
-  const resizeInput = enableAutoResize(input, root, validateLength);
+  const resizeInput = enableAutoResize(
+    input,
+    root,
+    validateLength,
+    opts.history === true ? CHAT_HISTORY_MIN_W : CHAT_MIN_W,
+  );
 
   let attachment: ChatAttachment | undefined;
   let encoding = false;
@@ -245,6 +262,7 @@ export function createChatDom(opts: { capture?: () => Promise<EncodedImage>; hea
     root,
     input,
     err,
+    historyList,
     shotBtn,
     resizeInput,
     validateLength,
