@@ -444,6 +444,43 @@ describe('saveUserConfig —— 系统托盘开关（trayEnabled）', () => {
   });
 });
 
+describe('saveUserConfig —— 全屏隐藏开关（hideOnFullscreen）', () => {
+  test('非法值整包拒绝（与其它全局布尔同口径，不静默丢用户输入）', () => {
+    assert.equal(saveUserConfig({ pets: PETS, hideOnFullscreen: 'false' }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, hideOnFullscreen: 0 }, undefined), null);
+  });
+
+  test('请求体没带 → 透传磁盘旧值（不得把用户关掉的全屏隐藏又打开）', () => {
+    const out = saveUserConfig({ pets: PETS }, { hideOnFullscreen: false }) as Record<string, unknown>;
+    assert.equal(out.hideOnFullscreen, false);
+  });
+
+  test('请求体带了 → 以请求体为准', () => {
+    const out = saveUserConfig({ pets: PETS, hideOnFullscreen: false }, { hideOnFullscreen: true }) as Record<
+      string,
+      unknown
+    >;
+    assert.equal(out.hideOnFullscreen, false);
+  });
+});
+
+describe('readAllConfig —— 全屏隐藏开关（hideOnFullscreen，只读 main）', () => {
+  test('用户层没写 → 取内置默认 true（默认开启）', () => {
+    const merged = readAllConfig(withBase({ hideOnFullscreen: true }));
+    assert.equal(merged.main.hideOnFullscreen, true);
+  });
+
+  test('用户层写了 → 取用户层的值（false 是合法值）', () => {
+    const merged = readAllConfig(withBase({ hideOnFullscreen: true }, { hideOnFullscreen: false }));
+    assert.equal(merged.main.hideOnFullscreen, false);
+  });
+
+  test('用户层写了非法值 → 告警并回退默认 true', () => {
+    const merged = readAllConfig(withBase({ hideOnFullscreen: true }, { hideOnFullscreen: 'yes' }));
+    assert.equal(merged.main.hideOnFullscreen, true);
+  });
+});
+
 describe('saveUserConfig —— 悬浮显示名字开关（nameTooltipEnabled）', () => {
   test('非法值整包拒绝（与其它全局布尔同口径）', () => {
     assert.equal(saveUserConfig({ pets: PETS, nameTooltipEnabled: 'false' }, undefined), null);

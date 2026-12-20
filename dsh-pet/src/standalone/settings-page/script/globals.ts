@@ -30,6 +30,7 @@ function globalFlagsCard() {
     toggleRow('g-chat-anim', '对话动作联动', '对话时让模型挑一个动作当场表演。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
     toggleRow('g-confine', '锁定在当前屏幕', '抛掷与自主漫游只在当前所在的这块屏幕里活动。', g.confineToScreen, (value) => setGlobal('confineToScreen', value)),
     toggleRow('g-tray', '系统托盘图标', '桌面模式常驻托盘；关掉后只能从任务栏找回。', g.trayEnabled, (value) => setGlobal('trayEnabled', value)),
+    toggleRow('g-hide-fullscreen', '全屏时隐藏', '桌面模式（目前仅 Windows）：前台窗口真正全屏时隐藏全部桌宠（普通最大化窗口不算），切回普通窗口后重新出现。', g.hideOnFullscreen, (value) => setGlobal('hideOnFullscreen', value)),
   ]);
 }
 

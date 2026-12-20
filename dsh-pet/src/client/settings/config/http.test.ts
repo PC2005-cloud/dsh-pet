@@ -258,6 +258,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'confineToScreen',
       'environmentCity',
       'font',
+      'hideOnFullscreen',
       'memory',
       'menu',
       'nameTooltipEnabled',

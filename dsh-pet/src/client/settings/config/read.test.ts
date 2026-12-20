@@ -94,6 +94,9 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     assert.equal(withFlag?.trayEnabled, false);
     const withTooltip = readMainConfig({ main: { pets: [], nameTooltipEnabled: false } });
     assert.equal(withTooltip?.nameTooltipEnabled, false, 'false 是合法值，不能当作没写');
+    assert.equal('hideOnFullscreen' in (readMainConfig({ main: { pets: [] } }) ?? {}), false);
+    const withHide = readMainConfig({ main: { pets: [], hideOnFullscreen: false } });
+    assert.equal(withHide?.hideOnFullscreen, false, 'false 是合法值，不能当作没写');
   });
 
   test('语音细分开关：布尔原样带出，缺失或非布尔不进补丁', () => {

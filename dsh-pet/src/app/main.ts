@@ -172,6 +172,8 @@ async function boot(): Promise<void> {
 
   // helper 读它决定建几个窗口；读不到时它会回落到单个默认窗口，首帧再由渲染端自校正
   process.env.DSH_PET_PETS = JSON.stringify(desktopPets());
+  // 全屏/最大化时隐藏桌宠：同进程 helper 启动时读 env；之后改配置由重建钩子刷新
+  process.env.DSH_PET_HIDE_ON_FULLSCREEN = hideOnFullscreenEnabled() ? '1' : '0';
 
   // 同进程跑 Helper：建窗、托盘、IPC、碰撞都在它内部完成（CJS，需要 require）。
   // 渲染端日志必须转出来——打包后的应用没有控制台，渲染端报错只会表现成「窗口透明」。
@@ -222,6 +224,15 @@ function desktopPets(): Array<{ id: string; size: number }> {
   } catch (error) {
     log(`读配置失败（回落单窗）：${error instanceof Error ? error.message : String(error)}`);
     return [];
+  }
+}
+
+/** 全屏/最大化时隐藏桌宠开关（main 顶层；缺省 / 读失败按默认开启处理）。 */
+function hideOnFullscreenEnabled(): boolean {
+  try {
+    return readAllConfig(configPathsFor(packageRoot, dshHomeDir(), dataRoot)).main?.hideOnFullscreen !== false;
+  } catch {
+    return true;
   }
 }
 

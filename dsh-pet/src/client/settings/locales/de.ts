@@ -168,6 +168,9 @@ export const de: Record<Key, string> = {
   trayToggle: 'System-Tray',
   trayToggleHint:
     'Zeigt im Desktop-Modus ein Tray-Symbol (Windows: Infobereich, macOS: Menüleiste). Es listet alle Pets der Konfiguration und schaltet die Anzeige um – auch für Pets, die gerade nicht auf dem Desktop sind und kein Fenster zum Rechtsklicken haben. Ohne Tray lässt sich ein Pet nur über den Browser (Einstellungsseite oder Rechtsklick auf das Web-Pet) zurück auf den Desktop holen. Windows blendet das Symbol ohnehin in die „ausgeblendeten Symbole" aus. Nur Desktop-Modus.',
+  hideOnFullscreenToggle: 'Bei Vollbild ausblenden',
+  hideOnFullscreenToggleHint:
+    'Im Desktop-Modus werden alle Desktop-Pet-Fenster ausgeblendet, solange das Vordergrundfenster wirklich im Vollbild ist (ein normal maximiertes Fenster zählt nicht, da eine automatisch ausgeblendete Taskleiste maximierte Fenster ebenfalls den ganzen Bildschirm füllen lässt), und kehren zurück, sobald ein normales Fenster oder der Desktop aktiv ist – Spiele und Vollbildvideos bleiben so frei. Desktop-Shell, Taskleiste und die Pet-Fenster selbst zählen nicht als Vollbild-Apps. Ausgeschaltet bleiben die Pets immer sichtbar. Die Erkennung wird derzeit nur im Windows-Desktop-Modus unterstützt; andere Plattformen behalten das bisherige Verhalten.',
   voiceTitle: 'Sprachausgabe',
   voiceHint:
     'Vier Schalter und eine Stimme: Jede Art von Sprachausgabe hat ihren eigenen Schalter, keiner hängt von einem anderen ab. Standardmäßig alle aus; wird beim „Speichern" in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben).',

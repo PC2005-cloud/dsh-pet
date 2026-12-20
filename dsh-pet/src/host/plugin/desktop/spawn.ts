@@ -27,7 +27,7 @@ export type DesktopSpawnInput = Pick<
   DesktopHelperDeps,
   'ctx' | 'getHandlePetRoute' | 'log' | 'reportDownload' | 'thumbUserRoot'
 > &
-  Pick<DesktopPets, 'getHasDesktopPet' | 'desktopPetList' | 'getTrayOn'>;
+  Pick<DesktopPets, 'getHasDesktopPet' | 'desktopPetList' | 'getTrayOn' | 'getHideOnFullscreen'>;
 
 /** 菜单首项去向：desktop 唤起桌面应用，standalone 打开本机 AI 设置页，web 打开 DSH 站点。 */
 export type OpenTarget = 'desktop' | 'standalone' | 'web';
@@ -50,8 +50,17 @@ export function resolveOpenTarget(siteUrl: string, desktopHost: boolean): OpenTa
  * 创建 Helper 进程的拉起与停止句柄：进程内宿主直接跳过，其余按需下载 Electron 后 spawn 并退避重试。
  */
 export function createDesktopSpawn(deps: DesktopSpawnInput) {
-  const { ctx, getHandlePetRoute, log, reportDownload, thumbUserRoot, getHasDesktopPet, desktopPetList, getTrayOn } =
-    deps;
+  const {
+    ctx,
+    getHandlePetRoute,
+    log,
+    reportDownload,
+    thumbUserRoot,
+    getHasDesktopPet,
+    desktopPetList,
+    getTrayOn,
+    getHideOnFullscreen,
+  } = deps;
 
   let desktopModeEverActive = false;
 
@@ -133,6 +142,8 @@ export function createDesktopSpawn(deps: DesktopSpawnInput) {
           DSH_PET_BRIDGE: '1',
           // 每只桌面宠物一个局部小窗口：透传宠物列表（[{id,size}]）
           DSH_PET_PETS: JSON.stringify(desktopPetList()),
+          // 全屏/最大化时隐藏桌宠开关（设置页保存后重启 Helper 重读）
+          DSH_PET_HIDE_ON_FULLSCREEN: getHideOnFullscreen() ? '1' : '0',
         },
         // bridge 协议处理器 = HTTP 路由同一份 handlePetRoute（业务逻辑唯一，两端天然一致）；
         // 形状转换在 ./bridge-response，本模块只管把请求转进去。

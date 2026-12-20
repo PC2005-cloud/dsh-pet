@@ -48,6 +48,8 @@ export interface SaveFields {
   chatAnimationEnabled: boolean;
   confineToScreen: boolean;
   trayEnabled: boolean;
+  /** 全屏/最大化时隐藏桌宠（仅桌面模式）：全局布尔，只读 main 条目。 */
+  hideOnFullscreen: boolean;
   /** 手动播报开关：手动触发的碎碎念与对话回复。 */
   voiceEnabled: boolean;
   /** 语音音色（`provider/音色` 限定 id）；缺省表示不提交这一项，服务端保留原值。 */
@@ -107,6 +109,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     chatAnimationEnabled: fields.chatAnimationEnabled,
     confineToScreen: fields.confineToScreen,
     trayEnabled: fields.trayEnabled,
+    hideOnFullscreen: fields.hideOnFullscreen,
     voiceEnabled: fields.voiceEnabled,
     voiceName: fields.voiceName,
     voiceVolume: fields.voiceVolume,

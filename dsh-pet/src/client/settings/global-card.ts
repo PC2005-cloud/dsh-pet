@@ -1,7 +1,7 @@
 /**
- * 全局开关卡：通知、前台聚焦也提醒、点击音效、悬浮显示名字、自动化任务静默、锁定在当前屏幕与系统托盘。
+ * 全局开关卡：通知、前台聚焦也提醒、点击音效、悬浮显示名字、自动化任务静默、锁定在当前屏幕、系统托盘与全屏隐藏。
  * 切换只改本地状态，随「保存」整包写入——即时写盘会重启桌面 Helper、重建全部桌面宠物窗口。
- * 标题行右侧的「恢复默认」是唯一例外：确认后立即保存，把本卡七个开关一起改回内置默认。
+ * 标题行右侧的「恢复默认」是唯一例外：确认后立即保存，把本卡八个开关一起改回内置默认。
  * 通知开关额外需要用户手势，开与关都要走外壳的同一个入口，因此卡里只回传键名与目标值。
  * @module dsh-pet/src/client/settings/global-card
  */
@@ -17,7 +17,8 @@ export type GlobalFlagKey =
   | 'nameTooltipEnabled'
   | 'automationSilent'
   | 'confineToScreen'
-  | 'trayEnabled';
+  | 'trayEnabled'
+  | 'hideOnFullscreen';
 
 /** 全局开关的当前值。 */
 export type GlobalFlags = Record<GlobalFlagKey, boolean>;
@@ -45,6 +46,7 @@ const TOGGLES: Array<{ key: GlobalFlagKey; label: string }> = [
   { key: 'automationSilent', label: 'automationSilentToggle' },
   { key: 'confineToScreen', label: 'confineToggle' },
   { key: 'trayEnabled', label: 'trayToggle' },
+  { key: 'hideOnFullscreen', label: 'hideOnFullscreenToggle' },
 ];
 
 /**

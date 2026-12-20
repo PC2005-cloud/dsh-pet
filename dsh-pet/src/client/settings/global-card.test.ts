@@ -34,6 +34,7 @@ const allOff: GlobalFlags = {
   automationSilent: false,
   confineToScreen: false,
   trayEnabled: false,
+  hideOnFullscreen: false,
 };
 
 /** 各开关的框，顺序即展示顺序。 */
@@ -47,10 +48,10 @@ describe('GlobalCard —— 全局开关卡', () => {
       onChange: () => {},
     } as never);
     const found = boxes(tree);
-    assert.equal(found.length, 7);
+    assert.equal(found.length, 8);
     assert.deepEqual(
       found.map((box) => box.props.checked),
-      [true, false, false, false, false, false, true],
+      [true, false, false, false, false, false, true, false],
     );
   });
 
@@ -74,6 +75,7 @@ describe('GlobalCard —— 全局开关卡', () => {
         'automationSilent',
         'confineToScreen',
         'trayEnabled',
+        'hideOnFullscreen',
       ],
     );
     assert.ok(

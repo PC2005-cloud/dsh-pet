@@ -169,6 +169,9 @@ export const fr: Record<Key, string> = {
   trayToggle: 'Zone de notification',
   trayToggleHint:
     "Affiche une icône dans la zone de notification (barre de menus sur macOS) dès que le mode bureau démarre. Elle liste tous les compagnons de la configuration et permet de basculer chacun entre bureau et web / aucun — y compris ceux qui ne sont pas sur le bureau et n'ont donc aucune fenêtre à cliquer droit. Une fois désactivée, ramener un compagnon sur le bureau exige d'ouvrir le navigateur (la page de configuration, ou un clic droit sur le compagnon web). Windows range déjà ces icônes dans le panneau « icônes masquées ». Mode bureau uniquement.",
+  hideOnFullscreenToggle: 'Masquer en plein écran',
+  hideOnFullscreenToggleHint:
+    "En mode bureau, masque toutes les fenêtres des compagnons tant que la fenêtre au premier plan est réellement en plein écran (une fenêtre simplement maximisée ne compte pas, car avec une barre des tâches à masquage automatique les fenêtres maximisées remplissent aussi tout l'écran), puis les réaffiche dès qu'une fenêtre normale ou le bureau redevient actif — les jeux et vidéos en plein écran restent ainsi dégagés. Le bureau système, la barre des tâches et les fenêtres des compagnons eux-mêmes ne comptent pas comme applications plein écran. Désactivez cette option pour les garder toujours visibles. La détection n'est prise en charge pour l'instant que dans le mode bureau Windows ; les autres plateformes conservent le comportement précédent.",
   voiceTitle: 'Synthèse vocale',
   voiceHint:
     "Quatre interrupteurs et une voix : chaque type de parole a son propre interrupteur, aucun ne dépend d'un autre. Tout est désactivé par défaut et écrit dans la configuration utilisateur lors de l'enregistrement (jamais immédiatement).",
