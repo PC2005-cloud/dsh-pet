@@ -49,6 +49,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     chatAnimationEnabled: true,
     confineToScreen: true,
     trayEnabled: true,
+    hideOnFullscreen: true,
     voiceEnabled: true,
     voiceVolume: 1,
     voiceWhisperEnabled: true,

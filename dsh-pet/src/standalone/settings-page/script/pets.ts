@@ -58,6 +58,7 @@ function pickGlobals(main) {
     chatAnimationEnabled: source.chatAnimationEnabled === true,
     confineToScreen: source.confineToScreen === true,
     trayEnabled: source.trayEnabled !== false,
+    hideOnFullscreen: source.hideOnFullscreen !== false,
     voiceEnabled: source.voiceEnabled === true,
     voiceName: typeof source.voiceName === 'string' && source.voiceName ? source.voiceName : DEFAULT_VOICE_ID,
     // 识别实现：独立模式只有内置几家，缺值时留空——空值不提交，服务端保留原值
@@ -160,6 +161,7 @@ function petsBody() {
     chatAnimationEnabled: state.globals.chatAnimationEnabled,
     confineToScreen: state.globals.confineToScreen,
     trayEnabled: state.globals.trayEnabled,
+    hideOnFullscreen: state.globals.hideOnFullscreen,
     voiceEnabled: state.globals.voiceEnabled,
     voiceName: state.globals.voiceName,
     voiceVolume: state.globals.voiceVolume,

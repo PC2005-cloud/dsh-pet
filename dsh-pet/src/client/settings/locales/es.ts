@@ -171,6 +171,9 @@ export const es: Record<Key, string> = {
   trayToggle: 'Bandeja del sistema',
   trayToggleHint:
     'Muestra un icono en la bandeja (área de notificaciones en Windows, barra de menús en macOS) cuando el modo escritorio está activo. Lista todas las mascotas de la configuración y alterna cada una entre escritorio y web/ninguno, incluidas las que ahora no están en el escritorio y no tienen ventana donde hacer clic derecho. Con esto desactivado, para devolver una mascota al escritorio hay que abrir el navegador (la página de configuración o el clic derecho sobre la mascota web). Windows ya oculta los iconos de terceros en «iconos ocultos». Solo afecta al modo escritorio.',
+  hideOnFullscreenToggle: 'Ocultar en pantalla completa',
+  hideOnFullscreenToggleHint:
+    'En modo escritorio, oculta todas las ventanas de mascotas mientras la ventana en primer plano está realmente a pantalla completa (una ventana maximizada normal no cuenta, porque con la barra de tareas autoocultable las ventanas maximizadas también llenan toda la pantalla), y las recupera al volver a una ventana normal o al escritorio, para no molestar en juegos y vídeos a pantalla completa. El escritorio del sistema, la barra de tareas y las propias ventanas de las mascotas no cuentan como apps a pantalla completa. Desactívalo para mantenerlas siempre visibles. La detección solo funciona por ahora en el modo escritorio de Windows; otras plataformas mantienen el comportamiento anterior.',
   voiceTitle: 'Voz',
   voiceHint:
     'Cuatro interruptores y una voz: cada tipo de locución tiene su propio interruptor y ninguno depende de otro. Todo desactivado por defecto; se escribe en la configuración del usuario al "Guardar" (nunca al instante).',

@@ -55,6 +55,8 @@ const {
 } = require('./topmost-watchdog.js');
 // 任务栏看门狗：Windows 上 skipTaskbar 只是一次性 DeleteTab，shell 重建任务栏后按钮复现（见 taskbar-watchdog.js）
 const { taskbarWatchdogEnabledFromEnv } = require('./taskbar-watchdog.js');
+// 全屏隐藏：前台窗口真正全屏时隐藏宠物窗口（普通最大化窗口不算），恢复普通窗口后重新显示（见 fullscreen-watch.js）
+const { createFullscreenWatcher, hideOnFullscreenEnabledFromEnv } = require('./fullscreen-watch.js');
 // 宿主存活判定：宿主退出 → 管道断开 → 自己退，绝不弹框、绝不留僵尸
 const { HOST_POLL_MS, hostIsGone, isBrokenPipeError, parseHostPid } = require('./host-liveness.js');
 // 全局 DPI 线性化的纯判定与换算（平台例外见该文件头）
@@ -108,11 +110,14 @@ const DPI_MARK = 'dsh-pet-primary-scale:';
 let hostGone = false;
 /** 销毁托盘图标的唯一入口；建托盘之前是空函数（管道守卫可能早于托盘就绪就触发退出）。 */
 let destroyTrayIcon = () => {};
+/** 停掉全屏隐藏探测器的唯一入口；未启动前是空函数（与托盘占位同因）。 */
+let stopFullscreenWatch = () => {};
 /** 宿主没了 → 立刻退出。这里不能再打日志：管道已断，写只会再踩同一个错误。 */
 function exitForDeadHost() {
   if (hostGone) return;
   hostGone = true;
   // app.exit() 跳过 before-quit：不在这里显式删图标，通知区就会留一个「鼠标划过才消失」的幽灵
+  stopFullscreenWatch();
   destroyTrayIcon();
   app.exit(0); // 宿主消失是"环境要求我退"，不是自身崩溃，退出码 0
 }
@@ -274,6 +279,52 @@ const tray = createTray({
 // tray.destroy() 自身已判空、兜错并置 null，这里只补「tray 还没建好」的空函数占位。
 destroyTrayIcon = tray.destroy;
 
+/** 当前运行中的全屏隐藏探测器；null = 开关关闭、平台不支持或启动失败。 */
+let fullscreenWatch = null;
+/** 最近一次应用给窗口的隐藏状态：用于日志只在翻转时打，初始 state 0 不刷一行假「恢复」 */
+let hiddenByFullscreen = false;
+
+/** 应用一次全屏隐藏状态（幂等）：隐藏/恢复交给 windows 模块，日志只在翻转时打。 */
+function setFullscreenHidden(hidden) {
+  const next = hidden === true;
+  if (hiddenByFullscreen === next) return;
+  hiddenByFullscreen = next;
+  petWindows.setHiddenForFullscreen(next);
+  console.error(
+    '[dsh-pet-desktop-helper] foreground ' +
+      (next ? 'fullscreen/maximized: hide desktop pet' : 'restored: show desktop pet'),
+  );
+}
+
+/**
+ * 按当前环境变量同步全屏隐藏探测器：宿主读配置后注入 DSH_PET_HIDE_ON_FULLSCREEN。
+ * 同进程应用模式改配置不会重启进程，所以重建钩子也要再调一次（关 → 停探测并放出来；开 → 起探测）。
+ * 双进程模式由宿主改配置后重启 helper，启动时调一次即可。
+ */
+function syncFullscreenWatch() {
+  if (!hideOnFullscreenEnabledFromEnv(process.env.DSH_PET_HIDE_ON_FULLSCREEN)) {
+    stopFullscreenWatch();
+    setFullscreenHidden(false);
+    return;
+  }
+  if (fullscreenWatch) return;
+  const watcher = createFullscreenWatcher({
+    platform: process.platform,
+    onChange: setFullscreenHidden,
+    log: (message) => console.error('[dsh-pet-desktop-helper] ' + message),
+  });
+  if (!watcher.supported || !watcher.start()) return;
+  fullscreenWatch = watcher;
+}
+stopFullscreenWatch = () => {
+  if (!fullscreenWatch) return;
+  fullscreenWatch.stop();
+  fullscreenWatch = null;
+};
+// 建窗前就拉起（PowerShell Add-Type 编译约 1~2s）：若启动时前台已是真正全屏，窗口建出来就保持隐藏，
+// 少一次「闪一下再消失」。探测进程不碰任何 Electron API，模块顶层启动是安全的。
+if (!DPI_PROBE) syncFullscreenWatch();
+
 /**
  * 应用模式的重建钩子：同进程里没有「重启 helper 进程」这条路，宿主改完显示位置会调它——
  * 关窗 → 按新的 DSH_PET_PETS 重建 → 刷新托盘勾选。
@@ -282,6 +333,7 @@ destroyTrayIcon = tray.destroy;
 if (process.env.DSH_PET_IN_PROCESS === '1') {
   globalThis.__dshPetRebuildUi = async () => {
     petWindows.closeAll();
+    syncFullscreenWatch();
     petWindows.create();
     await tray.refresh();
   };
@@ -356,6 +408,7 @@ app.whenReady().then(() => {
 // 三条退出路径都要覆盖：① 用户/宿主请退走这里的 before-quit；② 宿主已死走 exitForDeadHost（app.exit
 // 跳过 before-quit，那里单独销毁）；③ 宿主改 display/保存配置则是先 POST /quit 请本进程自己退。
 app.on('before-quit', () => {
+  stopFullscreenWatch();
   petWindows.stopTaskbarWatchdog();
   destroyTrayIcon();
 });

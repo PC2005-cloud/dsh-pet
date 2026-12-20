@@ -69,6 +69,8 @@ function createWindows({
   const petStates = new Map();
   /** 冒烟期间暂停兜底泵：它按真实光标翻转，会干扰冒烟对渲染端通道的断言 */
   let pointerFallbackPaused = false;
+  /** 前台全屏隐藏状态：由 fullscreen-watch 驱动，隐藏期间新建的窗口也不直接显示 */
+  let hiddenForFullscreen = false;
   /** X 服务端不支持 SHAPE 扩展或连接不可用时置真，回退原生穿透逻辑 */
   let linuxShapeDisabled = false;
 
@@ -149,6 +151,24 @@ function createWindows({
       return;
     }
     win.setIgnoreMouseEvents(ignore, { forward: true });
+  }
+
+  /**
+   * 前台窗口真正全屏时隐藏全部宠物窗口，恢复普通窗口后重新显示（普通最大化窗口不算全屏）。
+   *
+   * 状态存在这里而不是只对当时窗口调 hide：重建窗口（改显示位置/缩放自查/重载配置）时
+   * 新窗口必须继承当前隐藏状态，否则全屏游戏里重建一次桌宠就会重新冒出来。
+   * 恢复用 showInactive，不抢当前应用焦点。
+   */
+  function setHiddenForFullscreen(hidden) {
+    const next = !!hidden;
+    if (hiddenForFullscreen === next) return;
+    hiddenForFullscreen = next;
+    for (const win of windows.values()) {
+      if (!win || win.isDestroyed()) continue;
+      if (next) win.hide();
+      else win.showInactive();
+    }
   }
 
   /** 桌面几何：逐屏工作区、外接矩形、主屏下标；边界判定必须走 areas 的并集而不是 hull。 */
@@ -346,12 +366,12 @@ function createWindows({
     }
     win.once('ready-to-show', () => {
       keepOffTaskbar(win);
-      win.showInactive();
+      if (!hiddenForFullscreen) win.showInactive();
     });
     // 兜底显示：paintWhenInitiallyHidden:false 时可能不产出首帧，ready-to-show 永不触发
     win.webContents.once('did-finish-load', () => {
       setTimeout(() => {
-        if (!win.isDestroyed() && !win.isVisible()) win.showInactive();
+        if (!hiddenForFullscreen && !win.isDestroyed() && !win.isVisible()) win.showInactive();
       }, 400);
     });
     const stopPointerFallback = startPointerFallback(win);
@@ -441,6 +461,7 @@ function createWindows({
     closeAll: closeAllPetWindows,
     geometry: deskGeometry,
     setWindowIgnore,
+    setHiddenForFullscreen,
     syncWindowShape,
     updatePetState,
     broadcastPetStates,

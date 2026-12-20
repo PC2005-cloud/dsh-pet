@@ -232,6 +232,8 @@ export function makePetConfigSection(
     const [confineScreen, setConfineScreen] = useState(false);
     // 系统托盘开关（全局）：随「保存」一起提交；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
     const [trayEnabled, setTrayEnabled] = useState(true);
+    // 全屏/最大化时隐藏桌宠（全局，仅桌面模式）：初值 true 是内置默认，加载后由成品值覆盖。
+    const [hideOnFullscreen, setHideOnFullscreen] = useState(true);
     // 语音播报开关与音色（全局默认）：随「保存」整包写入；音色初值留空，加载后由成品值覆盖。
     const [voiceEnabled, setVoiceEnabled] = useState(false);
     // 不在前端写默认音色：空串表示「还没拿到成品值」，保存时这一项不提交，免得用本地猜的 id 覆盖配置
@@ -300,6 +302,7 @@ export function makePetConfigSection(
         if (patch.chatAnimationEnabled !== undefined) setChatAnimation(patch.chatAnimationEnabled);
         if (patch.confineToScreen !== undefined) setConfineScreen(patch.confineToScreen);
         if (patch.trayEnabled !== undefined) setTrayEnabled(patch.trayEnabled);
+        if (patch.hideOnFullscreen !== undefined) setHideOnFullscreen(patch.hideOnFullscreen);
         if (patch.voiceEnabled !== undefined) setVoiceEnabled(patch.voiceEnabled);
         if (patch.voiceName !== undefined) setVoiceName(patch.voiceName);
         if (patch.voiceVolume !== undefined) setVoiceVolume(patch.voiceVolume);
@@ -377,6 +380,7 @@ export function makePetConfigSection(
       automationSilent,
       confineToScreen: confineScreen,
       trayEnabled,
+      hideOnFullscreen,
     };
     const chatFlags: ChatFlagValues = {
       whisperImageEnabled: whisperImage,
@@ -384,7 +388,7 @@ export function makePetConfigSection(
       chatAnimationEnabled: chatAnimation,
     };
 
-    // 通知开关要借用户手势申请权限，其余七个是纯 setState；统一成「键名 → setter」的查表，避免长 switch。
+    // 通知开关要借用户手势申请权限，其余八个是纯 setState；统一成「键名 → setter」的查表，避免长 switch。
     // 两束开关共用这张表：键名到 setter 的映射只写一遍，卡片只管回传键名。
     const flagSetters: Record<GlobalFlagKey | ChatFlagKey, (value: boolean) => void> = {
       notificationsEnabled: (value) => void toggleNotify(value),
@@ -394,6 +398,7 @@ export function makePetConfigSection(
       automationSilent: setAutomationSilent,
       confineToScreen: setConfineScreen,
       trayEnabled: setTrayEnabled,
+      hideOnFullscreen: setHideOnFullscreen,
       whisperImageEnabled: setWhisperImage,
       chatImageEnabled: setChatImage,
       chatAnimationEnabled: setChatAnimation,
@@ -434,6 +439,7 @@ export function makePetConfigSection(
         chatAnimationEnabled: chatAnimation,
         confineToScreen: confineScreen,
         trayEnabled,
+        hideOnFullscreen,
         voiceEnabled,
         // 空串 = 还没加载到成品值：不提交，免得用一个本地猜的音色覆盖配置
         ...(voiceName === '' ? {} : { voiceName }),
@@ -495,7 +501,7 @@ export function makePetConfigSection(
       apply?.();
     };
 
-    // 全局开关卡：七个开关与配置字段同名。
+    // 全局开关卡：八个开关与配置字段同名。
     const resetGlobal = (next: GlobalFlags): void => {
       resetCard(() => {
         setNotifyEnabled(next.notificationsEnabled);
@@ -505,6 +511,7 @@ export function makePetConfigSection(
         setAutomationSilent(next.automationSilent);
         setConfineScreen(next.confineToScreen);
         setTrayEnabled(next.trayEnabled);
+        setHideOnFullscreen(next.hideOnFullscreen);
       }, next);
     };
 
@@ -606,6 +613,7 @@ export function makePetConfigSection(
             automationSilent: defaults.automationSilent ?? globalFlags.automationSilent,
             confineToScreen: defaults.confineToScreen ?? globalFlags.confineToScreen,
             trayEnabled: defaults.trayEnabled ?? globalFlags.trayEnabled,
+            hideOnFullscreen: defaults.hideOnFullscreen ?? globalFlags.hideOnFullscreen,
           };
     const defaultsVoice: VoiceCardDefaults | null =
       defaults === null

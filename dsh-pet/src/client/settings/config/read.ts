@@ -37,6 +37,8 @@ export interface MainConfigPatch {
   /** 笔记面板的整体缩放倍率（1 = 标准）；缺省表示这次响应里没有可信值。 */
   notePanelScale?: number;
   trayEnabled?: boolean;
+  /** 全屏/最大化时隐藏桌宠（仅桌面模式）；缺省表示这次响应里没有可信值。 */
+  hideOnFullscreen?: boolean;
   /** 手动播报开关：手动触发的碎碎念与对话回复；缺省表示这次响应里没有可信值。 */
   voiceEnabled?: boolean;
   /** 语音音色（`provider/音色` 限定 id；宿主只验形态，客户端原样展示）。 */
@@ -128,6 +130,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (typeof main.chatAnimationEnabled === 'boolean') patch.chatAnimationEnabled = main.chatAnimationEnabled;
   if (typeof main.confineToScreen === 'boolean') patch.confineToScreen = main.confineToScreen;
   if (typeof main.trayEnabled === 'boolean') patch.trayEnabled = main.trayEnabled;
+  if (typeof main.hideOnFullscreen === 'boolean') patch.hideOnFullscreen = main.hideOnFullscreen;
   if (typeof main.voiceEnabled === 'boolean') patch.voiceEnabled = main.voiceEnabled;
   if (typeof main.voiceName === 'string') patch.voiceName = main.voiceName;
   if (typeof main.voiceWhisperEnabled === 'boolean') patch.voiceWhisperEnabled = main.voiceWhisperEnabled;

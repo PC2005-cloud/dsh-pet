@@ -168,6 +168,9 @@ export const pt: Record<Key, string> = {
   trayToggle: 'Bandeja do sistema',
   trayToggleHint:
     'Mostra um ícone na área de notificação (barra de menus no macOS) quando o modo desktop inicia. Ele lista todos os pets da configuração e alterna a exibição de cada um — inclusive os que estão fora do desktop agora e não têm janela para clicar com o botão direito. Sem ele, para trazer um pet de volta ao desktop é preciso abrir o navegador (a página de configuração, ou clicar com o botão direito no pet na web). O Windows já esconde ícones de terceiros na gaveta "ícones ocultos". Só afeta o modo desktop.',
+  hideOnFullscreenToggle: 'Ocultar em tela cheia',
+  hideOnFullscreenToggleHint:
+    'No modo desktop, oculta todas as janelas dos pets enquanto a janela em primeiro plano estiver realmente em tela cheia (uma janela maximizada normal não conta, pois com a barra de tarefas auto-ocultável as janelas maximizadas também preenchem a tela inteira), e as mostra de novo ao voltar a uma janela normal ou à área de trabalho — assim jogos e vídeos em tela cheia não são atrapalhados. A área de trabalho do sistema, a barra de tarefas e as janelas dos próprios pets não contam como apps em tela cheia. Desligue para mantê-los sempre visíveis. A detecção é suportada por enquanto só no modo desktop do Windows; outras plataformas mantêm o comportamento anterior.',
   voiceTitle: 'Voz',
   voiceHint:
     'Quatro interruptores e uma voz: cada tipo de fala tem o próprio interruptor e nenhum depende de outro. Tudo desligado por padrão; gravado na configuração do usuário ao "Salvar" (nunca na hora).',

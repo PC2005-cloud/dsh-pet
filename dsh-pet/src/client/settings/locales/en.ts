@@ -166,6 +166,9 @@ export const en: Record<Key, string> = {
   trayToggle: 'System tray',
   trayToggleHint:
     'Shows a tray icon (notification area on Windows, menu bar on macOS) once desktop mode is running. It lists every pet in the config and toggles each one between desktop and web/none — including pets that are currently off the desktop and therefore have no window to right-click. With it off, bringing a pet back to the desktop requires opening the browser (the settings page, or right-clicking a web pet there). Windows already folds third-party icons into the "hidden icons" overflow. Desktop mode only.',
+  hideOnFullscreenToggle: 'Hide on fullscreen',
+  hideOnFullscreenToggleHint:
+    'In desktop mode, hides all desktop pet windows while the foreground window is truly fullscreen (a normally maximized window does not count, since an auto-hide taskbar lets maximized windows fill the whole screen), and brings them back when a normal window or the desktop is active — so games and full-screen videos stay unobstructed. The desktop shell, taskbar and the pets own windows do not count as fullscreen apps. Turn this off to keep them visible at all times. Detection is currently supported on Windows desktop mode only; other platforms keep the old always-visible behavior.',
   voiceTitle: 'Voice',
   voiceHint:
     'Four switches plus a voice: each kind of speech has its own switch and none of them depends on another. All off by default; written to the user config on "Save" (never written immediately).',

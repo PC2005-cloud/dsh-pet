@@ -57,6 +57,15 @@ export function createDesktopPets(deps: DesktopPetsInput) {
     }
   };
 
+  /** 全屏/最大化时隐藏桌宠开关的当前值；缺键与读失败按默认开启处理（与内置默认一致）。 */
+  const getHideOnFullscreen = (): boolean => {
+    try {
+      return readAllConfig(configPaths).main?.hideOnFullscreen !== false;
+    } catch {
+      return true;
+    }
+  };
+
   /** 参与桌面窗的宠物（给 helper 的启动参数）；读失败返回空列表。 */
   const desktopPetList = (): Array<{ id: string; size: number }> => {
     try {
@@ -73,10 +82,11 @@ export function createDesktopPets(deps: DesktopPetsInput) {
     try {
       const { pets, desktopPets } = readDecision(configPaths);
       const trayOn = readAllConfig(configPaths).main?.trayEnabled !== false;
+      const hideOnFullscreen = readAllConfig(configPaths).main?.hideOnFullscreen !== false;
       log.info(
         `[dsh-pet] 桌面判定：pets=${pets.length}，桌面可见=${desktopPets.length}` +
           `（${desktopPets.map((pet) => String(pet.id)).join(',') || '无'}）→` +
-          ` hasDesktopPet=${desktopPets.length > 0} tray=${trayOn}`,
+          ` hasDesktopPet=${desktopPets.length > 0} tray=${trayOn} hideOnFullscreen=${hideOnFullscreen}`,
       );
     } catch (e) {
       log.warn(`[dsh-pet] 宠物配置非法，桌面模式已跳过：${e instanceof Error ? e.message : String(e)}`);
@@ -86,7 +96,7 @@ export function createDesktopPets(deps: DesktopPetsInput) {
   // 装配时先打一行，便于对照「这次进程起来时判定成了什么」。
   logDesktopDecision();
 
-  return { getHasDesktopPet, getTrayOn, desktopPetList, logDesktopDecision };
+  return { getHasDesktopPet, getTrayOn, getHideOnFullscreen, desktopPetList, logDesktopDecision };
 }
 
 /** DesktopPets的产出。 */
