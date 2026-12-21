@@ -124,11 +124,14 @@ function harness(extra: Partial<DragCard> = {}) {
   const el = fakeEl();
   const stage = fakeEl();
   let box: { x: number; y: number } | null = { x: 400, y: 300 };
+  const { currentAnim: initialAnim = 'idle1', ...rest } = extra;
+  let currentAnim = initialAnim;
   const calls = {
     stopFlight: 0,
     stopAutonomy: 0,
     releaseLock: 0,
     plays: [] as string[],
+    once: [] as boolean[],
     flights: [] as Array<{ px: number; py: number; vx: number; vy: number }>,
     places: [] as Array<{ x: number; y: number }>,
     clicks: 0,
@@ -147,8 +150,10 @@ function harness(extra: Partial<DragCard> = {}) {
     impactAnims: ['impact1'],
     impactEnabled: true,
     idleAnims: ['idle1'],
-    currentAnim: 'idle1',
-    setOnce: () => {},
+    get currentAnim() {
+      return currentAnim;
+    },
+    setOnce: (on) => calls.once.push(on),
     playAnim: (name) => calls.plays.push(name),
     bumpSeq: () => {
       calls.seqs++;
@@ -181,7 +186,7 @@ function harness(extra: Partial<DragCard> = {}) {
       box = next;
     },
     commitPlace: (point) => calls.places.push(point),
-    ...extra,
+    ...rest,
   };
   return {
     drag: createDrag(() => card),
@@ -190,6 +195,9 @@ function harness(extra: Partial<DragCard> = {}) {
     calls,
     setBox: (next: { x: number; y: number }) => {
       box = next;
+    },
+    setCurrentAnim: (name: string) => {
+      currentAnim = name;
     },
   };
 }
@@ -530,6 +538,291 @@ describe('createDrag —— 撞击', () => {
       const empty = harness({ impactAnims: [] });
       empty.drag.playImpact(IMPACT_ANIM_MIN_SPEED + 500);
       assert.deepEqual(empty.calls.plays, [], '池子为空时不应播');
+    } finally {
+      frames.restore();
+    }
+  });
+});
+
+describe('createDrag —— 握持判定、抓握开场与坠落链', () => {
+  const chain = {
+    dragIntroAnims: ['reach1'],
+    dragReleaseAnims: ['release1'],
+    dragFallAnims: ['fall1'],
+  };
+  const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+  test('超过阈值：直接回退旧循环（无 dragIntro 时悬空循环，once=false）', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness();
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      assert.deepEqual(calls.plays, ['drag1']);
+      assert.deepEqual(calls.once, [false]);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('坠落链启用：握持未满 1.2s 不触发开场，快速拖拽松手仍然甩抛', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness({ ...chain, grabDelayMs: 1000 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 600, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 700, 350));
+      frames.advance(20);
+      drag.onPointerMove(pointer(el, 800, 350));
+      drag.onPointerUp(pointer(el, 800, 350));
+      assert.deepEqual(calls.plays, ['idle1'], '未触发抓取开场，只恢复待机');
+      assert.equal(calls.places.length, 0);
+      assert.equal(calls.flights.length, 1, '快速松手仍可甩抛');
+      assert.ok(calls.flights[0]!.vx > 0, `应向右飞：${calls.flights[0]!.vx}`);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('坠落链启用：握持未满 1.2s 慢慢松手仍然原地放下', () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness({ ...chain, grabDelayMs: 1000 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      frames.advance(50);
+      drag.onPointerMove(pointer(el, 540, 350));
+      frames.advance(50);
+      drag.onPointerMove(pointer(el, 560, 350));
+      frames.advance(400);
+      drag.onPointerUp(pointer(el, 560, 350));
+      assert.deepEqual(calls.plays, ['idle1']);
+      assert.equal(calls.flights.length, 0);
+      assert.equal(calls.places.length, 1);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('握持满判定时长：触发并播放第一段开场（once=true）', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls } = harness({ ...chain, grabDelayMs: 12 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      assert.deepEqual(calls.plays, [], '未满握持判定前不播开场');
+      await wait(35);
+      assert.deepEqual(calls.plays, ['reach1']);
+      assert.deepEqual(calls.once, [true]);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('开场第一段（伸手捏领）期间松手：就算拖得高也只移动位置，不坠落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setCurrentAnim('reach1');
+      setBox({ x: 400, y: 120 });
+      drag.onPointerUp(pointer(el, 540, 120));
+      assert.equal(calls.flights.length, 0);
+      assert.equal(calls.places.length, 1);
+      assert.deepEqual(calls.plays, ['reach1', 'idle1']);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('第二段开场（提起离地）期间就算提到高处松手：只移动位置，不坠落（判定在提起离地播完之后）', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({
+        ...chain,
+        dragIntroAnims: ['reach1', 'lift1'],
+        dragAnims: ['drag1'],
+        grabDelayMs: 10,
+      });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setCurrentAnim('lift1'); // 已被提起段，但开场尚未全部播完、未记基准
+      setBox({ x: 400, y: 120 });
+      drag.onPointerUp(pointer(el, 540, 120));
+      assert.equal(calls.flights.length, 0, '提起离地期间不触发坠落');
+      assert.equal(calls.places.length, 1);
+      assert.deepEqual(calls.plays, ['reach1', 'idle1']);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('悬空后记下基准（markLifted）时已在高处：之后没再上提就松手只移动位置（基准不从抓取点算）', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setBox({ x: 400, y: 120 });
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      drag.onPointerUp(pointer(el, 540, 120));
+      assert.equal(calls.flights.length, 0, '不得按抓取点高度算成提了很高');
+      assert.equal(calls.places.length, 1);
+      assert.deepEqual(calls.plays, ['reach1', 'idle1']);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('悬空后向上提过阈值再松手：播松手过渡并 vx=vy=0 直落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setBox({ x: 400, y: 260 });
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 400, y: 200 });
+      drag.onPointerUp(pointer(el, 540, 250));
+      assert.deepEqual(calls.plays, ['reach1', 'release1']);
+      assert.deepEqual(calls.once, [true, true], '松手过渡只播一次');
+      assert.equal(calls.places.length, 0);
+      assert.equal(calls.flights.length, 1);
+      assert.equal(calls.flights[0]!.vx, 0, '不沿甩动横抛');
+      assert.equal(calls.flights[0]!.vy, 0, '从静止开始直落');
+      assert.equal(calls.flights[0]!.px, 400);
+      assert.equal(calls.flights[0]!.py, 200);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('悬空后上提不足阈值（10px < 12px）：只移动位置，不坠落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setBox({ x: 400, y: 260 });
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 400, y: 250 });
+      drag.onPointerUp(pointer(el, 540, 280));
+      assert.equal(calls.flights.length, 0);
+      assert.equal(calls.places.length, 1);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('阈值边界：上提正好 12px 松手就触发坠落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setBox({ x: 400, y: 260 });
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 400, y: 248 }); // 正好 12px
+      drag.onPointerUp(pointer(el, 540, 280));
+      assert.deepEqual(calls.plays, ['reach1', 'release1']);
+      assert.equal(calls.flights.length, 1);
+      assert.equal(calls.places.length, 0);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('悬空循环中只横向挪动（未上提）：只移动位置，不做甩抛/坠落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 300, y: 300 });
+      drag.onPointerUp(pointer(el, 400, 350));
+      assert.equal(calls.flights.length, 0);
+      assert.equal(calls.places.length, 1);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('悬空循环中从基准再上提 ≥12px 松手：播松手过渡并直落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({ ...chain, grabDelayMs: 10 });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 400, y: 230 });
+      drag.onPointerUp(pointer(el, 540, 280));
+      assert.deepEqual(calls.plays, ['reach1', 'release1']);
+      assert.deepEqual(calls.once, [true, true]);
+      assert.equal(calls.flights.length, 1);
+      assert.equal(calls.flights[0]!.vx, 0);
+      assert.equal(calls.flights[0]!.vy, 0);
+      assert.equal(calls.places.length, 0);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('没配 dragRelease：悬空后松手直接切坠落循环（once=false）并直落', async () => {
+    const frames = withFakeFrames();
+    try {
+      const { drag, el, calls, setBox, setCurrentAnim } = harness({
+        dragIntroAnims: ['reach1'],
+        dragFallAnims: ['fall1'],
+        grabDelayMs: 10,
+      });
+      drag.onPointerDown(pointer(el, 500, 350));
+      drag.onPointerMove(pointer(el, 540, 350));
+      await wait(30);
+      setCurrentAnim('drag1');
+      drag.markLifted();
+      setBox({ x: 400, y: 200 });
+      drag.onPointerUp(pointer(el, 540, 250));
+      assert.deepEqual(calls.plays, ['reach1', 'fall1']);
+      assert.deepEqual(calls.once, [true, false]);
+      assert.equal(calls.flights.length, 1);
+      assert.equal(calls.flights[0]!.vx, 0);
+      assert.equal(calls.flights[0]!.vy, 0);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('未配置 dragFall：保持旧行为（拖拽立即播动画，慢慢松手原地放下）', () => {
+    const frames = withFakeFrames();
+    try {
+      const slow = harness({ dragIntroAnims: ['reach1'] });
+      slow.drag.onPointerDown(pointer(slow.el, 500, 350));
+      frames.advance(50);
+      slow.drag.onPointerMove(pointer(slow.el, 540, 350));
+      frames.advance(50);
+      slow.drag.onPointerMove(pointer(slow.el, 560, 350));
+      frames.advance(400);
+      slow.drag.onPointerUp(pointer(slow.el, 560, 350));
+      assert.deepEqual(slow.calls.plays, ['reach1', 'idle1']);
+      assert.equal(slow.calls.places.length, 1);
+      assert.equal(slow.calls.flights.length, 0);
     } finally {
       frames.restore();
     }

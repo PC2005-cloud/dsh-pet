@@ -130,6 +130,15 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
       card.actions.bumpSeq();
     };
 
+    /** 互动收尾：非终态恢复档位循环，否则回待机并交回随机链。 */
+    const resumeAfterInteraction = (): void => {
+      const card = hub.card;
+      if (resumeWorkStatusAnim()) return;
+      if (hub.anims().idle.length) card.actions.setAnim(pick(hub.anims().idle, card.animRef.current));
+      card.actions.setOnce(true);
+      card.actions.bumpSeq();
+    };
+
     /** 按播完判定改状态。 */
     const applyEndedCue = (cue: EndedCue): void => {
       const card = hub.card;
@@ -149,10 +158,7 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
       }
       if (cue.kind === 'event-done') {
         // 事件动画抢占播完后立即恢复档位循环，否则长事件期间会误入随机链。
-        if (resumeWorkStatusAnim()) return;
-        if (hub.anims().idle.length) card.actions.setAnim(pick(hub.anims().idle, card.animRef.current));
-        card.actions.setOnce(true);
-        card.actions.bumpSeq();
+        resumeAfterInteraction();
         return;
       }
       if (cue.kind === 'turn') {
@@ -165,10 +171,68 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
       }
       if (cue.kind === 'interaction-done') {
         // 互动动画播完：非终态恢复状态循环，否则回 idle。
-        if (resumeWorkStatusAnim()) return;
-        if (hub.anims().idle.length) card.actions.setAnim(pick(hub.anims().idle, card.animRef.current));
-        card.actions.setOnce(true);
-        card.actions.bumpSeq();
+        resumeAfterInteraction();
+        return;
+      }
+      if (cue.kind === 'drag-intro-done') {
+        // 抓握开场播完：还在按着就播下一段开场，最后切悬空循环；已松手则不再推进。
+        if (!hub.isDragging()) return;
+        const intro = hub.anims().dragIntro ?? [];
+        const idx = intro.indexOf(card.animRef.current);
+        const next = idx >= 0 ? intro[idx + 1] : undefined;
+        if (next !== undefined) {
+          // 下一段（「提起离地」等后续开场）只是继续播开场，暂不改基准：坠落资格要等全部开场播完（放在提起离地之后）。
+          log(hub.cfg().id, '抓握开场: ' + next);
+          card.actions.setOnce(true);
+          card.actions.setAnim(next);
+          card.actions.bumpSeq();
+          return;
+        }
+        const hold = hub.anims().drag;
+        if (hold.length > 0) {
+          const name = pick(hold, card.animRef.current);
+          // 全部开场播完、切入悬空循环这一刻才算真正「被提起来」：记下中心高度作为之后上提判定的基准（幂等）。
+          hub.markDragLifted?.();
+          log(hub.cfg().id, '抓握开场结束，切悬空循环: ' + name);
+          card.actions.setOnce(false);
+          card.actions.setAnim(name);
+          card.actions.bumpSeq();
+          return;
+        }
+        resumeAfterInteraction();
+        return;
+      }
+      if (cue.kind === 'drag-release-done') {
+        // 松手过渡播完：接坠落循环（已经落地的会被旧片段守卫挡掉，不会顶掉落地动作）。
+        const fall = hub.anims().dragFall ?? [];
+        if (fall.length > 0) {
+          const name = pick(fall, card.animRef.current);
+          log(hub.cfg().id, '松手过渡结束，切坠落循环: ' + name);
+          card.actions.setOnce(false);
+          card.actions.setAnim(name);
+          card.actions.bumpSeq();
+          return;
+        }
+        resumeAfterInteraction();
+        return;
+      }
+      if (cue.kind === 'drag-land-done') {
+        // 落地摔懵播完：有起身动画就播一次，没有就直接收尾。
+        const up = hub.anims().dragUp ?? [];
+        if (up.length > 0) {
+          const name = pick(up, card.animRef.current);
+          log(hub.cfg().id, '落地起身: ' + name);
+          card.actions.setOnce(true);
+          card.actions.setAnim(name);
+          card.actions.bumpSeq();
+          return;
+        }
+        resumeAfterInteraction();
+        return;
+      }
+      if (cue.kind === 'drag-up-done') {
+        // 起身播完：非终态恢复状态循环，否则回 idle。
+        resumeAfterInteraction();
         return;
       }
       pickNext();

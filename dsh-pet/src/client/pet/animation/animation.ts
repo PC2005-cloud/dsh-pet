@@ -150,6 +150,8 @@ export function createOwnAnimation(deps: OwnAnimationDeps): OwnAnimation {
     const targetIndex = front === 0 ? 1 : 0;
     const el = elementOf(targetIndex);
     if (el === null) return;
+    // 记下该元素当前承载的动画名：ended 迟到时识别「旧片段在新动画就位前播完」。
+    if (el.dataset) el.dataset.anim = next;
     el.loop = !nextOnce;
     el.muted = true;
     el.autoplay = true;
@@ -233,18 +235,27 @@ export function createOwnAnimation(deps: OwnAnimationDeps): OwnAnimation {
     // 只认前台元素的 ended：后台即便有残留事件也丢弃，防止掐断当前动画。
     const endedOn = event === undefined ? null : (event.currentTarget as HTMLVideoElement | null);
     if (endedOn !== null && !endedOn.classList.contains('is-front')) return { kind: 'ignore' };
+    const current = deps.currentAnim();
+    const endedAnim = endedOn?.dataset?.anim;
+    // 旧片段在新动画就位前播完（典型：开场/松手过渡还没播完就松手切了下一段）：不归当前状态处理。
+    if (endedOn !== null && endedAnim !== undefined && endedAnim !== current) return { kind: 'ignore' };
     // 回执放在拖拽守卫之前：「播完」是既成事实，不该受动画链推进逻辑影响。
     const done = playing;
     if (done !== null) {
       playing = null; // 先清再上报，后续换源不会把它当成被打断。
       deps.report(done, 'ended');
     }
-    if (deps.isDragging()) return { kind: 'ignore' };
+    if (deps.isDragging()) {
+      // 抓握期间只放行开场过渡（手伸下→提起）的播完推进；悬空循环本身不会 ended。
+      return (deps.cfg().animations.dragIntro ?? []).includes(current)
+        ? { kind: 'drag-intro-done' }
+        : { kind: 'ignore' };
+    }
     // 冻结时不推进：下面每条分支都会按当前工作状态换源，effect 的门禁拦不住。
     if (frozen) return { kind: 'ignore' };
     const cue = decideEndedCue({
       animations: deps.cfg().animations,
-      current: deps.currentAnim(),
+      current,
       workState: deps.workStatus()?.state,
     });
     const petId = deps.cfg().id;

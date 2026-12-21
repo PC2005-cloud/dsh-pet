@@ -62,8 +62,16 @@ export interface DragCard {
   halfH: number;
   /** 该宠物的物理参数。 */
   physics: PhysicsParams;
-  /** 拖拽动画池。 */
+  /** 拖拽动画池（悬空循环）。 */
   dragAnims: string[];
+  /** 抓握开场动画（有序）：拖拽开始先逐段播一次，播完才进 `drag` 循环；空/缺省 = 直接循环。 */
+  dragIntroAnims?: string[];
+  /** 松手过渡动画池：悬空后往高处提并松手时先播一次，播完接 `dragFall`。 */
+  dragReleaseAnims?: string[];
+  /** 坠落循环动画池：空/缺省 = 不启用坠落链，沿用旧拖拽/抛掷逻辑。 */
+  dragFallAnims?: string[];
+  /** 握持判定时长（ms）：按住拖动满这么久才触发抓取开场；默认 1200，测试可缩短。 */
+  grabDelayMs?: number;
   /** 点击动画池。 */
   clickAnims: string[];
   /** 撞击动画池（`animations.impacts`）；空 = 没有撞击动画。 */
@@ -134,6 +142,8 @@ export interface Drag {
   isActive(): boolean;
   /** 是否刚拖完：松手后的短窗口内为真，右键菜单要忽略这段时间。 */
   justDragged(): boolean;
+  /** 抓握开场全部播完、进入悬空循环的时刻：记下此时的中心高度，之后只按它算向上提了多少。 */
+  markLifted(): void;
 }
 
 /** 复位的按下状态：避免每个实例各写一份字面量。 */
@@ -151,6 +161,12 @@ const IDLE_PRESS: PressState = {
 
 /** 松手后这段时间内的指针事件视为同一次拖拽的尾巴（ms）。 */
 const JUST_DRAGGED_MS = 100;
+
+/** 悬空后至少要把角色向上提这么多像素再松手，才触发坠落链（px）。 */
+const LIFT_TRIGGER_PX = 12;
+
+/** 握持判定：按住拖动满这么久才触发抓取开场；未满前松手仍按旧甩抛/弹弓/放下处理（ms）。 */
+const GRAB_HOLD_MS = 1200;
 
 /** 日志行的时刻前缀。 */
 const stamp = (): string => new Date().toTimeString().slice(0, 8);
@@ -198,6 +214,20 @@ export function createDrag(card: () => DragCard): Drag {
   let press: PressState = { ...IDLE_PRESS };
   /** 「刚拖完」窗口的截止时刻（ms）；用时刻而不是定时器，读的时候再判，少一个待清理的句柄。 */
   let justDraggedUntil = 0;
+  /** 开场全部播完、进入悬空那一刻的宠物中心 Y（px）；null = 尚未记基准，不参与坠落高度判定。 */
+  let liftBaselineY: number | null = null;
+  /** 是否已满握持判定、进入抓取链（此后松手不再走旧抛掷）。 */
+  let grabMode = false;
+  /** 是否已全部播完开场并记下悬空基准（markLifted 置位）：允许按上提高度触发坠落。 */
+  let draggedLifted = false;
+  /** 握持判定定时器；松手/再次按下/卸载式收尾时清掉。 */
+  let grabTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearGrabTimer = (): void => {
+    if (grabTimer !== null) {
+      clearTimeout(grabTimer);
+      grabTimer = null;
+    }
+  };
   let pressScoreFired = false;
   let lastPressAt = 0;
   /** 指针轨迹采样，供初速估算。 */
@@ -298,6 +328,10 @@ export function createDrag(card: () => DragCard): Drag {
     follow.stop();
     c.stopAutonomy();
     trail = [];
+    clearGrabTimer();
+    grabMode = false;
+    draggedLifted = false;
+    liftBaselineY = null;
     press = beginPress(c, e);
     clearMouseFallback();
     // 笔与触屏的 pointerup 会正常送达命中区；只有鼠标需要这条兜底。
@@ -323,11 +357,55 @@ export function createDrag(card: () => DragCard): Drag {
     if (!press.dragging) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       press.dragging = true;
-      c.setOnce(true);
-      if (c.dragAnims.length) {
-        const name = pick(c.dragAnims);
-        log(c.petId, '-> [DRAG] ' + name);
-        c.playAnim(name);
+      if ((c.dragFallAnims ?? []).length > 0) {
+        // 坠落链启用：先进入 1.2s 握持判定窗口——期间只是普通拖拽/甩抛，不切抓取动画；
+        // 满 1.2s 还在按住拖动才触发抓取开场（没有开场时直接进悬空循环）。
+        clearGrabTimer();
+        grabTimer = setTimeout(() => {
+          grabTimer = null;
+          if (!press.active || !press.dragging) return;
+          const cc = card();
+          grabMode = true;
+          const introNow = cc.dragIntroAnims ?? [];
+          if (introNow.length > 0) {
+            const name = introNow[0]!;
+            log(cc.petId, '-> [DRAG-INTRO] ' + name);
+            cc.setOnce(true);
+            cc.playAnim(name);
+          } else if (cc.dragAnims.length > 0) {
+            const name = pick(cc.dragAnims);
+            log(cc.petId, '-> [DRAG] ' + name);
+            const b = cc.box();
+            if (liftBaselineY === null) liftBaselineY = b ? b.y + cc.halfH : press.anchorY;
+            draggedLifted = true;
+            cc.setOnce(false);
+            cc.playAnim(name);
+          } else {
+            cc.setOnce(true);
+          }
+        }, c.grabDelayMs ?? GRAB_HOLD_MS);
+      } else {
+        // 未配置 dragFall 的旧配置：保持拖拽成立即播动画的旧行为。
+        const intro = c.dragIntroAnims ?? [];
+        if (intro.length > 0) {
+          // 抓握开场：先播第一段一次性过渡（手伸下→捏领→提起）；后续段由动画流在 ended 时推进。
+          const name = intro[0]!;
+          log(c.petId, '-> [DRAG-INTRO] ' + name);
+          c.setOnce(true);
+          c.playAnim(name);
+        } else if (c.dragAnims.length) {
+          const name = pick(c.dragAnims);
+          log(c.petId, '-> [DRAG] ' + name);
+          // 没有开场时，拖拽成立即视为悬空提起来；从这一高度起算后面向上提了多少。
+          const b = c.box();
+          liftBaselineY = b ? b.y + c.halfH : press.anchorY;
+          draggedLifted = true;
+          // 抓握是持续状态：悬空动画循环播放，直到松手切坠落或下次换源。
+          c.setOnce(false);
+          c.playAnim(name);
+        } else {
+          c.setOnce(true);
+        }
       }
     }
     // 记录指针轨迹，供初速估算。
@@ -339,8 +417,23 @@ export function createDrag(card: () => DragCard): Drag {
     if (rootEl) follow.start(rootEl);
   };
 
+  /** 抓握开场全部播完、切悬空循环的那一刻：置位「可以坠落」并以当前中心高度作为「往上提了多少」的基准（幂等）。 */
+  const markLifted = (): void => {
+    const c = card();
+    const b = c.box();
+    draggedLifted = true;
+    if (liftBaselineY === null) liftBaselineY = b ? b.y + c.halfH : press.anchorY;
+  };
+
+  /** 拖拽收尾：非终态恢复工作循环，否则播一遍待机并回随机链（once 必须为 true）。 */
+  const resumeAfterDrag = (c: DragCard): void => {
+    if (c.resumeWork()) return;
+    if (c.idleAnims.length) c.playAnim(pick(c.idleAnims, c.currentAnim));
+    c.setOnce(true);
+  };
+
   /**
-   * 松手结算：原地放下、甩抛或弹弓。
+   * 松手结算：坠落链（开场/悬空/提起高度判定）或旧的原地放下/甩抛/弹弓。
    *
    * @param c - 当帧能力。
    * @param point - 松手现场；指针没跟上时用它的坐标兜底算落点。
@@ -349,6 +442,45 @@ export function createDrag(card: () => DragCard): Drag {
     // 释放位置取弹簧跟随的实时包围盒，而不是指针目标。
     const current = c.box();
     const box = current ?? { x: point.x - press.offX - c.halfW, y: point.y - press.offY - c.halfH };
+    const fallPool = c.dragFallAnims ?? [];
+
+    // 坠落链只在「握持已满 1.2s、抓取开场已触发」后接管；在此之前松手仍走旧甩抛/弹弓/放下。
+    //  - 开场未全部播完（markLifted 未调用）→ 松手只移动位置，绝不进入坠落；
+    //  - 两段开场播完（约 1.2s）进入悬空后，相对记下的基准再向上提 ≥ LIFT_TRIGGER_PX 再松手才直落；
+    //  - 只横向挪动/没再提起就松手 → 同样只移动位置，不做甩抛。
+    if (fallPool.length > 0 && grabMode) {
+      trail = [];
+      const introPool = c.dragIntroAnims ?? [];
+      const inIntro = introPool.includes(c.currentAnim);
+      const holdPool = c.dragAnims;
+      const lifted = draggedLifted || (!inIntro && (holdPool.length === 0 || holdPool.includes(c.currentAnim)));
+      const currentCenterY = box.y + c.halfH;
+      const baselineY = liftBaselineY ?? currentCenterY;
+      const rise = baselineY - currentCenterY;
+      if (!lifted || rise < LIFT_TRIGGER_PX) {
+        log(c.petId, 'place lifted=' + String(lifted) + ' rise=' + Math.round(rise) + '（未达坠落条件，仅移动位置）');
+        c.commitPlace(box);
+        resumeAfterDrag(c);
+        return;
+      }
+      // 已经悬空并提了起来：松手直落（vx=0、vy=0 交给物理），不沿甩动方向抛掷/弹弓。
+      const releasePool = c.dragReleaseAnims ?? [];
+      if (releasePool.length > 0) {
+        const name = pick(releasePool, c.currentAnim);
+        log(c.petId, '-> [RELEASE] ' + name + ' rise=' + Math.round(rise));
+        c.setOnce(true);
+        c.playAnim(name);
+      } else {
+        const name = pick(fallPool, c.currentAnim);
+        log(c.petId, '-> [FALL] ' + name + ' rise=' + Math.round(rise));
+        c.setOnce(false);
+        c.playAnim(name);
+      }
+      c.startFlight(box.x, box.y, 0, 0);
+      return;
+    }
+
+    // 旧行为（未配置 dragFall）：保持甩抛/弹弓/原地放下不变。
     const decision = decideRelease({
       anchor: { x: press.anchorX, y: press.anchorY },
       box,
@@ -360,6 +492,7 @@ export function createDrag(card: () => DragCard): Drag {
       trail,
     });
     trail = [];
+    resumeAfterDrag(c);
     if (decision.kind === 'sling') {
       log(
         c.petId,
@@ -408,6 +541,7 @@ export function createDrag(card: () => DragCard): Drag {
    * @param point - 松手现场；正常 pointerup 与捕获丢失后的 window mouseup 都折算成它。
    */
   const endPress = (c: DragCard, point: ReleasePoint): void => {
+    clearGrabTimer();
     clearMouseFallback();
     // pointercancel 也走这条路径，长按计时器在这里一并清掉。
     touchPress.cancel();
@@ -418,12 +552,7 @@ export function createDrag(card: () => DragCard): Drag {
     follow.stop();
     if (wasDragging) {
       justDraggedUntil = performance.now() + JUST_DRAGGED_MS;
-      // 拖拽松手：非终态恢复工作循环，否则播一遍待机后回随机链。
-      // once 必须为 true，否则 ended 不触发，随机链回不来。
-      if (!c.resumeWork()) {
-        if (c.idleAnims.length) c.playAnim(pick(c.idleAnims, c.currentAnim));
-        c.setOnce(true);
-      }
+      // 去向统一由 settleRelease 决定：坠落链里成功起飞时不回待机，其余（开场/未提起/旧落点）由它恢复。
       settleRelease(c, point);
     }
     restoreTip(c, point);
@@ -478,6 +607,7 @@ export function createDrag(card: () => DragCard): Drag {
   return {
     isActive: () => press.active,
     justDragged: () => performance.now() < justDraggedUntil,
+    markLifted,
     onClick,
     playImpact,
     onPointerDown,

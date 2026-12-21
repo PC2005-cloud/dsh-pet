@@ -7,6 +7,12 @@
  */
 'use strict';
 
+/** 悬空后至少要把角色向上提这么多像素再松手，才触发坠落链（px）。 */
+const LIFT_TRIGGER_PX = 12;
+
+/** 握持判定：按住拖动满这么久才触发抓取开场；未满前松手仍按旧甩抛/弹弓/放下处理（ms）。 */
+const GRAB_HOLD_MS = 1200;
+
 Object.assign(PetSprite.prototype, {
   onPointerDown(e) {
     // 只认左键：右键进入拖拽判定会与右键菜单打架
@@ -71,6 +77,10 @@ Object.assign(PetSprite.prototype, {
     this.stopThrow(); // 空中抓取：从当前落点开始新拖拽（this.pos 实时）
     this.stopDragFollow();
     this.stopMove();
+    if (this.grabTimer) {
+      window.clearTimeout(this.grabTimer);
+      this.grabTimer = null;
+    }
     this.dragTrail = [];
     // 弹弓：按下时记时刻、按下时比对——间隔 = 两次按下之间的距离，与这次拖了多久无关，
     // 也没有「待拉」状态或超时清理。
@@ -86,8 +96,7 @@ Object.assign(PetSprite.prototype, {
     } catch {
       /* 忽略捕获失败 */
     }
-    // 记录按下时的指针屏幕坐标与宠物窗口位置：增量全部用 screenX/Y 算——屏幕坐标与窗口位置无关，
-    // 不受窗口逐帧移动影响（window.screenX 会滞后/缓存）；物理像素 ÷scale 进 CSS 系。
+    // 记下按下时的指针 screen 坐标与宠物窗口位置（物理像素 ÷scale 进 CSS 系）
     this.dragState = {
       active: true,
       dragging: false,
@@ -95,6 +104,10 @@ Object.assign(PetSprite.prototype, {
       sy: toLocal(e.screenY),
       petX: this.pos.x,
       petY: this.pos.y,
+      // 坠落链状态：握持判定是否已满、开场是否全部播完可坠落、悬空基准中心 Y
+      grabMode: false,
+      draggedLifted: false,
+      liftBaselineY: null,
     };
     // 拖拽信号：主进程兜底通道按光标与窗口矩形判定，而窗口比身体大一圈；拖拽中宠物滞后于光标，
     // 光标可能出窗 → 翻回穿透 → 收不到 pointermove/pointerup。这里上报「我正在用输入」。
@@ -115,11 +128,58 @@ Object.assign(PetSprite.prototype, {
     if (!d.dragging) {
       if (Math.hypot(dx, dy) < S.DRAG_THRESHOLD) return;
       d.dragging = true;
-      // 睡觉：位置照常跟手，但不换拖拽动画——睡姿循环整段归睡觉状态机，顶掉就回不来了。
-      if (this.animations.drag.length && !this.sleeping) {
-        this.playOnce(S.pick(this.animations.drag));
-      }
       this.syncInputBusy(); // 拖拽成立：主进程兜底通道闭嘴（见 inputBusy）
+      const fallChain =
+        !this.sleeping && Array.isArray(this.animations.dragFall) && this.animations.dragFall.length > 0;
+      if (fallChain) {
+        // 坠落链启用：先进入 1.2s 握持判定窗口——期间只是普通拖拽/甩抛，不切抓取动画；
+        // 满 1.2s 还在按住拖动才触发抓取开场（没有开场时直接进悬空循环）。
+        if (this.grabTimer) window.clearTimeout(this.grabTimer);
+        this.grabTimer = window.setTimeout(() => {
+          this.grabTimer = null;
+          if (!this.dragState.active || !this.dragState.dragging) return;
+          this.dragState.grabMode = true;
+          const introNow = Array.isArray(this.animations.dragIntro) ? this.animations.dragIntro : [];
+          if (introNow.length > 0) {
+            console.log(
+              '[dsh-pet] ' +
+                new Date().toTimeString().slice(0, 8) +
+                ' pet=' +
+                this.pet.id +
+                ' -> [DRAG-INTRO] ' +
+                introNow[0],
+            );
+            this.playOnce(introNow[0]);
+          } else if (this.animations.drag.length > 0) {
+            const name = S.pick(this.animations.drag);
+            this.dragState.liftBaselineY = this.pos.y + this.halfH;
+            this.dragState.draggedLifted = true;
+            this.switchTo(name, false);
+          }
+        }, GRAB_HOLD_MS);
+      } else {
+        // 未配置 dragFall 的旧配置：保持拖拽成立即播动画的旧行为。
+        // 睡觉：位置照常跟手，但不换拖拽动画——睡姿循环整段归睡觉状态机，顶掉就回不来了。
+        // 醒着：有抓握开场（dragIntro）先播第一段（一次，后续由 handleEnded 顺序推进）；
+        // 没有开场时，抓握是持续状态，悬空动画循环播放（loop）。
+        const intro = !this.sleeping && Array.isArray(this.animations.dragIntro) ? this.animations.dragIntro : [];
+        if (intro.length > 0) {
+          console.log(
+            '[dsh-pet] ' +
+              new Date().toTimeString().slice(0, 8) +
+              ' pet=' +
+              this.pet.id +
+              ' -> [DRAG-INTRO] ' +
+              intro[0],
+          );
+          this.playOnce(intro[0]);
+        } else if (this.animations.drag.length && !this.sleeping) {
+          // 没有开场时，拖拽成立即视为悬空提起来；从这一高度起算后面向上提了多少。
+          d.liftBaselineY = this.pos.y + this.halfH;
+          d.draggedLifted = true;
+          this.switchTo(S.pick(this.animations.drag), false);
+        }
+      }
     }
     // 记录指针轨迹（screenX/Y 采样，速度一致；初速估算用；÷scale 进 CSS 系）
     const now = performance.now();
@@ -130,9 +190,21 @@ Object.assign(PetSprite.prototype, {
     this.startDragFollow();
   },
 
+  /** 抓握开场全部播完、切悬空循环的那一刻：置位「可以坠落」并记下宠物中心 Y 作为「往上提了多少」的基准（幂等）。 */
+  markDragLifted() {
+    const d = this.dragState;
+    if (!d) return;
+    d.draggedLifted = true;
+    if (!Number.isFinite(d.liftBaselineY)) d.liftBaselineY = this.pos.y + this.halfH;
+  },
+
   onPointerUp(e) {
     const d = this.dragState;
     const wasDragging = d.dragging;
+    if (this.grabTimer) {
+      window.clearTimeout(this.grabTimer);
+      this.grabTimer = null;
+    }
     d.active = false;
     d.dragging = false;
     this.hit.classList.remove('dragging');
@@ -168,15 +240,80 @@ Object.assign(PetSprite.prototype, {
           yUp: e.screenY,
         };
       }
-      // 拖拽松手：非终态工作状态恢复档位循环，否则回 idle。必须用 playOnce：switchTo(idle,false)
-      // 会 loop 播放、ended 永不触发，随机链就再也回不来。
-      // 睡觉：拖拽期间没换过动画、睡姿照播，这里不接回 idle，否则会把睡姿顶掉。
-      if (!this.sleeping && !this.resumeWorkStatusAnim()) {
-        if (this.animations.idle.length) this.playOnce(S.pick(this.animations.idle, this.anim));
-      }
       // 释放位置 = 弹簧跟随后的实际包围盒左上角（不是指针目标：滞后时落点应跟随宠物实际位置）
       const px = this.pos.x;
       const py = this.pos.y;
+      const dragPool = this.animations.drag || [];
+      const introPool = Array.isArray(this.animations.dragIntro) ? this.animations.dragIntro : [];
+      const fallPool = Array.isArray(this.animations.dragFall) ? this.animations.dragFall : [];
+      // 坠落链只在「握持已满 1.2s、grabMode 已开」后接管；在此之前松手仍走旧甩抛/弹弓/放下。
+      // - 开场还没全播完（markDragLifted 未调用）：松手只移动位置，绝不进入坠落；
+      // - 两段开场播完（约 1.2s）进入悬空后，相对基准再向上提 ≥ LIFT_TRIGGER_PX 才直落；
+      // - 没再提起/只横挪：同样只移动位置，不做甩抛/弹弓。
+      if (!this.sleeping && fallPool.length > 0 && d.grabMode) {
+        const inIntro = introPool.includes(this.anim);
+        const lifted = !!d.draggedLifted || (!inIntro && (dragPool.length === 0 || dragPool.includes(this.anim)));
+        const currentCenterY = py + this.halfH;
+        const baselineY = Number.isFinite(d.liftBaselineY) ? d.liftBaselineY : currentCenterY;
+        const rise = baselineY - currentCenterY;
+        this.dragTrail = [];
+        if (!lifted || rise < LIFT_TRIGGER_PX) {
+          console.log(
+            '[dsh-pet] ' +
+              new Date().toTimeString().slice(0, 8) +
+              ' pet=' +
+              this.pet.id +
+              ' place lifted=' +
+              lifted +
+              ' rise=' +
+              Math.round(rise) +
+              '（未达坠落条件，仅移动位置）',
+          );
+          this.customPos = { rx: (px + this.halfW) / VIEW.w, ry: (py + this.halfH) / VIEW.h };
+          this.position();
+          window.__dshPetDebug.lastDragRelease = { x: this.pos.x, y: this.pos.y };
+          if (!this.resumeWorkStatusAnim() && this.animations.idle.length) {
+            this.playOnce(S.pick(this.animations.idle, this.anim));
+          }
+          return;
+        }
+        const relPool = Array.isArray(this.animations.dragRelease) ? this.animations.dragRelease : [];
+        if (relPool.length > 0) {
+          const name = S.pick(relPool, this.anim);
+          console.log(
+            '[dsh-pet] ' +
+              new Date().toTimeString().slice(0, 8) +
+              ' pet=' +
+              this.pet.id +
+              ' -> [RELEASE] ' +
+              name +
+              ' rise=' +
+              Math.round(rise),
+          );
+          this.playOnce(name);
+        } else {
+          const name = S.pick(fallPool, this.anim);
+          console.log(
+            '[dsh-pet] ' +
+              new Date().toTimeString().slice(0, 8) +
+              ' pet=' +
+              this.pet.id +
+              ' -> [FALL] ' +
+              name +
+              ' rise=' +
+              Math.round(rise),
+          );
+          this.switchTo(name, false);
+        }
+        this.startThrow(px, py, 0, 0);
+        return;
+      }
+      // 旧行为（未配置 dragFall，或握持未满 1.2s 就松手）：快速拖拽照旧甩抛/弹弓/原地放下，
+      // 并恢复非终态档位循环或回 idle。必须用 playOnce：switchTo(idle,false) 会 loop 播放、
+      // ended 永不触发，随机链就再也回不来。睡觉：拖拽期间没换过动画、睡姿照播，这里不接回。
+      if (!this.sleeping && !this.resumeWorkStatusAnim()) {
+        if (this.animations.idle.length) this.playOnce(S.pick(this.animations.idle, this.anim));
+      }
       if (d.sling) {
         // 弹弓：力度 = 拉距（与手速无关），方向 = 拉的反方向；拉向量用宠物实际中心算
         // （弹簧有滞后，用户看到的是宠物被拉出去多远）。之后与甩抛走同一条 startThrow。

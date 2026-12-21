@@ -1839,3 +1839,36 @@ describe('readAllConfig —— 撞击动画（animations.impacts / physics.impac
     assert.equal((mainOf(paths).physics as Record<string, unknown>).impactAnimEnabled, undefined);
   });
 });
+
+describe('readAllConfig —— 拖拽链动画（animations.dragIntro / dragRelease / dragFall / dragLand / dragUp）', () => {
+  const KEYS = ['dragIntro', 'dragRelease', 'dragFall', 'dragLand', 'dragUp'];
+
+  test('五个可选池合法时原样进成品', () => {
+    const pools = {
+      dragIntro: ['伸手', '提起'],
+      dragRelease: ['松手'],
+      dragFall: ['坠落A', '坠落B'],
+      dragLand: ['摔懵'],
+      dragUp: ['起身'],
+    };
+    const paths = withBase({}, { animations: { ...BASE.animations, ...pools } });
+    const anim = (readAllConfig(paths).main.animations ?? {}) as Record<string, unknown>;
+    for (const key of KEYS) assert.deepEqual(anim[key], pools[key as keyof typeof pools]);
+  });
+
+  test('不写五个池：合法，沿用旧行为（成品里保持 undefined）', () => {
+    const paths = withBase({});
+    const anim = (readAllConfig(paths).main.animations ?? {}) as Record<string, unknown>;
+    for (const key of KEYS) assert.equal(anim[key], undefined);
+  });
+
+  test('任一池含空串或不是数组 → 整段 animations 非法，回落内置默认', () => {
+    for (const bad of [['坠落', ''], '坠落', ['']]) {
+      for (const key of KEYS) {
+        const paths = withBase({}, { animations: { ...BASE.animations, [key]: bad } });
+        const anim = (readAllConfig(paths).main.animations ?? {}) as Record<string, unknown>;
+        assert.equal(anim[key], undefined, `${key}=${JSON.stringify(bad)} 应整段回退`);
+      }
+    }
+  });
+});

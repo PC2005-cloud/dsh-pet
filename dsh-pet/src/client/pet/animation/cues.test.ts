@@ -14,6 +14,11 @@ const animations = {
   idle: ['idle1'],
   turn: ['turn1'],
   drag: ['drag1'],
+  dragIntro: ['reach1'],
+  dragRelease: ['release1'],
+  dragFall: ['fall1'],
+  dragLand: ['land1'],
+  dragUp: ['up1'],
   clicks: ['click1'],
   impacts: ['impact1'],
   moves: { default: {}, actions: [] },
@@ -46,6 +51,21 @@ describe('decideEndedCue —— 播完之后进哪条分支', () => {
   test('撞击动画播完：回互动结束分支，不进随机链', () => {
     assert.deepEqual(decideEndedCue({ animations, current: 'impact1', workState: null }), {
       kind: 'interaction-done',
+    });
+  });
+
+  test('拖拽链各段播完：开场/松手过渡/落地/起身分别回自己的推进分支', () => {
+    assert.deepEqual(decideEndedCue({ animations, current: 'reach1', workState: null }), {
+      kind: 'drag-intro-done',
+    });
+    assert.deepEqual(decideEndedCue({ animations, current: 'release1', workState: null }), {
+      kind: 'drag-release-done',
+    });
+    assert.deepEqual(decideEndedCue({ animations, current: 'land1', workState: null }), {
+      kind: 'drag-land-done',
+    });
+    assert.deepEqual(decideEndedCue({ animations, current: 'up1', workState: null }), {
+      kind: 'drag-up-done',
     });
   });
 

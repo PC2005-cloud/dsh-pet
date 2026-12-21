@@ -35,7 +35,7 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
       const frontEl = this.front === 0 ? this.videoA : this.videoB;
       if (frontEl) {
         frontEl.loop = false;
-        frontEl.onended = () => this.handleEnded();
+        frontEl.onended = () => this.handleEnded(frontEl);
       }
     }
     // 空闲：收起常驻气泡

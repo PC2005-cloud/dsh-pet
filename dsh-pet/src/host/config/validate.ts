@@ -71,6 +71,11 @@ function animationsValid(a: unknown): boolean {
   if (anims.baifan !== undefined && !activitySlotsValid(anims.baifan)) return false;
   // impacts 可选：撞击动画池，不写或空数组 = 没有撞击动画。写了就必须是动画名数组。
   if (anims.impacts !== undefined && !animNamePoolValid(anims.impacts)) return false;
+  // 拖拽链可选：dragIntro / dragRelease / dragFall / dragLand / dragUp 不写或空数组 = 不启用该段；
+  // 写了则每个元素都必须是非空动画名。
+  for (const key of ['dragIntro', 'dragRelease', 'dragFall', 'dragLand', 'dragUp']) {
+    if (anims[key] !== undefined && !animNamePoolValid(anims[key])) return false;
+  }
   // sleep 可选：pet pack 不写也合法（不同角色的睡觉素材不一样，不能强求）。
   // 写了才校验形状——一个空套或空段会让状态机「进去了但没动画播」，比不配更难解释。
   return anims.sleep === undefined || sleepValid(anims.sleep);
