@@ -12,6 +12,7 @@ import { createSquashDriver, type SquashDriver } from '../motion/squash.ts';
 import { createTiltDriver, type TiltDriver } from '../motion/tilt.ts';
 import { createWalk, type Walk } from '../motion/walk.ts';
 import { landingSquash, throwVelocity, uprightTiltDeg } from '../../../shared/physics.ts';
+import { pick } from '../../../shared/pickers.ts';
 import type { CardLive } from './live.ts';
 import type { CardStateApi } from './state.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
@@ -210,6 +211,16 @@ export function createCardMotion(rt: CardMotionRuntime) {
       },
       commitFinal: setCustomPos,
       onLanding: (impactVy) => {
+        // 坠落链首次触地：从松手过渡或坠落循环切到落地摔懵（只播一次），播完由动画流接起身。
+        const cfg = cfgRef.current;
+        const current = card.animRef.current;
+        const landPool = cfg.animations.dragLand ?? [];
+        const airborne =
+          (cfg.animations.dragFall ?? []).includes(current) || (cfg.animations.dragRelease ?? []).includes(current);
+        if (landPool.length > 0 && airborne) {
+          setOnce(true);
+          setAnim(pick(landPool, current));
+        }
         // 落地 Q 弹压的是新首帧：等前台视频就位后再压。
         const frontEl = live.current.ownAnim.frontVideo();
         if (frontEl) live.current.squash.start(frontEl, landingSquash(impactVy));
@@ -221,7 +232,18 @@ export function createCardMotion(rt: CardMotionRuntime) {
       },
       // 飞行中严格按速度向量歪；已静止则朝站直角收；停飞（落定或被打断）后同样收。
       onTilt: (vx, vy, resting) => tilt.follow(vx, vy, resting),
-      onStop: () => tilt.rest(),
+      onStop: () => {
+        tilt.rest();
+        // 兜底：只配了坠落/松手过渡、没配 dragLand 时，飞行落定或被打断后回待机，避免卡在坠落循环。
+        const cfg = cfgRef.current;
+        const current = card.animRef.current;
+        const airborne =
+          (cfg.animations.dragFall ?? []).includes(current) || (cfg.animations.dragRelease ?? []).includes(current);
+        if ((cfg.animations.dragLand ?? []).length === 0 && airborne && cfg.animations.idle.length > 0) {
+          setOnce(true);
+          setAnim(pick(cfg.animations.idle, current));
+        }
+      },
       // 只在常驻（倾斜）模式被读；体感没开或还没有标定时退回竖直重力。
       gravity: gravityVector,
     });

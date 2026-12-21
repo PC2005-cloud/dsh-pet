@@ -34,6 +34,8 @@ Object.assign(PetSprite.prototype, {
     const target = this.front === 0 ? this.videoB : this.videoA;
     const el = target;
     if (!el) return;
+    // 记下该元素当前承载的动画名：ended 迟到时识别「旧片段在新动画就位前播完」。
+    el.dataset.anim = next;
     // 素材地址两条路：url 形态直接用第三方给的完整地址（宿主已把 scheme 卡在 http/https，
     // 不经 bridge、也不拼 BASE）；name 形态按「素材根 + 名字」拼。
     el.src = url || this.assetBase + encodeURIComponent(next) + (S.ANIMATION_EXT || '.webm');
@@ -41,7 +43,7 @@ Object.assign(PetSprite.prototype, {
     el.muted = true;
     el.autoplay = true;
     el.playsInline = true;
-    el.onended = nextOnce ? () => this.handleEnded() : () => this.restartLoop(el);
+    el.onended = nextOnce ? () => this.handleEnded(el) : () => this.restartLoop(el);
     // 加载兜底（同浏览器端 10s 超时）：素材加载失败或卡住时必须释放 pending，否则它永久挂起——
     // 相同目标会被防重分支吞掉、不同目标靠 gen 覆盖，表现就是「点了没反应」。
     const loadGuard = (why) => {
@@ -285,7 +287,11 @@ Object.assign(PetSprite.prototype, {
     this.playOnce(next);
   },
 
-  handleEnded() {
+  handleEnded(endedEl) {
+    // 旧片段在新动画就位前播完（典型：开场/松手过渡还没播完就被下一段顶掉）：不归当前状态处理。
+    if (endedEl && endedEl.dataset && endedEl.dataset.anim !== undefined && endedEl.dataset.anim !== this.anim) {
+      return;
+    }
     // 播放回执：前台视频真的播完了 → 如实回 ended。放在拖拽守卫之前——「播完了」是既成事实，
     // 拖拽守卫管的是动画链怎么推进，不该影响回执的准确性。
     if (this.playback) {
@@ -318,7 +324,35 @@ Object.assign(PetSprite.prototype, {
       }
       return;
     }
-    if (this.dragState.active) return;
+    if (this.dragState.active) {
+      // 抓握开场：播完按顺序接下一段开场，最后切悬空循环（循环段本身不会 ended）。
+      const intro = Array.isArray(this.animations.dragIntro) ? this.animations.dragIntro : [];
+      const idx = intro.indexOf(this.anim);
+      if (idx >= 0) {
+        const next = intro[idx + 1];
+        if (next !== undefined) {
+          // 下一段（「提起离地」等后续开场）只是继续播开场，暂不改基准：坠落资格要等全部开场播完。
+          console.log(
+            '[dsh-pet] ' + new Date().toTimeString().slice(0, 8) + ' pet=' + this.pet.id + ' 抓握开场: ' + next,
+          );
+          this.playOnce(next);
+        } else if (this.animations.drag.length > 0) {
+          const name = S.pick(this.animations.drag, this.anim);
+          // 全部开场播完、切入悬空循环这一刻才算真正「被提起来」：记下中心高度作为之后上提判定的基准（幂等）。
+          this.markDragLifted();
+          console.log(
+            '[dsh-pet] ' +
+              new Date().toTimeString().slice(0, 8) +
+              ' pet=' +
+              this.pet.id +
+              ' 抓握开场结束，切悬空循环: ' +
+              name,
+          );
+          this.switchTo(name, false);
+        }
+      }
+      return;
+    }
     // 占用锁：冻结期间动画链一律不推进，事件动画播完就停在最后一帧。下面几条路都会换源播放，
     // 而它们读的是实时 workState、与 workTick 无关，onWorkTick 的门禁拦不住——尤其「事件动画播完
     // 恢复档位」：持锁者每投一次带 anim 的气泡，说话动画播完就把工作状态动画点回来。
@@ -355,6 +389,44 @@ Object.assign(PetSprite.prototype, {
     if (animations.turn.includes(this.anim)) {
       const next = this.facing === 'left' ? 'right' : 'left';
       this.facing = next; // 立即同步：翻转后的 pickNext 用新朝向过滤 noMirror
+    }
+    // 拖拽链：松手过渡播完接坠落循环；落地摔懵播完接起身；起身播完回工作/待机。
+    if ((animations.dragRelease ?? []).includes(this.anim)) {
+      const fall = animations.dragFall ?? [];
+      if (fall.length > 0) {
+        const name = S.pick(fall, this.anim);
+        console.log(
+          '[dsh-pet] ' +
+            new Date().toTimeString().slice(0, 8) +
+            ' pet=' +
+            this.pet.id +
+            ' 松手过渡结束，切坠落循环: ' +
+            name,
+        );
+        this.switchTo(name, false);
+      } else {
+        this.playIdle();
+      }
+      return;
+    }
+    if ((animations.dragLand ?? []).includes(this.anim)) {
+      const up = animations.dragUp ?? [];
+      if (up.length > 0) {
+        const name = S.pick(up, this.anim);
+        console.log(
+          '[dsh-pet] ' + new Date().toTimeString().slice(0, 8) + ' pet=' + this.pet.id + ' 落地起身: ' + name,
+        );
+        this.playOnce(name);
+      } else {
+        if (this.resumeWorkStatusAnim()) return;
+        if (animations.idle.length) this.playOnce(S.pick(animations.idle, this.anim));
+      }
+      return;
+    }
+    if ((animations.dragUp ?? []).includes(this.anim)) {
+      if (this.resumeWorkStatusAnim()) return;
+      if (animations.idle.length) this.playOnce(S.pick(animations.idle, this.anim));
+      return;
     }
     if (
       animations.drag.includes(this.anim) ||

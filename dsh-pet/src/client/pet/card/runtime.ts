@@ -271,6 +271,7 @@ export function createCardRuntime(rt: PetRuntime) {
       card,
       cfg: () => cfgRef.current,
       isDragging: () => drag.isActive(),
+      markDragLifted: () => drag.markLifted(),
       ownAnim,
       // 第四个参数 = 宿主指令：来自 pets.<id>.anim 的点播，不按「用户点击」判睡觉
       playByName: (anim, playbackId, keepFacing) =>

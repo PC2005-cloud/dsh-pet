@@ -23,6 +23,7 @@ class FakeVideo {
   onended: ((event: Event) => void) | null = null;
   onerror: (() => void) | null = null;
   style: Record<string, string> = {};
+  dataset: Record<string, string> = {};
   paused = true;
   listeners = new Map<string, Array<(event: Event) => void>>();
   playCalls = 0;
@@ -94,6 +95,11 @@ const animations = {
   idle: ['idle1'],
   turn: ['turn1'],
   drag: ['drag1'],
+  dragIntro: ['reach1'],
+  dragRelease: ['release1'],
+  dragFall: ['fall1'],
+  dragLand: ['land1'],
+  dragUp: ['up1'],
   clicks: ['click1'],
   moves: { default: {}, actions: [] },
   categories: [],
@@ -254,6 +260,29 @@ describe('createOwnAnimation —— 播完与冻结', () => {
     const cue = h.anim.handleEnded({ currentTarget: h.videoB } as unknown as Event);
     assert.deepEqual(cue, { kind: 'ignore' });
     assert.deepEqual(h.reports[h.reports.length - 1], { id: 'pb-1', status: 'ended', reason: undefined });
+  });
+
+  test('拖拽中抓握开场播完：回开场推进分支（不当作普通拖拽中忽略）', () => {
+    const h = harness();
+    h.anim.switchTo('reach1', true, null);
+    h.loader.requests[0].handlers.onObjectUrl('blob:1');
+    h.videoB.fire('loadeddata');
+    h.setCurrentAnim('reach1');
+    h.setDragging(true);
+    const cue = h.anim.handleEnded({ currentTarget: h.videoB } as unknown as Event);
+    assert.deepEqual(cue, { kind: 'drag-intro-done' });
+  });
+
+  test('旧片段在新动画就位前播完：迟到的 ended 直接忽略，不顶掉新状态', () => {
+    const h = harness();
+    h.anim.switchTo('reach1', true, null);
+    h.loader.requests[0].handlers.onObjectUrl('blob:1');
+    h.videoB.fire('loadeddata');
+    h.anim.switchTo('fall1', true, null); // 松手后状态已切坠落/释放，但新素材还在加载
+    h.setCurrentAnim('release1');
+    h.setDragging(true);
+    const cue = h.anim.handleEnded({ currentTarget: h.videoB } as unknown as Event);
+    assert.deepEqual(cue, { kind: 'ignore' });
   });
 
   test('冻结：暂停前台并如实回 cancelled；解冻只翻转状态', () => {

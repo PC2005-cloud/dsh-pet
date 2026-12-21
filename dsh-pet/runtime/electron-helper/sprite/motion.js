@@ -186,11 +186,26 @@ Object.assign(PetSprite.prototype, {
       const curBounds = sp.bounds[res.screen] || sp.bounds[0];
       const nearFloor = curBounds ? res.y >= curBounds.maxY - 1 : false;
       if (hitFloor && !prevGrounded) {
+        // 坠落链首次触地：从松手过渡或坠落循环切到落地摔懵（只播一次），播完由 handleEnded 接起身。
+        const landPool = this.animations.dragLand ?? [];
+        const airborne =
+          (this.animations.dragFall ?? []).includes(this.anim) ||
+          (this.animations.dragRelease ?? []).includes(this.anim);
+        if (landPool.length > 0 && airborne) {
+          this.playOnce(S.pick(landPool, this.anim));
+        }
         const frontEl = this.front === 0 ? this.videoA : this.videoB;
         this.startSquash(frontEl, S.landingSquash(fallingVy));
       }
       prevGrounded = (hitFloor || prevGrounded) && nearFloor;
       if (res.atRest) {
+        // 兜底：只配了松手过渡/坠落、没配 dragLand 时，落定后回 idle，避免卡在坠落循环。
+        const airborne =
+          (this.animations.dragFall ?? []).includes(this.anim) ||
+          (this.animations.dragRelease ?? []).includes(this.anim);
+        if ((this.animations.dragLand ?? []).length === 0 && airborne && this.animations.idle.length) {
+          this.playOnce(S.pick(this.animations.idle, this.anim));
+        }
         this.throwRef = null;
         this.throwState = null;
         this.customPos = { rx: (this.pos.x + this.halfW) / VIEW.w, ry: (this.pos.y + this.halfH) / VIEW.h };

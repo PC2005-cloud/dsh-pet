@@ -16,6 +16,10 @@ export type EndedCue =
   | { kind: 'event-done' }
   | { kind: 'turn' }
   | { kind: 'interaction-done' }
+  | { kind: 'drag-intro-done' }
+  | { kind: 'drag-release-done' }
+  | { kind: 'drag-land-done' }
+  | { kind: 'drag-up-done' }
   | { kind: 'random' };
 
 /** 冻结状态翻转。 */
@@ -53,6 +57,11 @@ export function decideEndedCue(input: EndedInput): EndedCue {
   }
   if (isEvent) return { kind: 'event-done' };
   if (animations.turn.includes(current)) return { kind: 'turn' };
+  // 拖拽链：开场接悬空循环、松手过渡接坠落、落地/起身按顺序推进（都不进随机链）。
+  if ((animations.dragIntro ?? []).includes(current)) return { kind: 'drag-intro-done' };
+  if ((animations.dragRelease ?? []).includes(current)) return { kind: 'drag-release-done' };
+  if ((animations.dragLand ?? []).includes(current)) return { kind: 'drag-land-done' };
+  if ((animations.dragUp ?? []).includes(current)) return { kind: 'drag-up-done' };
   if (
     animations.drag.includes(current) ||
     animations.clicks.includes(current) ||

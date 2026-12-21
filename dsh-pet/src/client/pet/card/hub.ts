@@ -34,6 +34,8 @@ export interface CardHub {
   posFollow: PositionFollow;
   /** 指针是否按着（抛掷指令要避让）。 */
   isDragging(): boolean;
+  /** 抓握开场播完、真正被提起来的时刻：让拖拽驱动记下此时的中心高度作为上提基准。 */
+  markDragLifted?(): void;
   /** 停走位与位置跟随。 */
   stopMotion(): void;
   /** 抛掷指令：角度（度，0 为正右、逆时针为正）与力度倍率。 */
