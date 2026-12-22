@@ -18,7 +18,7 @@ import {
 import type { SessionNotify, ToolCallKey, ToolCallLedger } from './session-notify.ts';
 import { createCompletionSettle } from './completion-settle.ts';
 import { createScheduleRounds } from './schedule-rounds.ts';
-import { hasRunningWork } from './session-activity.ts';
+import { hasLiveTurn, hasRunningWork } from './session-activity.ts';
 import type { WorkStatusBridge } from './work-status-bridge.ts';
 import type { HostSetup } from './setup.ts';
 import type { HostContext } from './context.ts';
@@ -136,6 +136,28 @@ function trackToolEvent(ledger: ToolCallLedger, sessionId: string, input: TrackI
   return undefined;
 }
 
+/**
+ * 非终态工作档位（thinking / working / result）的静默看门狗硬上限（ms）。
+ *
+ * 设计取舍：同一会话连续 5 分钟未收到任何回合推进事件则强制清回空闲（同时终止该会话挂起的后台活复查），
+ * 防止丢失 turn/end 或宿主残留僵尸活动记录导致桌宠永久卡在 working。
+ * 长耗时子代理在运行期间会以子代理自身会话持续发出 tool/call 事件维持展示，不受父会话硬上限影响。
+ */
+export const NON_TERMINAL_KEEP_MS = 5 * 60 * 1000;
+
+/**
+ * 该档位是否需要静默超时看门狗守护。
+ *
+ * `waiting` 是显式等待用户审批或答题，不应因用户思考超过几分钟而被静默清掉；
+ * `success` / `error` 已有 5s 终态清理；其余活跃非终态若长期无事件流推进均按陈旧状态回收。
+ *
+ * @param state - 会话当前工作状态档位。
+ * @returns 需要挂静默看门狗时返回 `true`。
+ */
+function isWatchdogGuardedState(state: string | null | undefined): boolean {
+  return state === 'thinking' || state === 'working' || state === 'result';
+}
+
 /** 注册会话事件监听；返回的清理函数由 ctx.effect 收集。 */
 export function registerSessionWatch(deps: SessionWatchInput): void {
   const {
@@ -162,18 +184,52 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
   const notifySilentRounds = createScheduleRounds(deps.isAutomationSilent);
   /** 已有 turn/start、但本轮首条用户消息还没到：拿到消息后才知道该不该写 thinking。 */
   const awaitingFirstUser = new Set<string>();
+  /** 非终态静默看门狗：每会话一个，收到新事件续期，防止丢 turn/end 等情况导致永久卡在 working。 */
+  const staleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** 取消某会话的非终态静默看门狗。 */
+  const cancelStaleCleanup = (sessionId: string): void => {
+    const t = staleTimers.get(sessionId);
+    if (t === undefined) return;
+    clearTimeout(t);
+    staleTimers.delete(sessionId);
+  };
 
   /** 会话收尾但不该产生完成态时，清掉条目与按会话缓存：留着会作为陈旧档位一直占着展示。 */
   const resetSession = (sessionId: string): void => {
     awaitingFirstUser.delete(sessionId);
     turnFlags.delete(sessionId);
     settle.forget(sessionId); // 会话已结束：待判定连同代际一起清掉
+    cancelStaleCleanup(sessionId);
     cancelTerminalCleanup(sessionId); // 条目都要清了，别留一个到点后无事可做的定时器
     lastTodoText.delete(sessionId); // 按会话记的两份缓存跟着会话一起消失（防泄漏）
     toolsInFlight.delete(sessionId);
     workStatus.clear(sessionId); // 条目连同任务详情文案一起消失（clear 内部会重算展示）
     publishWorkStatus(); // 会话结束 → 回到空闲：前端据此收起常驻气泡
   };
+
+  /** 按会话当前档位刷新非终态看门狗：受守护档位续期，进入 waiting / 终态 / 已清理则撤掉定时器。 */
+  const refreshStaleCleanup = (sessionId: string): void => {
+    cancelStaleCleanup(sessionId);
+    if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
+    const t = setTimeout(() => {
+      staleTimers.delete(sessionId);
+      if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
+      // 到期先复核一次：workspace/session-activity 报 `turn`（会话 Agent 仍在回合中，含等审批/等回答）
+      // → 这是长回合长时间没有事件（如本地 ACP agent 跑外部命令），续期而不是误清成空闲。
+      void hasLiveTurn(ctx, sessionId).then((live) => {
+        if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
+        if (live) {
+          refreshStaleCleanup(sessionId);
+          return;
+        }
+        resetSession(sessionId);
+      });
+    }, NON_TERMINAL_KEEP_MS);
+    t.unref?.();
+    staleTimers.set(sessionId, t);
+  };
+
   // 工作状态联动：监听 DSH 会话事件 → 聚合当前活动状态（WorkStatusStore → 展示快照）。
   // 消费 turn/start、user/message（goal 续跑轮判定）、tool/call、tool/result、approval/asked、
   // turn/end、todo/write（只更新任务详情文案，不切档位）。纯监听不调用模型。
@@ -191,10 +247,9 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         if (type === 'user/message' || type === 'turn/end') resetSession(sessionId);
         return;
       }
-      // 任何后续事件都让该会话上一次待判定的完成态作废（1.5s 窗口里状态已经变了）。
-      settle.invalidate(sessionId);
       const seq = Number((event as { seq?: unknown }).seq ?? 0);
       if (type === 'todo/write') {
+        settle.invalidate(sessionId);
         // 任务详情文案只写该会话的条目（state/task 同源，不可能串会话）。会话没有活动条目
         // （已空闲/已清理）→ 不动：不会被展示，写进去只会成为一条幽灵文案。
         // 清单里再无 in_progress/pending 时返回 null，气泡回落到档位文案。
@@ -202,14 +257,19 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         // 缓存无条件更新：工具跑完要靠它把气泡恢复回来（见下方 tool/call 的接线）
         lastTodoText.set(sessionId, text);
         // 工具正在执行时不覆盖气泡：「修改 index.ts」比清单里那句更能说明此刻在动什么
-        if ((toolsInFlight.get(sessionId)?.size ?? 0) > 0) return;
+        if ((toolsInFlight.get(sessionId)?.size ?? 0) > 0) {
+          refreshStaleCleanup(sessionId);
+          return;
+        }
         if (workStatus.has(sessionId)) {
           workStatus.setTask(sessionId, text);
           publishWorkStatus(); // 任务文案变化也要写 S（气泡内容靠它更新）
+          refreshStaleCleanup(sessionId);
         }
         return;
       }
       if (type === 'user/message') {
+        settle.invalidate(sessionId);
         // 目标续跑轮判定：自动轮的消息带 source.kind==='goal'（round>0），该轮属自动续跑，
         // 其 turn/end completed 只是「本轮完成」，不是整个任务完成
         const source = (event as { data?: { source?: { kind?: string } } })?.data?.source;
@@ -222,9 +282,11 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         if (awaitingFirstUser.delete(sessionId) && workStatus.setState(sessionId, 'thinking', seq)) {
           publishWorkStatus();
         }
+        refreshStaleCleanup(sessionId);
         return;
       }
       if (type === 'turn/start') {
+        settle.invalidate(sessionId);
         turnFlags.set(sessionId, { goalRound: false, closing: null }); // 新一轮：清 turn 级标志
         // 不在 turn/start 写 thinking：此刻还不知道本轮是否由定时任务投递开启，写了会在静默轮里
         // 先闪一下思考动画再被回撤。等本轮首条用户消息到了、确认不是静默轮再写。
@@ -236,6 +298,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         lastTodoText.delete(sessionId); // 上一轮的清单文案，不该被下一轮的工具跑完时「恢复」回来
         toolsInFlight.delete(sessionId); // 上一轮若有工具没等到 tool/result（被打断），别拖累这一轮
         publishWorkStatus(); // 清掉上一轮任务文案也要写 S
+        refreshStaleCleanup(sessionId);
         return;
       }
       if (
@@ -256,24 +319,38 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
       );
       if (!next) {
         // turn/end 的 null（aborted / blocked / 未知 kind）＝该会话回合已结束：清掉会话状态，让展示回到空闲或
-        // 落到其他活跃会话，防止回合被打断后永久卡在上一档；其他事件的 null 是「不关心」，忽略。
+        // 落到其他活跃会话，防止回合被打断后永久卡在上一档；assistant/message 代表回合内仍有模型输出，作废待判定并续期看门狗；
+        // 其余无关元数据事件（标题更新等）完全忽略，避免误打断 1.5s 完成判定或 5s 后台复查，也不给看门狗无限续命。
         if (type === 'turn/end') {
           resetSession(sessionId);
+        } else if (type === 'assistant/message') {
+          settle.invalidate(sessionId);
+          refreshStaleCleanup(sessionId);
         }
         return;
       }
+      // 任何真实的工作状态变更事件都让该会话上一次待判定的完成态或后台复查作废。
+      settle.invalidate(sessionId);
       if (type === 'turn/end' && next === 'success') {
         // 会话门：子代理 / 委派会话的完成不写完成态；条目清掉，免得它作为陈旧档位占住展示。
         if (!shouldNotifySession(session)) {
           resetSession(sessionId);
           return;
         }
-        // 完成态先挂起：与通知同口径，确认这条会话确实没活了才写；有活什么都不写（不合成状态）。
-        settle.schedule(sessionId, () => {
-          if (!workStatus.setState(sessionId, 'success', seq)) return;
-          publishWorkStatus();
-          scheduleTerminalCleanup(sessionId);
-        });
+        // 完成态先挂起：确认这条会话确实没活了才写；若此刻还有后台活，继续周期复查并在后台活静默结束后清掉条目（issue #475）。
+        refreshStaleCleanup(sessionId);
+        settle.schedule(
+          sessionId,
+          () => {
+            cancelStaleCleanup(sessionId);
+            if (!workStatus.setState(sessionId, 'success', seq)) return;
+            publishWorkStatus();
+            scheduleTerminalCleanup(sessionId);
+          },
+          () => {
+            resetSession(sessionId);
+          },
+        );
         return;
       }
       // 工具详情（「修改 index.ts」这类具体描述）：比通用档位文案有用得多，workStatusEnabled
@@ -293,6 +370,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
       const changed = workStatus.setState(sessionId, next, seq);
       if (outcome?.task !== undefined) workStatus.setTask(sessionId, outcome.task);
       publishWorkStatus(); // 档位或文案变了 → 写 S（内容没变时它自己会短路，不产生多余写入）
+      refreshStaleCleanup(sessionId);
       // 同会话同状态不重复更新（防刷屏）：写已经落定，这里只负责跳过终态清理的重排
       if (!changed) return;
       // 终态只展示短暂窗口后自动清理：陈旧完成态不再浮上来（Bug 3 的一环，顺带缓解 Bug 2 残留）。
@@ -304,6 +382,8 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     return () => {
       dispose();
       settle.dispose();
+      for (const t of staleTimers.values()) clearTimeout(t);
+      staleTimers.clear();
       for (const t of terminalTimers.values()) clearTimeout(t);
       terminalTimers.clear();
     };

@@ -28,3 +28,24 @@ export async function hasRunningWork(ctx: HostContext, sessionId: string): Promi
     return false; // 查询失败不阻塞完成态（与「判据不可用时放行」同一策略）
   }
 }
+
+/**
+ * 这条会话的 Agent 是否仍在回合中（`workspace/session-activity` 的 `turn` 族）。
+ *
+ * `turn` 族由 dsh-agent 的 AgentRegistry 在 Agent `status === 'running'` 时加进活动表（等审批/等回答的回合也算）。
+ * 供非终态静默看门狗到期复核：有 `turn` = 回合还在跑，看门狗应续期而不是当作陈旧状态清掉。
+ *
+ * @param ctx - 宿主上下文；没有 `waterfall` 的伪 ctx 视为判据不可用。
+ * @param sessionId - 会话标识。
+ * @returns Agent 仍在回合中为 `true`；判据不可用或查询失败为 `false`（维持旧行为：到期清掉）。
+ */
+export async function hasLiveTurn(ctx: HostContext, sessionId: string): Promise<boolean> {
+  const waterfall = (ctx as { waterfall?: Waterfall }).waterfall;
+  if (typeof waterfall !== 'function') return false;
+  try {
+    const activity = await waterfall.call(ctx, 'workspace/session-activity', { sessionId }, () => Promise.resolve([]));
+    return Array.isArray(activity) && activity.some((item) => (item as { kind?: unknown } | null)?.kind === 'turn');
+  } catch {
+    return false; // 查询失败按「没有在跑」处理，维持旧的到期清理行为
+  }
+}

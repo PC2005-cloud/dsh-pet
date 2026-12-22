@@ -55,7 +55,7 @@ class FakeRes extends Writable {
 }
 
 /** 起一个全新的插件实例（每个用例一份，用例之间零串扰） */
-function setup(): Harness {
+function setup(opts?: { waterfall?: () => Promise<unknown[]> }): Harness {
   let handler: ((req: unknown, res: unknown) => Promise<void>) | undefined;
   const listeners: Listener[] = [];
   const disposers: Array<() => void> = [];
@@ -76,6 +76,7 @@ function setup(): Harness {
       if (name === 'session/event') listeners.push(cb);
       return noop;
     },
+    ...(opts?.waterfall ? { waterfall: opts.waterfall } : {}),
     webServer: { register: (spec: { handler: typeof handler }) => ((handler = spec.handler), noop) },
     commands: { register: () => noop },
     logger: { warn: () => {}, info: () => {}, debug: () => {}, error: () => {} },
@@ -423,5 +424,70 @@ describe('任务文案生命周期 —— 多会话不串文案', () => {
     const snap = await h.snapshot();
     assert.equal(snap.state, 'working');
     assert.equal(snap.task, 'M1 的任务');
+  });
+});
+
+describe('工作状态非终态卡死兜底（issue #475）', () => {
+  test('回合结束时尚有后台活、随后后台活静默结束：/state 从 working 自动回落空闲', async (t) => {
+    const activity: Array<{ kind: string }> = [{ kind: 'subagent' }];
+    const h = setup({ waterfall: async () => activity });
+    t.after(h.dispose);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.after(() => t.mock.timers.reset());
+
+    h.emit('bot-lead', TURN_START(1));
+    h.emit('bot-lead', DETAILED_CALL(2, 'c1', 'task.ts'));
+    assert.equal((await h.snapshot()).state, 'working');
+
+    h.emit('bot-lead', TURN_END(3, 'completed'));
+    t.mock.timers.tick(1500);
+    await settleAsync();
+    assert.equal((await h.snapshot()).state, 'working', '子代理仍在跑时不提前报完成');
+
+    activity.length = 0;
+    t.mock.timers.tick(5000);
+    await settleAsync();
+    assert.deepEqual(await h.snapshot(), { state: null, task: null, sessionId: null });
+  });
+
+  test('turn/end 丢失导致会话停在 working：满 5 分钟无新事件后 /state 自动回落空闲', async (t) => {
+    const h = setup();
+    t.after(h.dispose);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.after(() => t.mock.timers.reset());
+
+    h.emit('stuck', TURN_START(1));
+    h.emit('stuck', DETAILED_CALL(2, 'c1', 'hung.ts'));
+    assert.equal((await h.snapshot()).state, 'working');
+
+    t.mock.timers.tick(5 * 60 * 1000);
+    await settleAsync();
+    assert.deepEqual(await h.snapshot(), { state: null, task: null, sessionId: null });
+  });
+
+  test('多会话：高优 working 会话超时被回收后，/state 自动回落展示另一活跃会话', async (t) => {
+    const h = setup();
+    t.after(h.dispose);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.after(() => t.mock.timers.reset());
+
+    h.emit('stuck-high', TURN_START(1));
+    h.emit('stuck-high', DETAILED_CALL(2, 'c1', 'hung.ts'));
+    assert.equal((await h.snapshot()).state, 'working');
+
+    // 3 分钟后另一会话开启新回合（thinking 优先级 30 < working 40，此时仍被 stuck-high 压住）
+    t.mock.timers.tick(3 * 60 * 1000);
+    h.emit('active-low', TURN_START(3));
+    h.emit('active-low', TODO(4, ['in_progress', '另一会话仍在思考']));
+    assert.equal((await h.snapshot()).state, 'working');
+
+    // 再过 2 分钟：stuck-high 满 5 分钟超时回收，active-low 仅过 2 分钟仍存活 → 展示切到 active-low
+    t.mock.timers.tick(2 * 60 * 1000);
+    await settleAsync();
+    assert.deepEqual(await h.snapshot(), {
+      state: 'thinking',
+      task: '另一会话仍在思考',
+      sessionId: 'active-low',
+    });
   });
 });
