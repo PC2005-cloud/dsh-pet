@@ -18,7 +18,7 @@ import {
 import type { SessionNotify, ToolCallKey, ToolCallLedger } from './session-notify.ts';
 import { createCompletionSettle } from './completion-settle.ts';
 import { createScheduleRounds } from './schedule-rounds.ts';
-import { hasRunningWork } from './session-activity.ts';
+import { hasLiveTurn, hasRunningWork } from './session-activity.ts';
 import type { WorkStatusBridge } from './work-status-bridge.ts';
 import type { HostSetup } from './setup.ts';
 import type { HostContext } from './context.ts';
@@ -214,9 +214,17 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
     const t = setTimeout(() => {
       staleTimers.delete(sessionId);
-      if (isWatchdogGuardedState(workStatus.stateOf(sessionId))) {
+      if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
+      // 到期先复核一次：workspace/session-activity 报 `turn`（会话 Agent 仍在回合中，含等审批/等回答）
+      // → 这是长回合长时间没有事件（如本地 ACP agent 跑外部命令），续期而不是误清成空闲。
+      void hasLiveTurn(ctx, sessionId).then((live) => {
+        if (!isWatchdogGuardedState(workStatus.stateOf(sessionId))) return;
+        if (live) {
+          refreshStaleCleanup(sessionId);
+          return;
+        }
         resetSession(sessionId);
-      }
+      });
     }, NON_TERMINAL_KEEP_MS);
     t.unref?.();
     staleTimers.set(sessionId, t);

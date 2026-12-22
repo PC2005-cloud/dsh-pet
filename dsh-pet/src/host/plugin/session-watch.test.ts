@@ -271,6 +271,8 @@ describe('工作状态监听的完成态闸门', () => {
 
     // 距最后一次事件满 5 分钟无任何后续事件 → 清掉 working，保留等用户操作的 waiting
     t.mock.timers.tick(3 * 60 * 1000);
+    await settle();
+    await settle();
     assert.equal(h.states.has('s-work'), false, '非终态超过 5 分钟无事件应自动回收');
     assert.equal(h.states.get('s-wait'), 'waiting', 'waiting 等用户交互，不应被工作态看门狗误清');
   });
@@ -301,7 +303,37 @@ describe('工作状态监听的完成态闸门', () => {
     t.mock.timers.tick(4 * 60 * 1000);
     h.emit(s2, { type: 'session/title-updated', seq: 2, data: {} });
     t.mock.timers.tick(60 * 1000);
+    await settle();
+    await settle();
     assert.equal(h.states.has('s2'), false, '无关杂项事件不应给看门狗续命');
+  });
+
+  test('看门狗到期先复核 turn 活动：Agent 仍在回合中就续期，不再误清成空闲；turn 结束后照旧清掉', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const activity: unknown[] = [{ kind: 'turn' }];
+    const h = make(activity);
+    const s1 = { header: { id: 's-turn' } };
+
+    h.emit(s1, { type: 'tool/call', seq: 1, data: { name: 'bash' } });
+    assert.equal(h.states.get('s-turn'), 'working');
+
+    // 长回合静默超过 5 分钟，但 workspace/session-activity 仍报 turn（Agent 还在跑）→ 必须续期
+    t.mock.timers.tick(5 * 60 * 1000);
+    await settle();
+    await settle();
+    assert.equal(h.states.get('s-turn'), 'working', 'turn 仍在跑时看门狗不应把工作态清成空闲');
+
+    // 再静默 4 分钟：续期后的看门狗还没到点，仍保持 working
+    t.mock.timers.tick(4 * 60 * 1000);
+    await settle();
+    assert.equal(h.states.get('s-turn'), 'working');
+
+    // 又一个 5 分钟到期、这次 turn 已经消失 → 照旧清掉
+    activity.length = 0;
+    t.mock.timers.tick(5 * 60 * 1000);
+    await settle();
+    await settle();
+    assert.equal(h.states.has('s-turn'), false, 'turn 结束后到期复核应照旧清掉');
   });
 
   test('卸载执行 cleanup 后：非终态看门狗与后台复查定时器全部停掉', async (t) => {
