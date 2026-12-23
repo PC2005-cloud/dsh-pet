@@ -213,7 +213,7 @@ export class PlaybackStore {
   }
 
   /**
-   * 落到一个终态：写状态、更新时间、摘掉「当前活跃」、唤醒在等这个状态的人。
+   * 写入新状态：写状态、更新时间、终态时摘掉「当前活跃」、唤醒在等这个状态的人。
    * 这是唯一的状态写入点，所以等待者唤醒只在这里发生（不需要 diff、不需要比对）。
    */
   private finish(playbackId: string, status: PlaybackStatus, reason?: string): void {
@@ -223,7 +223,9 @@ export class PlaybackStore {
     record.updatedAt = Date.now();
     if (status === 'ended') record.endedAt = record.updatedAt;
     if (reason !== undefined) record.reason = reason;
-    if (this.activeByPet.get(record.petId) === playbackId) this.activeByPet.delete(record.petId);
+    if (isTerminalStatus(status) && this.activeByPet.get(record.petId) === playbackId) {
+      this.activeByPet.delete(record.petId);
+    }
     const set = this.waiters.get(playbackId);
     if (!set) return;
     for (const waiter of [...set]) {
