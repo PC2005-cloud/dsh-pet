@@ -17,6 +17,7 @@ import { displayOfHotkey } from '../../../shared/display-hotkey.ts';
 import { SLEEP_HOTKEY_HINT, isSleepHotkey } from '../../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT, isTodoHotkey } from '../../../shared/todo/hotkey.ts';
 import { NOTE_HOTKEY_HINT, isNoteHotkey } from '../../../shared/note/hotkey.ts';
+import { PICK_POSITION_HOTKEY_HINT, isPickPositionHotkey } from '../../../shared/pick-position-hotkey.ts';
 import type { PetDisplay } from '../../../shared/types.ts';
 import { bindOpenChat } from './open-chat.ts';
 import { registerPetChatHandle } from './registry.ts';
@@ -283,6 +284,8 @@ export function createCardEntry(rt: CardEntryRuntime) {
 
     // 悬停标记：快捷键与拖拽都只在"鼠标停在这只宠物上"时生效，避免和页面其它交互抢事件。
     const hoverRef = useRef(false);
+    const startPickPositionRef = useRef<() => void>(() => {});
+    startPickPositionRef.current = startPickPosition;
     // 挂载时注册一次监听，但始终调用最新的 openChat 闭包（它读 ref，不能捕获旧值）。
     const openChatRef = useRef<(image?: File) => void>(openChat);
     openChatRef.current = openChat;
@@ -317,7 +320,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
     openChatWithImageRef.current = openChatWithImage;
     const screenshotRef = useRef<() => void>(screenshot);
     screenshotRef.current = screenshot;
-    // 全局快捷键要能遥控这一只：登记开关窗、开关录音，卸载时摘掉。
+    // 全局快捷键要能遥控这一只：登记开关窗、开关录音、截图与指定位置，卸载时摘掉。
     // 句柄里全走 ref，卡片重渲染不会让登记表拿到过期闭包；cfgRef 本身也是稳定引用，列进依赖只为满足规则。
     useEffect(
       () =>
@@ -330,10 +333,11 @@ export function createCardEntry(rt: CardEntryRuntime) {
           stopHear: () => stopChatHearRef.current(),
           isHearing: () => chatRef.current?.isHearing() ?? false,
           screenshot: () => screenshotRef.current(),
+          pickPosition: () => startPickPositionRef.current(),
         }),
       [cfgRef],
     );
-    // 悬停键共用一次挂载：L 开对话、按住 M 说话、S 截图、Z 切换睡/醒、D 开关待办、1-4 切显示位置。
+    // 悬停键共用一次挂载：L 开对话、按住 M 说话、S 截图、Z 切换睡/醒、D 开关待办、N 笔记、G 指定位置、1-4 切显示位置。
     // 全部只在鼠标停在这只宠物上时生效；按住说话另有一条——焦点在宠物自己的弹窗里也算，
     // 但在弹窗输入框里打字时不算（否则拼音里的 m 会被当成开录，见 createHearHold）。
     useEffect(() => {
@@ -379,6 +383,11 @@ export function createCardEntry(rt: CardEntryRuntime) {
         if (isTodoHotkey(e)) {
           e.preventDefault();
           toggleTodoRef.current();
+          return;
+        }
+        if (isPickPositionHotkey(e)) {
+          e.preventDefault();
+          startPickPositionRef.current();
           return;
         }
         if (!isNoteHotkey(e)) return;
@@ -437,7 +446,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
         const tail: MenuNode[] = [
           // 显示位置子菜单与桌面端同一份；改成不含 web 的值后本宠物会从页面消失。
           displayMenuBranch(),
-          { label: MENU_LABELS['pick-position'], action: 'pick-position' },
+          { label: MENU_LABELS['pick-position'], action: 'pick-position', hint: PICK_POSITION_HOTKEY_HINT },
           { label: MENU_LABELS.home, action: 'home' },
         ];
         // 条目级 menu 决定一级显示哪些项、什么顺序；没配（或空数组）时原样返回，默认菜单不变。

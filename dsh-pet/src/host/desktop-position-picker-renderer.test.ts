@@ -136,3 +136,53 @@ test('选点等待期间随机链掷到 move 也不试走位，结束后恢复',
   proto.playIdle.call(sprite);
   assert.deepEqual(calls, ['stopMove', 'tryMove', 'play:走路']);
 });
+
+test('桌面悬停按 G 启动指定位置选点，指针不在宠物上时不触发', () => {
+  const calls: string[] = [];
+  class PetSprite {}
+  vm.runInNewContext(readHelper('../../runtime/electron-helper/sprite/input.js'), {
+    PetSprite,
+    S: {
+      displayOfHotkey: () => undefined,
+      isChatHotkey: () => false,
+      isCaptureHotkey: () => false,
+      isTodoHotkey: () => false,
+      isNoteHotkey: () => false,
+      isPickPositionHotkey: (e: { key: string }) => e.key.toLowerCase() === 'g',
+      isSleepHotkey: () => false,
+    },
+    console,
+  });
+  type Sprite = {
+    hearHold: { onKeyDown: () => boolean };
+    hoverBody: boolean;
+    beginPickPosition: () => void;
+  };
+  const sprite = Object.assign(Object.create(PetSprite.prototype) as Sprite, {
+    hearHold: { onKeyDown: () => false },
+    hoverBody: true,
+    beginPickPosition: () => calls.push('pick'),
+  });
+  const proto = PetSprite.prototype as unknown as { onHotkey: (this: unknown, e: unknown) => void };
+  let prevented = false;
+  proto.onHotkey.call(sprite, {
+    key: 'g',
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.deepEqual(calls, ['pick']);
+
+  calls.length = 0;
+  prevented = false;
+  sprite.hoverBody = false;
+  proto.onHotkey.call(sprite, {
+    key: 'g',
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, false);
+  assert.deepEqual(calls, []);
+});

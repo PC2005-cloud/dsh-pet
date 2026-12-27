@@ -8,7 +8,7 @@
  */
 import { petBridge } from '../../settings/bridge.ts';
 
-/** 一张卡对外能做的七个动作：开、关、问开没开、开录、收尾、问在不在录、截图。 */
+/** 一张卡对外能做的八个动作：开、关、问开没开、开录、收尾、问在不在录、截图、进入指定位置选点。 */
 export interface PetChatHandle {
   /** 打开（或聚焦）这只宠物的浮动对话弹窗。 */
   readonly open: () => void;
@@ -24,6 +24,8 @@ export interface PetChatHandle {
   readonly isHearing: () => boolean;
   /** 截一帧：弹窗开着就塞进当前弹窗，没开就带着图打开；截不到时什么都不做。 */
   readonly screenshot: () => void;
+  /** 进入「指定位置」选点；已在选点中时由卡片自己忽略重复触发。 */
+  readonly pickPosition: () => void;
 }
 
 /** 按宠物 id 登记；Map 的插入序就是渲染序，「第一只」的兜底直接靠它。 */

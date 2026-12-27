@@ -79,7 +79,7 @@ Object.assign(PetSprite.prototype, {
       S.displayMenuBranch(),
       // 重载配置：请宿主重启桌面 Helper，全部窗口按最新配置重建。维护动作，排在回到初始位置之前。
       { label: S.MENU_LABELS.reload, action: 'reload' },
-      { label: S.MENU_LABELS['pick-position'], action: 'pick-position' },
+      { label: S.MENU_LABELS['pick-position'], action: 'pick-position', hint: S.PICK_POSITION_HOTKEY_HINT },
       { label: S.MENU_LABELS.home, action: 'home' },
     ];
     // 第三方菜单项统一收在「更多」下：label 唯一的直接平铺，label 重名的按 owner 分子菜单。

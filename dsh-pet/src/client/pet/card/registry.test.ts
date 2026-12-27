@@ -36,6 +36,7 @@ function makeHandle(calls: string[]): PetChatHandle & { hearing: boolean; opened
     stopHear: () => calls.push('stop'),
     isHearing: () => handle.hearing,
     screenshot: () => calls.push('screenshot'),
+    pickPosition: () => calls.push('pick-position'),
   };
   return handle;
 }

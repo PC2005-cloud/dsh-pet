@@ -12,6 +12,7 @@ import type { FunctionComponent } from 'react';
 import { HEAR_HOTKEY_HINT } from '../../shared/chat/hear-hold.ts';
 import { CAPTURE_HOTKEY_HINT, CHAT_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
 import { DISPLAY_HOTKEY_HINTS } from '../../shared/display-hotkey.ts';
+import { PICK_POSITION_HOTKEY_HINT } from '../../shared/pick-position-hotkey.ts';
 import { SLEEP_HOTKEY_HINT } from '../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT } from '../../shared/todo/hotkey.ts';
 import { NOTE_HOTKEY_HINT } from '../../shared/note/hotkey.ts';
@@ -27,7 +28,7 @@ const BODY_ID = 'pet-cfg-shortcuts';
 /** 粘贴不是我们注册的命令，键帽按平台推导（macOS 是 ⌘V），不写死字符串。 */
 const PASTE_KEYCAP = keycapOf({ code: 'KeyV', modifiers: ['primary'] });
 
-/** 三条可改绑命令的当前键帽；悬停键不在这里——它们不能改绑。 */
+/** 各条可改绑命令的当前键帽；悬停键不在这里——它们不能改绑。 */
 interface GlobalKeycaps {
   /** 开关浮动对话。 */
   readonly open: string;
@@ -35,16 +36,19 @@ interface GlobalKeycaps {
   readonly hear: string;
   /** 截图。 */
   readonly capture: string;
+  /** 指定位置。 */
+  readonly position: string;
   /** 打开右侧栏对话面板。 */
   readonly sidebar: string;
 }
 
-/** 现读一遍三条全局命令的键帽。 */
+/** 现读一遍各条全局命令的键帽。 */
 function readKeycaps(ctx: ShortcutHost): GlobalKeycaps {
   return {
     open: petShortcutKeycap(ctx, 'chat'),
     hear: petShortcutKeycap(ctx, 'hear'),
     capture: petShortcutKeycap(ctx, 'capture'),
+    position: petShortcutKeycap(ctx, 'position'),
     sidebar: petChatShortcutKeycap(ctx),
   };
 }
@@ -94,6 +98,7 @@ export function makeShortcutsCard(rt: SettingsRuntime, ctx: ShortcutHost): Funct
             row('shortcutRowTodo', TODO_HOTKEY_HINT),
             row('shortcutRowNote', NOTE_HOTKEY_HINT),
             row('shortcutRowSleep', SLEEP_HOTKEY_HINT),
+            row('shortcutRowPosition', PICK_POSITION_HOTKEY_HINT),
             row('shortcutRowDisplay', DISPLAY_HOTKEY_HINTS.join(' · ')),
           ],
         }),
@@ -106,6 +111,7 @@ export function makeShortcutsCard(rt: SettingsRuntime, ctx: ShortcutHost): Funct
             row('shortcutRowChat', keycaps.open),
             row('shortcutRowHear', keycaps.hear),
             row('shortcutRowCapture', keycaps.capture),
+            row('shortcutRowPosition', keycaps.position),
             row('shortcutRowSidebar', keycaps.sidebar),
           ],
         }),

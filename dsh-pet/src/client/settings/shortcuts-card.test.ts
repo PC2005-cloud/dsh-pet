@@ -1,5 +1,5 @@
 /**
- * 快捷键卡的契约：五行都在、键位取自真源、改绑后跟着变，且与页尾参考卡一样是折叠卡。
+ * 快捷键卡的契约：各行都在、键位取自真源、改绑后跟着变，且与页尾参考卡一样是折叠卡。
  *
  * 这张卡唯一的价值就是「键位只有一处真源」——悬停键读共享常量，全局键读 DSH 的目录。
  * 哪天有人把键位写死，这里的断言就会红。
@@ -12,6 +12,7 @@ import type { jsx } from 'react/jsx-runtime';
 
 import { HEAR_HOTKEY_HINT } from '../../shared/chat/hear-hold.ts';
 import { CAPTURE_HOTKEY_HINT, CHAT_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
+import { PICK_POSITION_HOTKEY_HINT } from '../../shared/pick-position-hotkey.ts';
 import { SLEEP_HOTKEY_HINT } from '../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT } from '../../shared/todo/hotkey.ts';
 import { keycapOf, type ShortcutHost } from '../app-shortcut.ts';
@@ -44,12 +45,13 @@ function makeCtx(rows: Row[]): ShortcutHost {
   };
 }
 
-/** 四条命令被改绑后的样子：键帽里出现的字母都不是默认值。 */
+/** 五条命令被改绑后的样子：键帽里出现的字母都不是默认值。 */
 const REBOUND: Row[] = [
   { id: 'pet-chat.open', keys: ['Ctrl', '+', 'Alt', '+', 'J'] },
   { id: 'pet-chat.float', keys: ['Ctrl', '+', 'Alt', '+', 'K'] },
   { id: 'pet-chat.hear', keys: ['Ctrl', '+', 'Alt', '+', 'H'] },
   { id: 'pet-chat.capture', keys: ['Ctrl', '+', 'Alt', '+', 'Y'] },
+  { id: 'pet.position', keys: ['Ctrl', '+', 'Alt', '+', 'W'] },
 ];
 
 /** 默认组合：目录里没有这一行时的兜底文案。 */
@@ -57,6 +59,7 @@ const CHAT_DEFAULT = keycapOf({ code: 'KeyP', modifiers: ['primary', 'shift'] })
 const FLOAT_DEFAULT = keycapOf({ code: 'KeyL', modifiers: ['primary', 'shift'] });
 const HEAR_DEFAULT = keycapOf({ code: 'KeyM', modifiers: ['primary', 'shift'] });
 const CAPTURE_DEFAULT = keycapOf({ code: 'KeyS', modifiers: ['primary', 'shift'] });
+const POSITION_DEFAULT = keycapOf({ code: 'KeyG', modifiers: ['primary', 'shift'] });
 
 /** 摊平节点树，把所有文本片段收成数组。 */
 function texts(node: unknown): string[] {
@@ -96,6 +99,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
     assert.ok(text.includes('Ctrl+Alt+K'), '打开对话用改绑后的键');
     assert.ok(text.includes('Ctrl+Alt+H'), '语音输入用改绑后的键');
     assert.ok(text.includes('Ctrl+Alt+Y'), '截图用改绑后的键');
+    assert.ok(text.includes('Ctrl+Alt+W'), '指定位置用改绑后的键');
     assert.ok(text.includes('Ctrl+Alt+J'), '侧栏对话用改绑后的键');
   });
 
@@ -104,6 +108,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
     assert.ok(text.includes(FLOAT_DEFAULT), '打开对话');
     assert.ok(text.includes(HEAR_DEFAULT), '语音输入');
     assert.ok(text.includes(CAPTURE_DEFAULT), '截图');
+    assert.ok(text.includes(POSITION_DEFAULT), '指定位置');
     assert.ok(text.includes(CHAT_DEFAULT), '侧栏对话');
   });
 
@@ -114,6 +119,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
     assert.ok(text.includes(CAPTURE_HOTKEY_HINT), '截图');
     assert.ok(text.includes(TODO_HOTKEY_HINT), '待办');
     assert.ok(text.includes(SLEEP_HOTKEY_HINT), '睡觉');
+    assert.ok(text.includes(PICK_POSITION_HOTKEY_HINT), '指定位置');
   });
 
   test('两组标题与说明、以及全部行标签都在', () => {
@@ -131,6 +137,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
       'shortcutRowTodo',
       'shortcutRowSleep',
       'shortcutRowDisplay',
+      'shortcutRowPosition',
       'shortcutRowSidebar',
     ]) {
       assert.ok(text.includes(key), key + ' 应该出现');

@@ -30,6 +30,7 @@ export * from './env-view.ts';
 export * from './bubble-hold.ts';
 export * from './display-hotkey.ts';
 export * from './sleep-hotkey.ts';
+export * from './pick-position-hotkey.ts';
 export * from './todo/index.ts';
 export * from './note/index.ts';
 export * from './tooltip.ts';

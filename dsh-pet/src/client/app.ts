@@ -202,7 +202,7 @@ export function makeFactory(): (require: (mod: string) => any) => any {
       });
 
       // 快捷键独立注册：不挂在侧栏注册里——侧栏服务缺失时侧栏没了，快捷键不该跟着没。
-      // 三条命令共用 app-shortcut 的注册壳，任何一条失败都只丢它自己。
+      // 各条命令共用 app-shortcut 的注册壳，任何一条失败都只丢它自己。
       let sidebarChatReady = false;
       ctx.effect(() => {
         const sidebarChat = registerPetChatShortcut(
