@@ -1,7 +1,7 @@
 /**
  * 第三方对话实现的注册表：多槽，每个 provider id 一份，互不覆盖。
  *
- * 一个实现可分别提供召回、生成、接收三个环节；缺哪个，那一步就退回核心的内置行为。
+ * 一个实现可分别提供召回、生成、接收、碎碎念生成四个环节；缺哪个，那一步就退回核心的内置行为。
  * 插入顺序即注册顺序，目录按它输出；注销只删自己那条，迟到的注销不影响后来者。
  * 只登记与查找：不召回、不生成、不落盘（那些归 ./plugin/chat-memory）。
  * 内置实现 `native` 常驻注册表，任何时刻都解析得到。
@@ -10,6 +10,7 @@
 import type { ChatGenerateInput, ChatGenerateResult } from './chat.ts';
 import type { MemeEntry } from './memes.ts';
 import type { WeatherFacts } from './time-context.ts';
+import type { WhisperGenerateResult, WhisperRequest, WhisperTrigger } from './whisper.ts';
 
 /** 内置实现的 id；第三方不能占用它。 */
 export const NATIVE_MEMORY_ID = 'native';
@@ -81,7 +82,29 @@ export interface CaptureTurn {
   readonly ts: number;
 }
 
-/** 第三方长期记忆实现；注册后由注册表按 id 收录。 */
+/** 一次第三方碎碎念生成请求；给足核心已经准备好的上下文，由实现决定怎么说这一句。 */
+export interface WhisperProviderInput {
+  /** 宿主上下文；需要时可使用 DSH 的模型等能力。 */
+  readonly ctx: ChatGenerateInput['ctx'];
+  /** 哪只宠物要说这一句。 */
+  readonly petId: string;
+  /** 触发来源。 */
+  readonly kind: WhisperTrigger;
+  /** 核心已经拼好的人设、名字与当前环境。 */
+  readonly system: string;
+  /** 本次已经解析好的最终生成指令。 */
+  readonly instruction: string;
+  /** 核心已经抽中的配图；未配图时缺省。 */
+  readonly meme?: NonNullable<WhisperRequest['meme']>;
+  /** 用户给碎碎念指定的模型；没指定时缺省。 */
+  readonly preferred?: NonNullable<WhisperRequest['preferred']>;
+}
+
+/** 第三方碎碎念生成结果：只决定文字；失败分支复用内置结果契约。 */
+export type WhisperProviderResult =
+  { readonly ok: true; readonly text: string } | Extract<WhisperGenerateResult, { ok: false }>;
+
+/** 第三方对话 / 碎碎念实现；注册后由注册表按 id 收录。 */
 export interface ChatMemoryProvider {
   /** 小写 kebab-case，全局唯一；`native` 保留给内置实现。 */
   readonly id: string;
@@ -109,6 +132,11 @@ export interface ChatMemoryProvider {
    * @param signal - 核心在超时到点后 abort；可忽略，忽略只会白占上游连接。
    */
   generate?(input: ChatGenerateInput, signal: AbortSignal): Promise<ChatGenerateResult> | ChatGenerateResult;
+  /**
+   * 接管碎碎念生成：给了就用它，没给就用内置生成。
+   * 成功只返回文字；失败、超时或返回非法形状都按生成失败处理，不回落到内置生成。
+   */
+  whisper?(input: WhisperProviderInput, signal: AbortSignal): Promise<WhisperProviderResult> | WhisperProviderResult;
 }
 
 /** 可选实现目录；Cordis `list()` 与 `GET /memory/providers` 返回同一份。 */
@@ -148,9 +176,10 @@ function validateMemoryProvider(def: unknown): asserts def is ChatMemoryProvider
   if (
     typeof provider.recall !== 'function' &&
     typeof provider.capture !== 'function' &&
-    typeof provider.generate !== 'function'
+    typeof provider.generate !== 'function' &&
+    typeof provider.whisper !== 'function'
   ) {
-    throw new TypeError(`provider ${provider.id} 的 recall / capture / generate 至少要有一个是函数`);
+    throw new TypeError(`provider ${provider.id} 的 recall / capture / generate / whisper 至少要有一个是函数`);
   }
   const timeoutMs = provider.timeoutMs;
   if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
@@ -159,7 +188,7 @@ function validateMemoryProvider(def: unknown): asserts def is ChatMemoryProvider
 }
 
 /**
- * 注册一个长期记忆实现。
+ * 注册一个对话 / 碎碎念实现。
  *
  * @param def - 实现定义；`id` 已被占用时拒绝，不做覆盖。
  * @returns 注销函数；只在「当前仍是这一份」时才清空自己那条。

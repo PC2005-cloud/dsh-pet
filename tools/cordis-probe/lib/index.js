@@ -4,7 +4,7 @@
  * - `balance` —— 五个 mock 服务商（三种内置形态 + 两种自定义多页），验证余额气泡展示层；
  * - `voice`   —— 一个 mock 合成（固定提示音），验证 `voice.register`；
  * - `speech`  —— 一个 mock 识别（回带字节数的假文字），验证 `speech.register`；
- * - `memory`  —— 一个 mock 对话（召回 + 生成 + 接收三个环节全给），验证 `memory.register`。
+ * - `memory`  —— 一个 mock 对话（召回 + 生成 + 接收 + 碎碎念生成四个环节全给），验证 `memory.register`。
  *
  * 另有两项 DSH 既有要求：余额服务商要先经 `registerConfigurableProviders` 进模型目录、
  * 再经 `registerAdapter` 挂路由，才能在设置页被选中 —— 那不是 dsh-pet 的接口。
@@ -103,7 +103,7 @@ export function apply(ctx) {
     }
   }
 
-  // 6) 对话：召回 + 生成 + 接收三个环节都实现
+  // 6) 对话：召回 + 生成 + 接收 + 碎碎念生成四个环节都实现
   if (api.memory) {
     try {
       ctx.effect(() => api.memory.register(createMockMemoryProvider()));

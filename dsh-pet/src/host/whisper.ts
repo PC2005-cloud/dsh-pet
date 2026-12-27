@@ -16,13 +16,16 @@ import { supportsReasoningOff } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
 import { modelCandidates, modelLabel, type ModelRef } from './model-selection.ts';
 
+/** 碎碎念触发来源：manual = 右键 / 命令 / HTTP，whisper = 自动周期。 */
+export type WhisperTrigger = 'manual' | 'whisper';
+
 /** 生成失败原因（与 shared/whisper.ts 的 WhisperState 失败分支同构）。 */
 export type WhisperGenerateResult =
   | { ok: true; text: string; image?: string }
   | { ok: false; reason: 'provider-missing' | 'generate-error'; message?: string };
 
-/** 单次生成超时（ms）：碎碎念不需要长输出，30s 足够。 */
-const TIMEOUT_MS = 30_000;
+/** 单次生成超时（ms）：碎碎念与第三方碎碎念实现共用这个上限。 */
+export const WHISPER_TIMEOUT_MS = 30_000;
 
 /** 碎碎念指令：纯文本（没有配图时的原样请求）。 */
 const USER_TEXT = '随便说一句日常碎碎念，一句就好，20 字以内。';
@@ -62,6 +65,15 @@ export interface WhisperRequest {
   preferred?: ModelRef;
   /** 功能指令（梦话传 SLEEP_TALK_INSTRUCTION）；缺省 = 碎碎念指令。 */
   instruction?: string;
+}
+
+/**
+ * 取本次请求最终要用的生成指令：调用方显式给了就用它（例如梦话），否则按是否配图取内置指令。
+ * @param request - 已解析的生成请求。
+ * @returns 生成时实际使用的指令文本。
+ */
+export function whisperInstructionOf(request: Pick<WhisperRequest, 'instruction' | 'meme'>): string {
+  return request.instruction ?? (request.meme ? userTextWithMeme(request.meme) : USER_TEXT);
 }
 
 /**
@@ -110,7 +122,7 @@ async function generateWith(
   sel: ModelRef,
   request: WhisperRequest,
 ): Promise<WhisperGenerateResult> {
-  const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const deadline = AbortSignal.timeout(WHISPER_TIMEOUT_MS);
   // 仅当模型声明支持 reasoning effort（含 "off"）时才传，否则省略：
   // 无 reasoning 元数据的模型显式传 off 会被 dsh-llm 判为 UNSUPPORTED_REASONING_EFFORT，
   // 折叠成空流（表现为「模型未返回文本」）。
@@ -124,9 +136,7 @@ async function generateWith(
     purpose: PET_WHISPER_PURPOSE,
     messages: [
       createUserMessage({
-        content: [
-          { type: 'text', text: request.instruction ?? (request.meme ? userTextWithMeme(request.meme) : USER_TEXT) },
-        ],
+        content: [{ type: 'text', text: whisperInstructionOf(request) }],
         source: { kind: 'user' },
       }),
     ],

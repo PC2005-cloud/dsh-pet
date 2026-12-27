@@ -5,7 +5,7 @@
 | 半侧 | 职责 |
 |---|---|
 | 客户端 | 页面右下角面板，列出 dsh-pet 的服务并调用（`ctx.get`，零请求） |
-| 宿主 | 装上即注册：五个余额服务商、一个 mock 语音合成、一个 mock 识别、一个 mock 对话（召回 + 生成 + 接收） |
+| 宿主 | 装上即注册：五个余额服务商、一个 mock 语音合成、一个 mock 识别、一个 mock 对话（召回 + 生成 + 接收 + 碎碎念生成） |
 
 ## 安装
 
@@ -22,7 +22,7 @@ DSH 设置 →「添加插件」→ 填本目录绝对路径，重启 `dsh web`�
 | `speech` | 设置页选中「Mock 识别」 |
 | `memory` | 设置页「记忆实现」选中「Mock 对话」（或配置里写 `memory.provider: "mock-memory"`） |
 
-`memory` 这一组同时挂了三个环节：`generate` 接管回复生成、`recall` 注入上一轮、`capture` 收下这一轮。
+`memory` 这一组同时挂了四个环节：`generate` 接管回复生成、`recall` 注入上一轮、`capture` 收下这一轮、`whisper` 接管碎碎念生成。
 
 ## 文件
 
@@ -34,7 +34,7 @@ DSH 设置 →「添加插件」→ 填本目录绝对路径，重启 `dsh web`�
 | `lib/mock-adapter.js` | 让 mock 服务商出现在模型选择器里 |
 | `lib/mock-voice.js` | mock 合成：不论文本与音色，一律返回一段内置提示音（0.3 秒 660Hz） |
 | `lib/mock-speech.js` | mock 识别：不看音频，一律回「mock 识别：收到 N 字节」 |
-| `lib/mock-memory.js` | mock 对话：生成带 `[MOCK-GENERATE]`、召回带 `[MOCK-RECALL-OK]`、每只宠物存最近 5 轮 |
+| `lib/mock-memory.js` | mock 对话：生成带 `[MOCK-GENERATE]`、召回带 `[MOCK-RECALL-OK]`、碎碎念带 `[MOCK-WHISPER]`、每只宠物存最近 5 轮 |
 
 ## 怎么验证各分组生效
 
@@ -54,6 +54,16 @@ DSH 设置 →「添加插件」→ 填本目录绝对路径，重启 `dsh web`�
 2. 再发一句带「记得 / 上次」的话，回复里能看到「上次你说过：…」和 `[MOCK-RECALL-OK]`——`recall` 改写了本轮输入，`capture` 也收下了上一轮。
 
 这两个标记都是 mock 自己写的，原生生成产生不了它们，所以看到即证明接管成功。
+
+### 碎碎念
+
+设置页选中「Mock 对话」后，手动触发一次碎碎念（或等自动周期）：
+
+1. 气泡文字应以 `[MOCK-WHISPER]` 开头，并带上 `pet=<宠物 id> kind=<manual 或 whisper>`；
+2. 如果这一句有配图，文字末尾会带 `meme=<配图名>`，配图本身仍由核心显示；
+3. 气泡没有经过模型生成。看到这个标记就说明 `whisper` 节点正在接管，没有回落到内置碎碎念生成。
+
+其中 `kind=manual` 表示右键、命令或 HTTP 手动触发，`kind=whisper` 表示自动周期触发。梦话不经过这个节点，仍会使用内置生成。
 
 ## 余额 mock 一览
 

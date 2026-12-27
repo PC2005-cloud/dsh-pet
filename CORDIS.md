@@ -384,7 +384,7 @@ ctx.get('petApi7340').speech.list();
 
 ### memory.register
 
-第三方插件注册自己的对话实现：召回、生成、接收三个环节各自可选。可以注册多个，配置里写哪个 `id` 就走哪个。内置的 `native` 也只是一个普通实现，没有特权。
+第三方插件注册自己的对话实现：召回、生成、接收、碎碎念生成四个环节各自可选。可以注册多个，配置里写哪个 `id` 就走哪个。内置的 `native` 也只是一个普通实现，没有特权。
 
 **参数**
 
@@ -396,17 +396,18 @@ ctx.get('petApi7340').speech.list();
 | `recall` | function? | 入参 `{ petId, userText, prepared, raw }` 与 `signal`；返回整个请求体，或 `undefined` 表示不介入 |
 | `capture` | function? | 入参 `{ petId, userText, replyText, action?, image?, ts }`；返回值被忽略 |
 | `generate` | function? | 入参 `{ ctx, system, history, userText, pool, actions, preferred, image }` 与 `signal`；返回 `{ ok: true, text, image?, action? }` 或 `{ ok: false, reason, message? }` |
+| `whisper` | function? | 入参 `{ ctx, petId, kind, system, instruction, meme?, preferred? }` 与 `signal`；返回 `{ ok: true, text }` 或 `{ ok: false, reason, message? }` |
 
-`recall` / `capture` / `generate` 至少要有一个。
+`recall` / `capture` / `generate` / `whisper` 至少要有一个。
 
 **返回**：`() => void`，注销函数。配合 `ctx.effect` 使用，插件卸载时自动注销。
 
-**抛错**：定义不是对象、`id` 不是 kebab-case、`id` 占用 `native`、`name` 为空、三个方法都缺失、`timeoutMs` 不是正数、`id` 已被注册。
+**抛错**：定义不是对象、`id` 不是 kebab-case、`id` 占用 `native`、`name` 为空、四个方法都缺失、`timeoutMs` 不是正数、`id` 已被注册。
 
 **行为**
 
 - **多实现并存**：每个 `id` 一份，互不覆盖；注销只清「仍是自己那份」，迟到的注销不会顶掉后来者。
-- 配置项是 `memoryProvider`，存 provider id；解析不到时回落 `native` 并记一条日志——聊天不会因为配置写错而中断（生成也一并回到内置）。
+- 配置项是 `memory.provider`，存 provider id；解析不到时回落 `native` 并记一条日志——聊天不会因为配置写错而中断（生成也一并回到内置）。
 - `recall` 返回**整个请求体** `{ system, history, userText }`，核心直接用它生成，不再拼装；返回 `undefined` 表示本轮不介入，用核心拼好的那份。
 - 返回值要过形状校验：三个字段缺一个就整份丢弃、记日志、按不介入处理。
 - `prepared` 是核心拼好的那份（人设 + 时间环境 + 最近 N 轮）；`raw` 是原始事实（人设正文、当前时刻、城市天气、节日、配图池、动作名、宠物身份），想自己拼就用后者。
@@ -415,6 +416,30 @@ ctx.get('petApi7340').speech.list();
 - 给了 `generate` 就由它生成回复，没给就用内置生成；`pool` / `actions` / `image` 原样传过去，返回的 `image` / `action` 原样落盘与播放。
 - `generate` 抛错、超时或返回值形状非法都按生成失败处理，**不回落到内置**——选了哪个实现就只用哪个。
 - **写入始终由核心完成**：选哪个实现都不影响 `memory.json` 的读写，聊天记录不会因为切到第三方而丢。
+- `whisper` 与对话共用同一个 `memory.provider` 选择，不另设配置。未实现它就用内置碎碎念生成（`native` 与 `powercontext` 都没有实现）；实现了就用它，抛错、超时或返回非法形状都按生成失败处理，**不回落到内置**。
+- `whisper` 的 `kind` 是 `manual`（右键 / 命令 / HTTP）或 `whisper`（自动周期）；`instruction` 是已经解析好的最终生成指令，`meme` 是核心选中的配图，`preferred` 是用户指定的碎碎念模型。成功只返回文字，配图仍由核心按 `meme` 附带，气泡、语音、动画、日志与状态写入也都由核心负责；不调用 `capture`，不写聊天记忆。梦话不经过 `whisper`，仍走内置生成。
+- `whisper` 的固定超时为 30 秒（与内置碎碎念相同），不受上面的 `timeoutMs` 控制；超时会 abort `signal`，实现忽略信号也不会拖住核心。
+
+只提供碎碎念的实现同样注册在 `memory.register`，不需要实现对话三件套：
+
+```js
+export const inject = ['petApi7340'];
+
+export function apply(ctx) {
+  ctx.effect(() =>
+    ctx.get('petApi7340').memory.register({
+      id: 'my-whisper',
+      name: '我的碎碎念',
+      async whisper({ petId, instruction }, signal) {
+        const res = await fetch('http://127.0.0.1:9002/whisper?pet=' + encodeURIComponent(petId), { signal });
+        if (!res.ok) return { ok: false, reason: 'generate-error', message: 'HTTP ' + res.status };
+        const body = await res.json();
+        return { ok: true, text: body.text };
+      },
+    }),
+  );
+}
+```
 
 ```js
 export const inject = ['petApi7340'];
@@ -464,7 +489,7 @@ ctx.get('petApi7340').memory.list();
 | --- | --- | --- |
 | `id` | string | 要取的实现 id；空串等价于 `native` |
 
-**返回**：`ChatMemoryProvider`，即注册时传进去的**同一个实例**（不是副本）。可以直接调它的 `recall` / `generate` / `capture`，这三个方法都可选。
+**返回**：`ChatMemoryProvider`，即注册时传进去的**同一个实例**（不是副本）。可以直接调它的 `recall` / `generate` / `capture` / `whisper`，这四个方法都可选。
 
 **行为**
 

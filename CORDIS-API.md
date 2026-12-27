@@ -29,7 +29,7 @@ dsh-pet 提供两个 Cordis 服务：页面内的 `petApi7340`（浏览器半侧
 | `voice.list()` | 列出全部合成实现与音色 |
 | `speech.register(def)` | 注册一个语音识别实现 |
 | `speech.list()` | 列出全部识别实现 |
-| `memory.register(def)` | 注册一个长期记忆实现 |
+| `memory.register(def)` | 注册一个对话与碎碎念实现 |
 | `memory.list()` | 列出全部记忆实现 |
 | `memory.resolve(id)` | 按 id 取已注册的实现实例（未注册回落内置） |
 

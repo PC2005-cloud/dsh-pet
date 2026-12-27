@@ -21,10 +21,10 @@ import { festivalOf } from '../time-context.ts';
 import { findPetInstance, readAllConfig, removeRoundsByTs, sliceMemoryRounds } from '../config.ts';
 import type { PetImageRef } from '../image-attachment.ts';
 import { limitPool, matchMeme, pickMeme, readMemePool, type MemeEntry } from '../memes.ts';
-import { generateWhisper } from '../whisper.ts';
+import { generateWhisperReply } from '../whisper-provider.ts';
+import { generateWhisper, SLEEP_TALK_INSTRUCTION, type WhisperTrigger } from '../whisper.ts';
 import { createMemoryOrphans } from './memory-orphans.ts';
 import { configuredModel } from '../model-selection.ts';
-import { SLEEP_TALK_INSTRUCTION } from '../whisper.ts';
 import { pickVoiceSurface, type VoiceTarget } from '../surface.ts';
 import type { HostSetup } from './setup.ts';
 import type { HostContext } from './context.ts';
@@ -184,6 +184,19 @@ export function createChatMemory(deps: ChatMemoryInput) {
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 5;
   };
 
+  /** 选当前条目的对话实现；未注册的 id 回落 native 并记一条日志。 */
+  const resolveMemoryProvider = (conf: Record<string, unknown>): ChatMemoryProvider => {
+    const memoryConf = conf.memory;
+    const configuredId = String(
+      memoryConf && typeof memoryConf === 'object' ? ((memoryConf as Record<string, unknown>).provider ?? '') : '',
+    ).trim();
+    const provider = resolveChatMemoryProvider(configuredId);
+    if (configuredId !== '' && configuredId !== provider.id) {
+      log.warn('[dsh-pet] 对话实现未注册：' + configuredId + '，本轮用 ' + provider.id);
+    }
+    return provider;
+  };
+
   /**
    * 第三方召回：按 provider 声明的超时 abort，拿到整个请求体。
    *
@@ -252,7 +265,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     petId: string,
     image?: string,
     voiceTo?: VoiceTarget,
-    kind: 'whisper' | 'manual' = 'manual',
+    kind: WhisperTrigger = 'manual',
   ): Promise<
     | { ok: true; text: string; image?: string }
     | { ok: false; reason: 'provider-missing' | 'generate-error' | 'unknown-pet' | 'unknown-image'; message?: string }
@@ -277,11 +290,15 @@ export function createChatMemory(deps: ChatMemoryInput) {
       return { ok: false, reason: 'unknown-image', message: '表情包不在池内：' + image };
     }
     const meme = forced ?? (found.conf.whisperImageEnabled === true ? pickMeme(pool) : undefined);
-    // 模型：条目配置的 whisperModel 优先（留空 = 不指定）；生成侧失败会回落到当前对话的模型重试一次
-    const result = await generateWhisper(ctx, {
-      system,
-      meme,
-      preferred: configuredModel(found.conf, 'whisperModel'),
+    // 碎碎念复用对话实现的选择：实现提供了 whisper 就由它生成，没有就走内置。
+    const provider = resolveMemoryProvider(found.conf);
+    // 模型：条目配置的 whisperModel 优先（留空 = 不指定）；内置生成失败会回落到当前对话的模型重试一次
+    const result = await generateWhisperReply({
+      provider,
+      ctx,
+      request: { system, meme, preferred: configuredModel(found.conf, 'whisperModel') },
+      petId,
+      kind,
     });
     if (!result.ok) {
       // 失败不写 S：静默跳过 + warn，不伪造文案、不弹错误气泡
@@ -468,15 +485,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const context = await withMemoryLock(() => readContext(petId, env));
     if (context === null) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
     const { cfg, found, pool, actions, list, system } = context;
-    // 记忆实现：配置里的 id 决定用谁；未注册的 id 在解析时就回落内置，这里补一条日志说明。
-    const memoryConf = found.conf.memory;
-    const configuredId = String(
-      memoryConf && typeof memoryConf === 'object' ? ((memoryConf as Record<string, unknown>).provider ?? '') : '',
-    ).trim();
-    const provider = resolveChatMemoryProvider(configuredId);
-    if (configuredId !== '' && configuredId !== provider.id) {
-      log.warn('[dsh-pet] 记忆 provider 未注册：' + configuredId + '，本轮用 ' + provider.id);
-    }
+    const provider = resolveMemoryProvider(found.conf);
     // 图片只记尺寸与字节数（不记 base64）：模型不支持读图时 dsh-llm 会把它投影成占位文本，靠这行日志定位
     if (image !== undefined) {
       log.info(

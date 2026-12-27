@@ -1,9 +1,10 @@
 /**
- * Mock 对话实现：同时提供召回、生成、接收三个环节，验证 `petApi7340.memory` 的完整入口。
+ * Mock 对话实现：同时提供召回、生成、接收、碎碎念生成四个环节，验证 `petApi7340.memory` 的完整入口。
  *
  * - `generate` 接管回复生成：回一段带标记的文本，模型完全不参与，一眼能看出这一轮是 mock 回的。
  * - `recall` 只在问「记得 / 之前 / 上次」时注入最近一轮，并要求模型复读标记。
  * - `capture` 收下每一轮，供下一次召回使用。
+ * - `whisper` 接管碎碎念生成：回一段带标记的文本，并带上触发来源与核心选中的配图名。
  *
  * 不联网、不落盘；进程内存态，重启即空。
  * @module dsh-cordis-probe/mock-memory
@@ -20,6 +21,9 @@ export const MOCK_RECALL_MARKER = '[MOCK-RECALL-OK]';
 
 /** 生成文本的固定前缀：回复里出现它 = 这一轮由 mock 生成，内置生成没有参与。 */
 export const MOCK_GENERATE_MARKER = '[MOCK-GENERATE]';
+
+/** 碎碎念文本的固定前缀：气泡里出现它 = 这一句由 mock 的 whisper 节点生成。 */
+export const MOCK_WHISPER_MARKER = '[MOCK-WHISPER]';
 
 /**
  * 造一个 mock 对话 provider。
@@ -85,6 +89,27 @@ export function createMockMemoryProvider() {
       history.push({ userText, replyText, ts });
       if (history.length > MAX_TURNS) history.splice(0, history.length - MAX_TURNS);
       turns.set(petId, history);
+    },
+
+    /**
+     * 接管碎碎念生成：回一段带标记的文本，并带上宠物、触发来源与核心选中的配图名。
+     *
+     * 不返回 image：配图由核心按已经抽中的 meme 附带，用来验证发布骨架没有交给第三方控制。
+     *
+     * @param input - `{ petId, kind, meme? }`；system / instruction / preferred 由核心准备，本 mock 不读取。
+     * @returns 固定成功的结果，形状与碎碎念注册节点的返回值一致。
+     */
+    whisper({ petId, kind, meme }) {
+      return {
+        ok: true,
+        text:
+          MOCK_WHISPER_MARKER +
+          ' pet=' +
+          petId +
+          ' kind=' +
+          kind +
+          (meme && typeof meme.name === 'string' ? ' meme=' + meme.name : ''),
+      };
     },
   };
 }

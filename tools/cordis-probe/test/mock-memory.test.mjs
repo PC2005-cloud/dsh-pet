@@ -1,12 +1,17 @@
 /**
- * mock 记忆的行为测试：钉住“存轮、只对问记忆的话召回、召回可区分、按宠物隔离、只留 5 轮、坏输入不写”。
+ * mock 对话的行为测试：钉住“存轮、只对问记忆的话召回、召回可区分、按宠物隔离、只留 5 轮、坏输入不写、碎碎念带来源和配图标记”。
  *
  * 跑法：node --test tools/cordis-probe/test/mock-memory.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MOCK_GENERATE_MARKER, MOCK_RECALL_MARKER, createMockMemoryProvider } from '../lib/mock-memory.js';
+import {
+  MOCK_GENERATE_MARKER,
+  MOCK_RECALL_MARKER,
+  MOCK_WHISPER_MARKER,
+  createMockMemoryProvider,
+} from '../lib/mock-memory.js';
 
 test('普通对话不召回；存过一轮后，问“记得”才注入最近一轮并要求复读标记', () => {
   const memory = createMockMemoryProvider();
@@ -64,4 +69,28 @@ test('坏输入不写：userText 或 replyText 不是字符串时跳过', () => 
   memory.capture({ petId: 'main', userText: 1, replyText: 'a' });
   memory.capture({ petId: 'main', userText: 'q', replyText: null });
   assert.equal(memory.recall({ petId: 'main', userText: '记得吗' }), undefined);
+});
+
+test('碎碎念：由 whisper 节点接管，带标记、宠物、手动/自动来源与核心选中的配图名', () => {
+  const memory = createMockMemoryProvider();
+  const manual = memory.whisper({
+    petId: 'pet-2',
+    kind: 'manual',
+    system: '人设',
+    instruction: '随便说一句',
+    meme: { name: '可爱', desc: '卖萌立绘' },
+  });
+  assert.deepEqual(manual, { ok: true, text: '[MOCK-WHISPER] pet=pet-2 kind=manual meme=可爱' });
+  assert.equal('image' in manual, false, 'mock 只返回文字；配图由核心按 meme 附带');
+
+  const automatic = memory.whisper({
+    petId: 'pet-2',
+    kind: 'whisper',
+    system: '人设',
+    instruction: '随便说一句',
+  });
+  assert.deepEqual(automatic, { ok: true, text: '[MOCK-WHISPER] pet=pet-2 kind=whisper' });
+  assert.equal(automatic.text.includes('meme='), false, '没抽中配图时不带配图名');
+  assert.ok(manual.text.startsWith(MOCK_WHISPER_MARKER));
+  assert.equal(memory.recall({ petId: 'main', userText: '上次说什么' }), undefined, '碎碎念不写对话记忆');
 });
