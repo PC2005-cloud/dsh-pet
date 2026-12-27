@@ -1,10 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { writePrivateJson, readAiSettings } from './ai-storage.ts';
+import { writePrivateJson, writeAiSettings, readAiSettings, restrictFile } from './ai-storage.ts';
 import { createStandaloneAi } from './ai-provider.ts';
+
+/** 只认 Windows 上会留下宽权限的内置主体与 SID；测试跳过时不会执行。 */
+const WIDE_ACL_PATTERN = /(?:Everyone|Authenticated Users|BUILTIN\\Users|S-1-1-0|S-1-5-11|S-1-5-32-545)/i;
+
+/** 调用本机 icacls，读取或修改 Windows ACL。 */
+function runIcacls(args: string[]): string {
+  return execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'), args, {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+}
 
 test('private JSON writes atomically; rejects non-file destinations and cleans failed serialization', () => {
   const home = mkdtempSync(join(tmpdir(), 'pet-ai-storage-'));
@@ -81,6 +93,32 @@ test('persistence failure pauses a previously ready backend and never logs key m
     assert.equal(ai.isReady(), true);
   } finally {
     ai.dispose();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('Windows 显式宽 ACE：restrictFile 后不再残留宽主体', { skip: process.platform !== 'win32' }, () => {
+  const home = mkdtempSync(join(tmpdir(), 'pet-ai-acl-'));
+  try {
+    const path = join(home, 'explicit-wide-acl.json');
+    writeFileSync(path, '{}');
+    runIcacls([path, '/grant:r', '*S-1-1-0:M', '*S-1-5-11:M', '*S-1-5-32-545:RX']);
+    assert.match(runIcacls([path]), WIDE_ACL_PATTERN, '夹具必须先带上显式宽 ACE');
+    restrictFile(path);
+    assert.doesNotMatch(runIcacls([path]), WIDE_ACL_PATTERN);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('Windows AI 设置：写入后读取成功且文件不含宽 ACL', { skip: process.platform !== 'win32' }, () => {
+  const home = mkdtempSync(join(tmpdir(), 'pet-ai-acl-'));
+  try {
+    writeAiSettings(home, { value: 1 });
+    assert.deepEqual(readAiSettings(home), { value: 1 });
+    const path = join(home, 'dsh-pet', 'standalone-ai.json');
+    assert.doesNotMatch(runIcacls([path]), WIDE_ACL_PATTERN);
+  } finally {
     rmSync(home, { recursive: true, force: true });
   }
 });

@@ -30,7 +30,10 @@ import { currentPetDataDir } from '../host/pet-data-location.ts';
 /** 配置文件的字节上限。 */
 const MAX_CONFIG_BYTES = 32_768;
 
-/** 只把权限授给当前用户；绝不把 shell 命令、账户名或未校验的 SID 交给 icacls。 */
+/** 已固化的宽授权主体；SID 固定为 Windows 内置值，不接受外部输入。 */
+const WIDE_ACCESS_SIDS = ['*S-1-1-0', '*S-1-5-11', '*S-1-5-32-545'] as const;
+
+/** 只把权限授给当前用户：Windows 同时清继承 ACE 与内置宽主体的显式授权。 */
 function restrictFile(path: string): void {
   if (process.platform !== 'win32') {
     chmodSync(path, 0o600);
@@ -43,9 +46,10 @@ function restrictFile(path: string): void {
   );
   const sid = identity.match(/\bS-1-\d+(?:-\d+)+\b/)?.[0];
   if (!sid) throw new Error('Cannot identify file owner');
+  // /inheritance:r 只清继承 ACE；显式挂上的宽授权必须按固定 SID 移除。
   execFileSync(
     join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'),
-    [path, '/inheritance:r', '/grant:r', `*${sid}:F`],
+    [path, '/inheritance:r', '/remove:g', ...WIDE_ACCESS_SIDS, '/grant:r', `*${sid}:F`],
     { stdio: 'pipe', windowsHide: true },
   );
 }
@@ -132,3 +136,6 @@ export function writePrivateJson(path: string, settings: unknown): void {
     throw error;
   }
 }
+
+/** @internal 仅供测试直接验证显式宽 ACE 收敛，不属于公开 API。 */
+export { restrictFile };
