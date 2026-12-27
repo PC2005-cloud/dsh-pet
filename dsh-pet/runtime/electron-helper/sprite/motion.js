@@ -12,28 +12,31 @@ Object.assign(PetSprite.prototype, {
     const pm = this.pendingMove;
     if (!pm || this.moveRef !== null) return;
     this.pendingMove = null;
-    const { startRatio, startYRatio, targetRatio, leadSec, tailSec } = pm;
+    const { startRatio, startYRatio, targetRatio, targetYRatio = startYRatio, leadSec, tailSec } = pm;
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 10.09;
-    const travelWindow = Math.max(0.1, duration - leadSec - tailSec);
     const token = ++this.moveToken;
     const W = VIEW.w;
     const H = VIEW.h;
     const step = () => {
       if (this.moveToken !== token) return;
       const t = el.currentTime || 0;
-      let ratioX;
-      if (t <= leadSec) ratioX = startRatio;
-      else if (t >= duration - tailSec) ratioX = targetRatio;
-      // 按规划落点插值而不是 dir × 距离：minDist/maxDist 为负时符号必须保留，
-      // 否则规划往左、驱动往右，走完再跳回原本的方向。
-      else ratioX = startRatio + (targetRatio - startRatio) * ((t - leadSec) / travelWindow);
+      const current = S.sampleTimedMove({
+        startXRatio: startRatio,
+        startYRatio,
+        targetXRatio: targetRatio,
+        targetYRatio,
+        elapsedSec: t,
+        durationSec: duration,
+        leadSec,
+        tailSec,
+      });
       // 移动的是窗口（宠物包围盒跟随）；本体在窗口内的偏移由 sendBounds 按钳制情况算
-      this.sendBounds(ratioX * W - this.halfW, startYRatio * H - this.halfH);
-      if (t < duration - tailSec) {
+      this.sendBounds(current.x * W - this.halfW, current.y * H - this.halfH);
+      if (!current.done) {
         this.moveRef = requestAnimationFrame(step);
       } else {
         this.moveRef = null;
-        this.customPos = { rx: targetRatio, ry: startYRatio };
+        this.customPos = { rx: targetRatio, ry: targetYRatio };
       }
     };
     this.moveRef = requestAnimationFrame(step);
@@ -282,6 +285,38 @@ Object.assign(PetSprite.prototype, {
       this.posFollow = requestAnimationFrame(step);
     };
     this.posFollow = requestAnimationFrame(step);
+  },
+
+  /**
+   * 带移动动画的位置指令：目标仍夹到可达工作区并集，位移时长取视频实际时长。
+   * 动作的 leadSec/tailSec 从动作池的 default + params 合并；拖动中或动作不存在返回 false，不改运动状态。
+   */
+  moveToCenterWithAnimation(rx, ry, anim) {
+    if (this.dragState.active) return false;
+    const action = this.animations.moves.actions.find((item) => item.name === anim);
+    if (!action) return false;
+    const params = Object.assign({}, this.animations.moves.default, action.params || {});
+    this.stopThrow();
+    this.stopMove();
+    const c = S.clampPointToRegion(AREAS, rx * VIEW.w, ry * VIEW.h);
+    const currentX = this.pos.x + this.halfW;
+    const currentY = this.pos.y + this.halfH;
+    const startRatio = currentX / VIEW.w;
+    const targetRatio = c.x / VIEW.w;
+    if (c.x < currentX) this.facing = 'left';
+    else if (c.x > currentX) this.facing = 'right';
+    this.pendingMove = {
+      startRatio,
+      startYRatio: currentY / VIEW.h,
+      targetRatio,
+      targetYRatio: c.y / VIEW.h,
+      totalRatio: Math.abs(targetRatio - startRatio),
+      dir: targetRatio >= startRatio ? 1 : -1,
+      leadSec: params.leadSec,
+      tailSec: params.tailSec,
+    };
+    this.switchTo(anim, true, null);
+    return true;
   },
 
   /**

@@ -66,7 +66,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `GET /dsh-pet-7340/playback/{id}` | **播放回执**：查那次点播的真实状态 |
 | `POST /dsh-pet-7340/playback/{id}/report` | 渲染端上报播放状态（**内部通道**） |
 | `POST /dsh-pet-7340/pose/report?pet=` | 桌面渲染端上报实况（**内部通道**） |
-| `POST /dsh-pet-7340/position?pet=` | **位置控制**（需锁，不碰动画） |
+| `POST /dsh-pet-7340/position?pet=` | **位置控制**（需锁；可选 `anim` 播放移动动画，不传则不改动画） |
 | `POST /dsh-pet-7340/throw?pet=` | **原生抛掷**（需锁） |
 | `POST /dsh-pet-7340/sleep?pet=` | **让它睡下**（睡着期间拒绝打扰） |
 | `POST /dsh-pet-7340/wake?pet=` | **叫醒**（幂等） |

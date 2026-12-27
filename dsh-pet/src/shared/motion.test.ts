@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorPixel, fitWindowInArea, windowFitKey } from './motion.ts';
+import { anchorPixel, fitWindowInArea, sampleTimedMove, windowFitKey } from './motion.ts';
 
 /** 实测窗口尺寸：左右余量 0.5×size，上余量取气泡/待办面板高度的最大值。 */
 const WINDOW = { width: 880, height: 782 };
@@ -30,6 +30,35 @@ const fitOf = (bodyX: number, bodyY: number, extra: Partial<Parameters<typeof fi
     insetY: INSET.y,
     ...extra,
   });
+
+describe('sampleTimedMove —— 视频计时走位采样', () => {
+  const move = {
+    startXRatio: 0.2,
+    startYRatio: 0.1,
+    targetXRatio: 0.8,
+    targetYRatio: 0.7,
+    durationSec: 10,
+    leadSec: 2,
+    tailSec: 3,
+  };
+
+  test('预备段停在起点，inclusive 边界不提前动', () => {
+    assert.deepEqual(sampleTimedMove({ ...move, elapsedSec: 0 }), { x: 0.2, y: 0.1, done: false });
+    assert.deepEqual(sampleTimedMove({ ...move, elapsedSec: 2 }), { x: 0.2, y: 0.1, done: false });
+  });
+
+  test('行进段 x/y 按同一进度线性插值', () => {
+    const sample = sampleTimedMove({ ...move, elapsedSec: 4.5 });
+    assert.ok(Math.abs(sample.x - 0.5) < 1e-12);
+    assert.ok(Math.abs(sample.y - 0.4) < 1e-12);
+    assert.equal(sample.done, false);
+  });
+
+  test('到 duration-tailSec 精确落到目标并标记 done', () => {
+    assert.deepEqual(sampleTimedMove({ ...move, elapsedSec: 7 }), { x: 0.8, y: 0.7, done: true });
+    assert.deepEqual(sampleTimedMove({ ...move, elapsedSec: 9.9 }), { x: 0.8, y: 0.7, done: true });
+  });
+});
 
 describe('fitWindowInArea —— 不钳窗口的平台（Windows / macOS）', () => {
   test('没有工作区：窗口原样探出屏幕 → 本体偏移就是余量', () => {

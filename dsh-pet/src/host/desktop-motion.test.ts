@@ -6,7 +6,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import * as physics from '../shared/physics.ts';
+import { clampPointToRegion } from '../shared/displays.ts';
 import { pick } from '../shared/pickers.ts';
+import { sampleTimedMove } from '../shared/motion.ts';
 import type { Rect } from '../shared/types.ts';
 
 const require = createRequire(import.meta.url);
@@ -16,8 +18,9 @@ const AREA: Rect = { x: 0, y: 0, width: 1920, height: 1040 };
 
 const globals = globalThis as unknown as Record<string, unknown>;
 globals.PetSprite = function PetSprite() {};
-globals.S = { ...physics, pick };
+globals.S = { ...physics, clampPointToRegion, pick, sampleTimedMove };
 globals.VIEW = { x: 0, y: 0, w: 1920, h: 1080 };
+globals.AREAS = [AREA];
 globals.toScreen = (v: number): number => v;
 globals.window = {
   matchMedia: () => ({ matches: false }),
@@ -70,7 +73,13 @@ interface MotionSprite {
   pos: { x: number; y: number };
   customPos: { rx: number; ry: number } | null;
   videoA: { style: Record<string, string> };
+  facing: string;
+  dragState: { active: boolean };
+  anim?: string;
+  pendingMove: unknown;
   startThrow(px: number, py: number, vx: number, vy: number): void;
+  startMoveDrive(el: { duration: number; currentTime: number }): void;
+  moveToCenterWithAnimation(rx: number, ry: number, anim: string): boolean;
 }
 
 /** 构造挂有真实 motion.js 原型方法的最小精灵替身。 */
@@ -79,6 +88,7 @@ function makeMotionSprite(areas: Rect[] = [AREA]) {
   const sideAllow = 137.5;
   const space = physics.throwSpace({ areas, panels: areas, size, sideAllow });
   const played: string[] = [];
+  const switched: Array<{ anim: string; once: boolean; playbackId: string | null }> = [];
   const squashes: number[] = [];
   const sprite = Object.assign(Object.create(spriteProto), {
     size,
@@ -92,10 +102,17 @@ function makeMotionSprite(areas: Rect[] = [AREA]) {
     confineToScreen: false,
     physics: { ...physics.DEFAULT_PHYSICS, petCollision: false },
     others: {},
-    animations: { impacts: ['碰撞回应-眩晕扶额'] },
+    animations: {
+      impacts: ['碰撞回应-眩晕扶额'],
+      moves: {
+        default: { leadSec: 2, tailSec: 2 },
+        actions: [{ name: '走路甲' }, { name: '跑步乙', params: { leadSec: 1.75, tailSec: 4.8 } }],
+      },
+    },
     sleeping: false,
     anim: '待机呼吸休闲',
     facing: 'left',
+    dragState: { active: false },
     front: 0,
     videoA: { style: { transformOrigin: '', transform: '' } },
     videoB: { style: { transformOrigin: '', transform: '' } },
@@ -123,12 +140,16 @@ function makeMotionSprite(areas: Rect[] = [AREA]) {
       played.push(name);
       this.anim = name;
     },
+    switchTo(this: { anim: string }, name: string, once: boolean, playbackId: string | null) {
+      switched.push({ anim: name, once, playbackId });
+      this.anim = name;
+    },
     startSquash(this: unknown, el: { style: Record<string, string> }, depth = physics.SQ_SQUASH) {
       squashes.push(depth);
       origStartSquash.call(this, el, depth);
     },
   }) as MotionSprite;
-  return { sprite, space, played, squashes };
+  return { sprite, space, played, squashes, switched };
 }
 
 describe('sprite/motion.js —— 多子步抛掷撞击动画与落地 Q 弹接线', () => {
@@ -196,6 +217,86 @@ describe('sprite/motion.js —— 多子步抛掷撞击动画与落地 Q 弹接�
       assert.equal(single.squashes.length, 1, '收敛微跳与贴地滑行至落定只应触发一次 startSquash');
     } finally {
       slideFrames.restore();
+    }
+  });
+});
+
+describe('sprite/motion.js —— 指定目标的移动动画走位', () => {
+  test('startMoveDrive 按视频时间走完 x/y，收脚开始精确到位', () => {
+    const frames = withFakeFrames();
+    try {
+      const { sprite } = makeMotionSprite();
+      sprite.pendingMove = {
+        startRatio: 0.5,
+        startYRatio: 0.5,
+        targetRatio: 0.8,
+        targetYRatio: 0.7,
+        totalRatio: 0.3,
+        dir: 1,
+        leadSec: 1,
+        tailSec: 1,
+      };
+      const video = { duration: 10, currentTime: 0.5 };
+      sprite.startMoveDrive(video);
+      frames.tick(0);
+      assert.deepEqual(sprite.pos, { x: 740, y: 416 }, '预备段停在起点');
+
+      video.currentTime = 5;
+      frames.tick(0);
+      assert.deepEqual(sprite.pos, { x: 1028, y: 524 }, '行进段 x/y 按同一进度插值');
+
+      video.currentTime = 9;
+      frames.tick(0);
+      assert.equal(frames.queued, 0);
+      assert.deepEqual(sprite.pos, { x: 1316, y: 632 }, '收脚开始精确到目标');
+      assert.deepEqual(sprite.customPos, { rx: 0.8, ry: 0.7 });
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('moveToCenterWithAnimation 选动作、合并 params、改朝向并登记显式目标', () => {
+    const frames = withFakeFrames();
+    try {
+      const { sprite, switched } = makeMotionSprite();
+      assert.equal(sprite.moveToCenterWithAnimation(0.8, 0.7, '跑步乙'), true);
+      assert.deepEqual(switched, [{ anim: '跑步乙', once: true, playbackId: null }]);
+      assert.equal(sprite.facing, 'right');
+      const pending = sprite.pendingMove as {
+        startRatio: number;
+        startYRatio: number;
+        targetRatio: number;
+        targetYRatio: number;
+        leadSec: number;
+        tailSec: number;
+      };
+      assert.ok(Math.abs(pending.startRatio - 820 / 1920) < 1e-12);
+      assert.ok(Math.abs(pending.startYRatio - 423.75 / 1080) < 1e-12);
+      assert.equal(pending.targetRatio, 0.8);
+      assert.equal(pending.targetYRatio, 0.7);
+      assert.equal(pending.leadSec, 1.75);
+      assert.equal(pending.tailSec, 4.8);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('未知动作或拖动中 → false，不切源也不登记 pendingMove', () => {
+    const frames = withFakeFrames();
+    try {
+      const unknown = makeMotionSprite();
+      assert.equal(unknown.sprite.moveToCenterWithAnimation(0.8, 0.7, '不存在'), false);
+      assert.deepEqual(unknown.switched, []);
+      assert.equal(unknown.sprite.pendingMove, null);
+      assert.equal(unknown.sprite.anim, '待机呼吸休闲');
+
+      const dragging = makeMotionSprite();
+      dragging.sprite.dragState.active = true;
+      assert.equal(dragging.sprite.moveToCenterWithAnimation(0.8, 0.7, '走路甲'), false);
+      assert.deepEqual(dragging.switched, []);
+      assert.equal(dragging.sprite.pendingMove, null);
+    } finally {
+      frames.restore();
     }
   });
 });

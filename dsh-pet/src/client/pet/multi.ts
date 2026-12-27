@@ -35,7 +35,7 @@ import type {
   PetFacing,
   PetLeafName,
   PollState,
-  PositionMode,
+  PositionCue,
   SayCue,
   SectionLeafName,
   SleepState,
@@ -192,9 +192,7 @@ export function createPetMulti(
       Record<string, { name?: string; url?: string; seq: number; playbackId?: string; facing?: PetFacing }>
     >({});
     const [posCueTick, setPosCueTick] = useState(0);
-    const posCueRef = useRef<
-      Record<string, { x: number; y: number; mode: PositionMode; duration: number; seq: number }>
-    >({});
+    const posCueRef = useRef<Record<string, PositionCue & { seq: number }>>({});
     const [throwCueTick, setThrowCueTick] = useState(0);
     const throwCueRef = useRef<Record<string, { angle: number; power: number; seq: number }>>({});
     // 占用锁是状态而不是指令：PetCard 读它决定冻结，并按 expiresAt 自行解除。

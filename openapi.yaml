@@ -970,8 +970,18 @@ paths:
         **允许半个身体出屏**：传 `0.01` 就真的挪到那儿，不会按「身体贴边」再夹一次。
         用户手动拖拽则仍是身体贴边——两条路径互不影响。
 
-        **不碰动画**：这是纯位置接口——不换 `anim`、不播走路动画。若宠物正在走路，本次调用会
-        打断走路，收尾走既有逻辑。
+        **可选移动动画 `anim`**：不传 `anim` 时保持纯位置语义——不换 `anim`、不播走路动画；若宠物
+        正在走路，本次调用会打断走路，收尾走既有逻辑。
+
+        传 `anim` 时必须是当前宠物 `animations.moves.actions` 里的动作名，或 `random`；且只能配
+        `mode: line`。`instant` / `spring` 带 `anim` 返回 `bad-request`，未知或非移动动作名也返回
+        `bad-request`。宿主把 `random` 按当前宠物的移动动作池等概率抽成一个**具体动作名**再写入
+        指令，成功响应回实际选中的 `anim`，两端播放同一段。
+
+        带 `anim` 时请求的 `duration` 不再参与计时（可省略）：总时长取该动画视频的实际时长，开头
+        `leadSec` 秒原地不动，在视频时长减去 `tailSec` 时到达目标并在终点保持到结束。`leadSec` 与
+        `tailSec` 取 `animations.moves.default` 与该动作 `params` 的合并结果；位移按请求的 `x/y`
+        在活动窗口内直线补间。
 
         **撞上用户拖拽时静默丢弃**：渲染端发现手指正按在宠物身上（含点击与拖拽）就丢掉这一拍。
         此时本端点**依然回 `ok: true`**——动作端点只表示"受理了"，不表示"生效了"（与 `POST /anim`
@@ -983,10 +993,11 @@ paths:
         | --- | --- |
         | `instant` | 一帧到位 |
         | `spring` | 拖拽跟手那套过阻尼弹簧（`springStep`）平滑追过去——**没有行程时间**，靠"足够近且足够慢"自己收尾 |
-        | `line` | 在 `duration` 毫秒里**直线**走完（像素空间插值），到点精确落位 |
+        | `line` | 在 `duration` 毫秒里**直线**走完（像素空间插值），到点精确落位；带 `anim` 时改按视频时长和首尾延时 |
 
-        `duration` **只在 `line` 模式下必填**（非负有限数，`0` = 立即到位）；`instant` / `spring`
-        给了也**不看**——调用方常把 body 模板整个复用，为此报错只会逼他们删字段。
+        `duration` **只在 line 且不带 `anim` 时必填**（非负有限数，`0` = 立即到位）；带 `anim`
+        时不需要也不参与计时，`instant` / `spring` 给了也不看——调用方常把 body 模板整个复用，
+        为此报错只会逼他们删字段。
       parameters:
         - $ref: "#/components/parameters/PetIdQuery"
         - $ref: "#/components/parameters/LockQuery"
@@ -1020,10 +1031,17 @@ paths:
                 duration:
                   type: number
                   description: |
-                    `line` 模式的行程时间（毫秒）：**该模式下必填**，非负有限数，`0` = 立即到位；
+                    `line` 且不带 `anim` 时的行程时间（毫秒）：**此时必填**，非负有限数，`0` = 立即到位；
                     负数 / `NaN` / `Infinity` / 非数字 → `bad-request`。**不设上限**。
-                    `instant` / `spring` 模式下这个字段被忽略。
+                    带 `anim` 时不需要也不参与计时；`instant` / `spring` 模式下始终忽略。
                   example: 1200
+                anim:
+                  type: string
+                  description: |
+                    可选的移动动画名，必须是当前宠物 `animations.moves.actions` 中的名称，或 `random`。
+                    只能与 `mode: line` 一起用；`random` 会由宿主解析为具体动作名再下发。
+                    带此字段时 `duration` 可省略，位移窗口由视频时长与该动作的 `leadSec` / `tailSec` 决定。
+                  example: 螃蟹走路
               examples:
                 instant:
                   summary: 立即跳到左下角
@@ -1044,12 +1062,20 @@ paths:
                     y: 0.35
                     mode: line
                     duration: 1200
+                animated-line:
+                  summary: 播放移动动画，按该动作的首尾延时有节奏地走到目标
+                  value:
+                    x: 0.5
+                    y: 0.35
+                    mode: line
+                    anim: 螃蟹走路
       responses:
         "200":
           description: |
             恒为 200（除 405/400）：失败通过 `ok: false` 表达，这样调用方只需解析一层即可。
-            成功时额外回 `x`/`y`——**宿主夹取后的值**。
-            `reason` 另有：`bad-request`（坐标/模式非法 / `surface` 缺省或非法）、
+            成功时额外回 `x`/`y`——**宿主夹取后的值**；请求带 `anim` 时还回实际选中的 `anim`
+            （`random` 已解析为具体名字）。
+            `reason` 另有：`bad-request`（坐标/模式/动画名非法、动画配了非 line 模式 / `surface` 缺省或非法）、
             `pet-not-displayed`（带 `display`）。
           content:
             application/json:
@@ -1066,6 +1092,9 @@ paths:
                           y:
                             type: number
                             description: 实际生效的纵向坐标（夹取后）
+                          anim:
+                            type: string
+                            description: 实际选中的移动动画名（仅请求带 `anim` 时出现；`random` 已解析）
                   - $ref: "#/components/schemas/FailureResponse"
         "400":
           description: '请求体不是合法 JSON（`{ "error": "invalid JSON body" }`）'
@@ -4612,8 +4641,14 @@ components:
         duration:
           type: number
           description: |
-            **只有 `mode: line` 才有这个键**（其余模式不带）：行程时间（毫秒），非负有限数，
-            `0` = 立即到位。
+            **只有不带 `anim` 的 `mode: line` 才有这个键**（其余模式与带 `anim` 的指令不带）：
+            行程时间（毫秒），非负有限数，`0` = 立即到位。
+        anim:
+          type: string
+          description: |
+            具体的移动动画名（只有带 `anim` 的 `mode: line` 指令才有；`random` 已由宿主解析）。
+            有了它时位移按视频实际时长与 `animations.moves` 的 `leadSec` / `tailSec` 驱动，
+            不再使用 `duration`。
 
     ThrowLeaf:
       type: object

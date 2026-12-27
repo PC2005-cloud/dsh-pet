@@ -266,6 +266,7 @@ export function createCardRuntime(rt: PetRuntime) {
     // 共享运行时：状态容器、驱动与跨关注点动作拼成一份，指令处理按需取值。
     const hub: CardHub = {
       anims: () => cfgRef.current.animations,
+      applyPosition: motion.applyPosition,
       applyThrow: motion.applyThrow,
       bubbles,
       card,

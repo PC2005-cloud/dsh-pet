@@ -1,5 +1,5 @@
 /**
- * 移动几何、角落定位与窗口落位：纯计算，无 DOM / ref，可独立单测。
+ * 移动几何、视频计时采样、角落定位与窗口落位：纯计算，无 DOM / ref，可独立单测。
  * 移动规划归一化为视口比例，px 换算由调用方完成；角落定位返回宠物根节点左上角的像素坐标。
  * 不负责 rAF 驱动与样式写入，那些在各端的薄壳里。
  * 依赖共享层的选择函数与显示器几何，保证两端算出同一条路线。
@@ -16,6 +16,38 @@ export interface MovePlan {
   targetRatio: number;
   totalRatio: number;
 }
+
+/** 一次视频计时走位的当前比例坐标；`done` 表示已经进入收脚段。 */
+export interface TimedMoveSample {
+  x: number;
+  y: number;
+  done: boolean;
+}
+
+/**
+ * 按视频时间采样走位：开头 `leadSec` 停在起点，到 `durationSec - tailSec` 时精确到达，
+ * 中间在归一化坐标里线性插值；像素换算由调用方做。
+ */
+export const sampleTimedMove = (o: {
+  startXRatio: number;
+  startYRatio: number;
+  targetXRatio: number;
+  targetYRatio: number;
+  elapsedSec: number;
+  durationSec: number;
+  leadSec: number;
+  tailSec: number;
+}): TimedMoveSample => {
+  if (o.elapsedSec <= o.leadSec) return { x: o.startXRatio, y: o.startYRatio, done: false };
+  if (o.elapsedSec >= o.durationSec - o.tailSec) return { x: o.targetXRatio, y: o.targetYRatio, done: true };
+  const travelWindow = Math.max(0.1, o.durationSec - o.leadSec - o.tailSec);
+  const progress = (o.elapsedSec - o.leadSec) / travelWindow;
+  return {
+    x: o.startXRatio + (o.targetXRatio - o.startXRatio) * progress,
+    y: o.startYRatio + (o.targetYRatio - o.startYRatio) * progress,
+    done: false,
+  };
+};
 
 /** 计算一次移动的起点/终点比例坐标；目标越出边界（含边距）时返回 null。
  *  sideAllow = 左右透明边余量：边界按身体贴边而不是按整个视频盒贴边，宠物能走到屏幕边缘、身体不越界。

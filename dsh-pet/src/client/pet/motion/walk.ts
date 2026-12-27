@@ -1,11 +1,12 @@
 /**
- * 自主走位：视频就绪后按播放时间把宠物从起点平移到目标比例，途中直接写根节点位置。
- * 不负责选哪段走路动作（planMoveAction 已决定），也不负责位置跟随的弹簧与拖拽——那是另外两条驱动。
+ * 视频计时走位：自主漫游与 /position 的显式目标移动动画都在视频就绪后按播放时间平移宠物。
+ * 不负责选哪段走路动作（move-action 已规划），也不负责位置跟随的弹簧与拖拽——那是另外两条驱动。
  * 依赖注入的取值函数与当帧度量；rAF 句柄与待走动作由本模块持有，stop 之后同一实例可重新规划。
  * 不变量：同一时刻最多一条走位在跑；停走必须取消在跑的帧并作废已排队的动作。
  * @module dsh-pet/src/client/pet/motion/walk
  */
-import { planMoveAction, type PendingMove } from './move-action.ts';
+import { sampleTimedMove } from '../../../shared/motion.ts';
+import { planMoveAction, planPositionMove, type PendingMove } from './move-action.ts';
 import type { BoxPoint } from './geometry.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
 
@@ -53,6 +54,8 @@ export interface Walk {
   start(el: HTMLVideoElement): void;
   /** 尝试发起一次走位：占用中返回 `true`，无法移动返回 `false`，成功返回动作名。 */
   tryMove(preferredName?: string): boolean | string;
+  /** 尝试发起一次指定目标的移动动画走位；忙、动作不在池中或正在飞行时返回 `false`。 */
+  tryMoveTo(preferredName: string, rx: number, ry: number): boolean;
   /** 停走：作废已排队的动作并取消在跑的帧。 */
   stop(): void;
 }
@@ -81,20 +84,24 @@ export function createWalk(deps: WalkDeps): Walk {
     const move = pending;
     pending = null;
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : FALLBACK_DURATION_SEC;
-    const travelWindow = Math.max(0.1, duration - move.leadSec - move.tailSec);
+    const targetYRatio = move.targetYRatio ?? move.startYRatio;
     const own = ++token;
     const step = (): void => {
       if (token !== own) return;
       const t = el.currentTime || 0;
       const { halfW, halfH } = deps.metrics();
       const { width: W, height: H } = deps.viewport();
-      let ratioX: number;
-      if (t <= move.leadSec) ratioX = move.startRatio;
-      else if (t >= duration - move.tailSec) ratioX = move.targetRatio;
-      // 按规划落点插值而不是 dir × 距离：minDist/maxDist 为负时符号必须保留，
-      // 否则规划往左、驱动往右，走完再跳回原本的方向。
-      else ratioX = move.startRatio + (move.targetRatio - move.startRatio) * ((t - move.leadSec) / travelWindow);
-      const box = { x: ratioX * W - halfW, y: move.startYRatio * H - halfH };
+      const current = sampleTimedMove({
+        startXRatio: move.startRatio,
+        startYRatio: move.startYRatio,
+        targetXRatio: move.targetRatio,
+        targetYRatio,
+        elapsedSec: t,
+        durationSec: duration,
+        leadSec: move.leadSec,
+        tailSec: move.tailSec,
+      });
+      const box = { x: current.x * W - halfW, y: current.y * H - halfH };
       const rootEl = deps.root();
       if (rootEl) {
         rootEl.style.left = box.x + 'px';
@@ -104,10 +111,10 @@ export function createWalk(deps: WalkDeps): Walk {
       }
       // 回写包围盒：走完一段后抛掷起点与互撞矩形都读它，不回写就会用到上一次拖拽/飞行的位置。
       deps.setBox(box);
-      if (t < duration - move.tailSec) frame = requestAnimationFrame(step);
+      if (!current.done) frame = requestAnimationFrame(step);
       else {
         frame = null;
-        deps.commit({ rx: move.targetRatio, ry: move.startYRatio });
+        deps.commit({ rx: move.targetRatio, ry: targetYRatio });
       }
     };
     frame = requestAnimationFrame(step);
@@ -134,6 +141,21 @@ export function createWalk(deps: WalkDeps): Walk {
     return action.anim;
   };
 
+  const tryMoveTo = (preferredName: string, rx: number, ry: number): boolean => {
+    if (frame !== null || pending !== null || deps.isFlying()) return false;
+    const action = planPositionMove({
+      moves: deps.moves(),
+      animName: preferredName,
+      center: deps.center(),
+      viewport: deps.viewport(),
+      target: { rx, ry },
+    });
+    if (action === null) return false;
+    pending = action.pending;
+    deps.play(action.anim);
+    return true;
+  };
+
   const stop = (): void => {
     pending = null;
     token++;
@@ -143,5 +165,5 @@ export function createWalk(deps: WalkDeps): Walk {
     }
   };
 
-  return { hasPending, start, stop, tryMove };
+  return { hasPending, start, stop, tryMove, tryMoveTo };
 }

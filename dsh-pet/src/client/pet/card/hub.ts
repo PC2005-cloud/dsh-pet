@@ -10,6 +10,7 @@ import type { OwnAnimation } from '../animation/animation.ts';
 import type { BubbleSlots } from './bubble-slots.ts';
 import type { PositionFollow } from '../motion/position-follow.ts';
 import type { Animations } from '../../../shared/types.ts';
+import type { PositionCue } from '../../../shared/state.ts';
 import type { RuntimePet } from '../types.ts';
 
 /** 依据名点播：与右键菜单同一套语义（文字类强制朝左、移动类会走位）。 */
@@ -38,6 +39,8 @@ export interface CardHub {
   stopMotion(): void;
   /** 抛掷指令：角度（度，0 为正右、逆时针为正）与力度倍率。 */
   applyThrow(angleDeg: number, power: number): void;
+  /** 位置指令：普通模式走位置跟随，带 anim 时走视频计时的移动动画。 */
+  applyPosition(cue: PositionCue): void;
   /** 试发起一次自主走位：占用中返回 true，无法移动返回 false，成功返回动作名。 */
   tryWalk(): boolean | string;
   /** 依据名点播。 */

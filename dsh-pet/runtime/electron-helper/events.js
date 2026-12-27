@@ -412,12 +412,17 @@ function applyAnimLeaf(petId, leaf) {
   }
 }
 
-/** 位置指令叶子 → 对应宠物挪过去；复用 sprite.moveToCenter，只分发、不重写运动学。 */
+/** 位置指令叶子 → 对应宠物挪过去；带 anim 时复用 sprite 的视频计时走位，找不到动作退化为立即到位。 */
 function applyPositionLeaf(petId, leaf) {
   const hit = S.readPosition(leaf);
   if (!hit) return;
   for (const s of sprites) {
-    if (s.pet.id === petId) s.moveToCenter(hit.x, hit.y, hit.mode, hit.duration);
+    if (s.pet.id !== petId) continue;
+    if (hit.anim !== undefined) {
+      if (!s.moveToCenterWithAnimation(hit.x, hit.y, hit.anim)) s.moveToCenter(hit.x, hit.y, 'line', 0);
+    } else {
+      s.moveToCenter(hit.x, hit.y, hit.mode, hit.duration);
+    }
   }
 }
 

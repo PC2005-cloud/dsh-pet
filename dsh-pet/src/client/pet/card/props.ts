@@ -7,7 +7,7 @@
 import type * as ReactNS from 'react';
 import type { BalanceState } from '../../../shared/balance/index.ts';
 import type { PetCollisionSlot } from '../../../shared/physics.ts';
-import type { LockState, PositionMode, SayCue, PetFacing, SleepState, EnvState } from '../../../shared/state.ts';
+import type { LockState, PositionCue, SayCue, PetFacing, SleepState, EnvState } from '../../../shared/state.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { WorkStatusSnapshot } from '../../../shared/work-status.ts';
 import type { RuntimePet } from '../types.ts';
@@ -44,8 +44,8 @@ export interface PetCardProps {
   animCue?: { name?: string; url?: string; seq: number; playbackId?: string; facing?: PetFacing };
   /** 点播指令变化次数。 */
   animCueTick: number;
-  /** 本宠物的位置指令：x/y 是宠物中心的归一化坐标，duration 仅 line 模式有效。 */
-  posCue?: { x: number; y: number; mode: PositionMode; duration: number; seq: number };
+  /** 本宠物的位置指令：x/y 是宠物中心的归一化坐标，带 anim 时走移动动画计时。 */
+  posCue?: PositionCue & { seq: number };
   /** 位置指令变化次数。 */
   posCueTick: number;
   /** 本宠物的抛掷指令：angle 单位为度，0 为正右、逆时针为正。 */

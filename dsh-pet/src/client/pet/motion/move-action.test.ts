@@ -9,7 +9,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planMoveAction, type MoveActionInput } from './move-action.ts';
+import { planMoveAction, planPositionMove, type MoveActionInput } from './move-action.ts';
 import { PET_REF_WIDTH } from '../../../shared/constants.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
 
@@ -71,5 +71,50 @@ describe('planMoveAction —— 自主走位规划', () => {
     const action = planMoveAction({ ...base, preferredName: 'walk1' });
     assert.equal(action?.pending.leadSec, 0.2);
     assert.equal(action?.pending.tailSec, 0.3);
+  });
+});
+
+describe('planPositionMove —— 指定目标的移动动画规划', () => {
+  const targetMoves = {
+    default: { minDist: 80, maxDist: 120, margin: 16, leadSec: 2, tailSec: 2 },
+    actions: [{ name: 'walk1' }, { name: 'walk2', params: { leadSec: 1.75, tailSec: 4.8 } }],
+  } as unknown as MovesConfig;
+
+  test('目标是请求坐标，不再走随机距离；动作 params 覆盖 default', () => {
+    const action = planPositionMove({
+      moves: targetMoves,
+      animName: 'walk2',
+      center: { x: 500, y: 250 },
+      viewport: { width: 1000, height: 500 },
+      target: { rx: 0.8, ry: 0.7 },
+    });
+    assert.ok(action);
+    assert.equal(action.anim, 'walk2');
+    assert.equal(action.pending.startRatio, 0.5);
+    assert.equal(action.pending.startYRatio, 0.5);
+    assert.equal(action.pending.targetRatio, 0.8);
+    assert.equal(action.pending.targetYRatio, 0.7);
+    assert.equal(action.pending.leadSec, 1.75);
+    assert.equal(action.pending.tailSec, 4.8);
+    assert.equal(action.pending.dir, 1);
+  });
+
+  test('目标向左：dir 为 -1；动作不在移动池返回 null', () => {
+    const left = planPositionMove({
+      moves: targetMoves,
+      animName: 'walk1',
+      center: { x: 500, y: 250 },
+      viewport: { width: 1000, height: 500 },
+      target: { rx: 0.2, ry: 0.7 },
+    });
+    assert.equal(left?.pending.dir, -1);
+    const missing = planPositionMove({
+      moves: targetMoves,
+      animName: 'nope',
+      center: { x: 500, y: 250 },
+      viewport: { width: 1000, height: 500 },
+      target: { rx: 0.2, ry: 0.7 },
+    });
+    assert.equal(missing, null);
   });
 });

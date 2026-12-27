@@ -409,6 +409,28 @@ describe('readPosition —— 位置指令叶子（中心归一化坐标 + 运�
     assert.equal(readPosition({ counter: 1, data: { x: 0.5, y: 0.35, mode: 'line', duration: 0 } })?.duration, 0);
   });
 
+  test('line 动画指令：取到具体 anim，不需要 duration', () => {
+    assert.deepEqual(readPosition({ counter: 1, data: { x: 0.5, y: 0.35, mode: 'line', anim: '螃蟹走路' } }), {
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      duration: 0,
+      anim: '螃蟹走路',
+    });
+  });
+
+  test('anim 非法（非 line / 空串 / random 字面量 / 非字符串）→ null', () => {
+    for (const data of [
+      { x: 0.5, y: 0.35, mode: 'instant', anim: '螃蟹走路' },
+      { x: 0.5, y: 0.35, mode: 'spring', anim: '螃蟹走路' },
+      { x: 0.5, y: 0.35, mode: 'line', anim: '' },
+      { x: 0.5, y: 0.35, mode: 'line', anim: 'random' },
+      { x: 0.5, y: 0.35, mode: 'line', anim: 1 },
+    ]) {
+      assert.equal(readPosition({ counter: 1, data }), null, JSON.stringify(data));
+    }
+  });
+
   test('边界值 0 与 1 合法（中心可到屏幕边缘）', () => {
     assert.deepEqual(readPosition({ counter: 1, data: { x: 0, y: 1, mode: 'spring' } }), {
       x: 0,

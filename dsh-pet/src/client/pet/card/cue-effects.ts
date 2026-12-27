@@ -216,11 +216,11 @@ export function createCueEffects(rt: CueEffectsRuntime) {
       hub.playByName(animCue.name, animCue.playbackId, explicitFacing);
     };
 
-    /** 位置指令：交给位置跟随；用户正按着宠物时由驱动整拍丢弃。 */
+    /** 位置指令：统一交给运动装配；普通模式与移动动画的分流在那层。 */
     const consumePosCue = (): void => {
       if (!posCue || posCue.seq === prevPosRef.current) return;
       prevPosRef.current = posCue.seq;
-      hub.posFollow.apply(posCue.x, posCue.y, posCue.mode, posCue.duration);
+      hub.applyPosition(posCue);
     };
 
     /** 抛掷指令：交给抛掷驱动。 */

@@ -389,15 +389,23 @@ export function readSleep(leaf: StateLeaf): SleepState | null {
 /** 位置指令的运动模式（三选一）。与宿主半侧的同名联合体是两份，改动时两边要一起改。 */
 export type PositionMode = 'instant' | 'spring' | 'line';
 
-/** 类型收窄：位置指令叶子 → `{ x, y, mode, duration }`（形状非法 → null，消费端跳过这一拍）。
+/** 解析后的位置指令；带 `anim` 时只可能来自 line，`duration` 不参与计时。 */
+export type PositionCue = { x: number; y: number; mode: PositionMode; duration: number; anim?: string };
+
+/** 类型收窄：位置指令叶子 → `PositionCue`（形状非法 → null，消费端跳过这一拍）。
  *  这是指令不是状态上报：宿主写、前端读来挪宠物，前端不往回写。
- *  x/y 是宠物中心的归一化坐标（0~1，宿主写入前已夹取）；duration 只有 line 模式才有，其余恒为 0。 */
-export function readPosition(leaf: StateLeaf): { x: number; y: number; mode: PositionMode; duration: number } | null {
+ *  x/y 是宠物中心的归一化坐标（0~1，宿主写入前已夹取）；duration 只有普通 line 才有，其余恒为 0。
+ *  anim 已被宿主解析为具体移动动作名，叶子里的 `random` 不再合法。 */
+export function readPosition(leaf: StateLeaf): PositionCue | null {
   if (!leaf.data || typeof leaf.data !== 'object') return null;
-  const d = leaf.data as { x?: unknown; y?: unknown; mode?: unknown; duration?: unknown };
+  const d = leaf.data as { x?: unknown; y?: unknown; mode?: unknown; duration?: unknown; anim?: unknown };
   if (typeof d.x !== 'number' || !Number.isFinite(d.x)) return null;
   if (typeof d.y !== 'number' || !Number.isFinite(d.y)) return null;
   if (d.mode !== 'instant' && d.mode !== 'spring' && d.mode !== 'line') return null;
+  if (d.anim !== undefined) {
+    if (d.mode !== 'line' || typeof d.anim !== 'string' || d.anim === '' || d.anim === 'random') return null;
+    return { x: d.x, y: d.y, mode: 'line', duration: 0, anim: d.anim };
+  }
   if (d.mode === 'line') {
     // line 缺 duration（或非法）就是形状非法：宿主一定会写，写错宁可跳过这一拍，也不替它猜一个时间
     if (typeof d.duration !== 'number' || !Number.isFinite(d.duration) || d.duration < 0) return null;

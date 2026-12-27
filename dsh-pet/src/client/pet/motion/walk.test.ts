@@ -228,6 +228,70 @@ describe('createWalk —— 按播放时间推进', () => {
   });
 });
 
+describe('createWalk —— 指定目标的移动动画', () => {
+  const targetMoves = {
+    default: { leadSec: 2, tailSec: 2 },
+    actions: [{ name: 'walk1' }, { name: 'walk2', params: { leadSec: 1, tailSec: 1 } }],
+  } as unknown as MovesConfig;
+
+  test('到位前 x/y 同时按同一进度插值，收脚开始精确到位并提交一次', () => {
+    const frames = withFakeFrames();
+    try {
+      const { walk, root, played, commits } = harness({ moves: () => targetMoves });
+      assert.equal(walk.tryMoveTo('walk2', 0.8, 0.7), true);
+      assert.deepEqual(played, ['walk2']);
+      const video = fakeVideo(10);
+      walk.start(video);
+
+      video.currentTime = 0.5;
+      frames.tick();
+      assert.ok(Math.abs(parseFloat(root.style.left) - (0.5 * viewport.width - metrics.halfW)) < 1e-6);
+      assert.ok(Math.abs(parseFloat(root.style.top) - (0.5 * viewport.height - metrics.halfH)) < 1e-6);
+
+      video.currentTime = 5; // lead=1、tail=1：行进窗口 1..9 的中点
+      frames.tick();
+      assert.ok(Math.abs(parseFloat(root.style.left) - (0.65 * viewport.width - metrics.halfW)) < 1e-6);
+      assert.ok(Math.abs(parseFloat(root.style.top) - (0.6 * viewport.height - metrics.halfH)) < 1e-6);
+      assert.equal(commits.length, 0);
+
+      video.currentTime = 9;
+      frames.tick();
+      assert.equal(frames.queued, 0, '到达收脚点后不再排帧');
+      assert.deepEqual(commits, [{ rx: 0.8, ry: 0.7 }]);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('动作不在移动池 → false，不排队也不换源', () => {
+    const frames = withFakeFrames();
+    try {
+      const { walk, played } = harness({ moves: () => targetMoves });
+      assert.equal(walk.tryMoveTo('不存在', 0.8, 0.7), false);
+      assert.equal(walk.hasPending(), false);
+      assert.deepEqual(played, []);
+    } finally {
+      frames.restore();
+    }
+  });
+
+  test('已有走位排队或正在飞行 → false，不覆盖原动作', () => {
+    const frames = withFakeFrames();
+    try {
+      const first = harness({ moves: () => targetMoves });
+      assert.equal(first.walk.tryMoveTo('walk2', 0.8, 0.7), true);
+      assert.equal(first.walk.tryMoveTo('walk1', 0.2, 0.3), false);
+      assert.equal(first.played.length, 1);
+
+      const flying = harness({ moves: () => targetMoves, isFlying: () => true });
+      assert.equal(flying.walk.tryMoveTo('walk1', 0.2, 0.3), false);
+      assert.equal(flying.walk.hasPending(), false);
+    } finally {
+      frames.restore();
+    }
+  });
+});
+
 describe('createWalk —— 停走', () => {
   test('停走取消帧：之后不再写样式、不提交位置', () => {
     const frames = withFakeFrames();

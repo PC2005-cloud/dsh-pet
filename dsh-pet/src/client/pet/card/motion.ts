@@ -15,6 +15,7 @@ import { landingSquash, throwVelocity, uprightTiltDeg } from '../../../shared/ph
 import type { CardLive } from './live.ts';
 import type { CardStateApi } from './state.ts';
 import type { MovesConfig } from '../../../shared/types.ts';
+import type { PositionCue } from '../../../shared/state.ts';
 import type { PetCollisionSlot, GravityVector } from '../../../shared/physics.ts';
 import type { RuntimePet } from '../types.ts';
 import type * as ReactNS from 'react';
@@ -65,6 +66,8 @@ export interface CardMotion {
   setBox: (box: { x: number; y: number }) => void;
   /** 停走位与位置跟随。 */
   stopMove: () => void;
+  /** 位置指令：无 anim 走位置跟随，有 anim 走视频计时的移动动画。 */
+  applyPosition: (cue: PositionCue) => void;
   /** 从给定左上角与初速起飞。 */
   startThrow: (px: number, py: number, vx: number, vy: number) => void;
   /** 抛掷指令：角度（度）与力度倍率。 */
@@ -174,6 +177,8 @@ export function createCardMotion(rt: CardMotionRuntime) {
       play: (name) => {
         setOnce(true);
         setAnim(name);
+        // 同一动画连续点播时 anim/once 都不变；不递增 seq 会进 switchTo 的防重分支，走位永远等不到 onFrontReady。
+        card.actions.bumpSeq();
       },
       setBox: (box) => {
         boxRef.current = box;
@@ -316,6 +321,30 @@ export function createCardMotion(rt: CardMotionRuntime) {
     });
     const posFollow = posFollowRef.current;
 
+    /** 位置指令：普通模式保持原位置跟随；带 anim 时按目标方向切朝向，走视频计时的移动动画。 */
+    const applyPosition = (cue: PositionCue): void => {
+      if (live.current.drag.isActive()) return; // 用户交互优先，整条指令（含动画）丢弃。
+      if (cue.anim === undefined) {
+        posFollow.apply(cue.x, cue.y, cue.mode, cue.duration);
+        return;
+      }
+      flightRef.current?.stop();
+      stopMove();
+      const currentX = currentCenterX();
+      const targetX = cue.x * window.innerWidth;
+      if (targetX < currentX) {
+        card.actions.setFacing('left');
+        card.facingRef.current = 'left';
+      } else if (targetX > currentX) {
+        card.actions.setFacing('right');
+        card.facingRef.current = 'right';
+      }
+      if (!walk.tryMoveTo(cue.anim, cue.x, cue.y)) {
+        // 宿主校验过动作名；客户端配置恰好尚未同步时仍保证位置指令能落点，只是退化为立即到位。
+        posFollow.apply(cue.x, cue.y, 'line', 0);
+      }
+    };
+
     // 位置与抛掷指令：seq 变化即执行，复用既有运动路径，不新写运动学。
     /** 执行抛掷指令：角度（度，0 为正右，逆时针为正）与力度倍率换算成初速度，交给 startThrow。
      *  下游物理全部复用，不设死区。
@@ -367,6 +396,7 @@ export function createCardMotion(rt: CardMotionRuntime) {
     live.current.stopMove = stopMove;
 
     return {
+      applyPosition,
       applyThrow,
       box: () => boxRef.current,
       center,

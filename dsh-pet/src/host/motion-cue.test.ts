@@ -22,6 +22,36 @@ const cfg = {
   pack1: { pets: [{ id: 'pack1', name: 'B' }] },
 };
 
+/** 带移动动作池的成品配置：动画池属于条目配置，不是宠物实例。 */
+const cfgWithMoves = {
+  main: {
+    pets: [{ id: 'main', name: 'A' }],
+    animations: {
+      moves: {
+        default: { minDist: 60, maxDist: 240, margin: 20, leadSec: 2, tailSec: 2 },
+        actions: [
+          { name: '螃蟹走路' },
+          { name: '原地漂浮踏步', params: { leadSec: 1 } },
+          { name: '原地左转奔跑', params: { leadSec: 1.75, tailSec: 4.8 } },
+        ],
+      },
+    },
+  },
+  pack1: {
+    pets: [{ id: 'pack1', name: 'B' }],
+    animations: {
+      moves: {
+        default: { leadSec: 2, tailSec: 2 },
+        actions: [{ name: '打包专属走路' }],
+      },
+    },
+  },
+  empty: {
+    pets: [{ id: 'empty', name: '空池' }],
+    animations: { moves: { default: { leadSec: 2, tailSec: 2 }, actions: [] } },
+  },
+};
+
 /** 决策结论 → 失败原因（通过时给 null，方便断言） */
 const reasonOf = (d: { ok: boolean } & Record<string, unknown>): unknown => (d.ok ? null : d.reason);
 
@@ -105,6 +135,125 @@ describe('positionLeafData —— 写进 S 叶子的载荷形状', () => {
   test('非 line 模式**没有** duration 键（不是写了个 undefined）', () => {
     assert.equal('duration' in positionLeafData({ x: 0, y: 0, mode: 'instant', duration: null }), false);
     assert.equal('duration' in positionLeafData({ x: 0, y: 0, mode: 'spring', duration: null }), false);
+  });
+
+  test('带 anim 的 line 叶子带动作名、不带 duration', () => {
+    const leaf = positionLeafData({ x: 0.5, y: 0.35, mode: 'line', duration: null, anim: '螃蟹走路' });
+    assert.deepEqual(leaf, { x: 0.5, y: 0.35, mode: 'line', anim: '螃蟹走路' });
+    assert.equal('duration' in leaf, false);
+  });
+});
+
+describe('decidePosition —— 可选移动动画 anim', () => {
+  test('具体动作名：line 不需要 duration，返回已解析的名字', () => {
+    const d = decidePosition({
+      cfg: cfgWithMoves,
+      requested: 'main',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      anim: '螃蟹走路',
+    });
+    assert.deepEqual(d, {
+      ok: true,
+      petId: 'main',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      duration: null,
+      anim: '螃蟹走路',
+    });
+  });
+
+  test('带 anim 时忽略请求 duration（复用 body 模板也可用）', () => {
+    const d = decidePosition({
+      cfg: cfgWithMoves,
+      requested: 'main',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      duration: -1,
+      anim: '原地左转奔跑',
+    });
+    assert.equal(d.ok && d.duration, null);
+    assert.equal(d.ok && d.anim, '原地左转奔跑');
+  });
+
+  test('random 用注入随机源等概率抽取并返回具体名字（不把 random 写进结论）', () => {
+    for (const [roll, expected] of [
+      [0, '螃蟹走路'],
+      [0.34, '原地漂浮踏步'],
+      [0.99, '原地左转奔跑'],
+    ] as const) {
+      const d = decidePosition({
+        cfg: cfgWithMoves,
+        requested: 'main',
+        x: 0.5,
+        y: 0.35,
+        mode: 'line',
+        anim: 'random',
+        random: () => roll,
+      });
+      assert.equal(d.ok && d.anim, expected, `roll=${roll}`);
+    }
+  });
+
+  test('动作池按宠物所属条目解析：其他条目的动作名不算数', () => {
+    const own = decidePosition({
+      cfg: cfgWithMoves,
+      requested: 'pack1',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      anim: '打包专属走路',
+    });
+    assert.equal(own.ok && own.anim, '打包专属走路');
+    const other = decidePosition({
+      cfg: cfgWithMoves,
+      requested: 'pack1',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      anim: '螃蟹走路',
+    });
+    assert.equal(reasonOf(other), 'bad-request');
+  });
+
+  test('未知名称、非字符串、空串与空池 → bad-request', () => {
+    for (const bad of ['不存在', '', 'Random', 1, true, null, {}]) {
+      const d = decidePosition({
+        cfg: cfgWithMoves,
+        requested: 'main',
+        x: 0.5,
+        y: 0.35,
+        mode: 'line',
+        anim: bad,
+      });
+      assert.equal(reasonOf(d), 'bad-request', `anim=${String(bad)}`);
+    }
+    const empty = decidePosition({
+      cfg: cfgWithMoves,
+      requested: 'empty',
+      x: 0.5,
+      y: 0.35,
+      mode: 'line',
+      anim: 'random',
+    });
+    assert.equal(reasonOf(empty), 'bad-request');
+  });
+
+  test('anim 只能配 line：instant / spring 带了就拒', () => {
+    for (const mode of ['instant', 'spring'] as const) {
+      const d = decidePosition({
+        cfg: cfgWithMoves,
+        requested: 'main',
+        x: 0.5,
+        y: 0.35,
+        mode,
+        anim: '螃蟹走路',
+      });
+      assert.equal(reasonOf(d), 'bad-request', mode);
+    }
   });
 });
 

@@ -1,12 +1,12 @@
 /**
- * 一次自主走位的规划：选动作、算方向与距离、交给共享层的 `planMove` 判可达性。
+ * 走位规划：自主走位选动作、方向与随机距离，显式目标走位只按动作名取参数并走请求坐标。
  * 距离按宠物尺寸等比缩放（`minDist`/`maxDist` 是基准宽度下的像素），越界就返回 `null` 让调用方退回原地动作。
  * 纯规划：占用判定（rAF 是否在跑）留在调用方，因为那是 ref 状态。
  * @module dsh-pet/src/client/pet/motion/move-action
  */
 import { planMove, type MovePlan } from '../../../shared/motion.ts';
 import { PET_REF_WIDTH } from '../../../shared/constants.ts';
-import type { MovesConfig } from '../../../shared/types.ts';
+import type { MovesConfig, MoveSpec } from '../../../shared/types.ts';
 
 /** 一次待执行的走位：几何比例 + 方向与首尾留白（秒）。 */
 export interface PendingMove extends MovePlan {
@@ -16,6 +16,8 @@ export interface PendingMove extends MovePlan {
   leadSec: number;
   /** 动作结尾多少秒前就到位（收脚）。 */
   tailSec: number;
+  /** 显式目标走位的纵向终点比例；缺省沿用起点（自主走位不改 y）。 */
+  targetYRatio?: number;
 }
 
 /** 规划输入。 */
@@ -48,6 +50,11 @@ export interface MoveAction {
   pending: PendingMove;
 }
 
+/** 合并移动动作的 default 与单项 params；未写的字段继续取 default。 */
+export function moveParamsFor(moves: MovesConfig, action: MoveSpec): Record<string, number> {
+  return Object.assign({}, moves.default, action.params ?? {});
+}
+
 /**
  * 规划一次自主走位。
  *
@@ -62,7 +69,7 @@ export function planMoveAction(input: MoveActionInput): MoveAction | null {
     ? (actions.find((action) => action.name === input.preferredName) ?? null)
     : actions[Math.floor(random() * actions.length)];
   if (!chosen) return null;
-  const params = Object.assign({}, input.moves.default, chosen.params ?? {});
+  const params = moveParamsFor(input.moves, chosen);
   // 走路方向只看当前 facing；不要用 turn 动画反推方向。
   const dir: 1 | -1 = input.facing === 'right' ? 1 : -1;
   // 移动距离随宠物缩放：基准尺寸下的 px 按 size / PET_REF_WIDTH 等比放大。
@@ -81,4 +88,37 @@ export function planMoveAction(input: MoveActionInput): MoveAction | null {
   });
   if (plan === null) return null;
   return { anim: chosen.name, pending: { ...plan, dir, leadSec: params.leadSec, tailSec: params.tailSec } };
+}
+
+/**
+ * 规划一次指定目标的移动动画走位。
+ *
+ * 目标坐标由 `/position` 给定，`minDist`／`maxDist`／`margin` 只服务自主漫游，不参与这里；
+ * 动画只提供名称和首尾静止时间。
+ */
+export function planPositionMove(input: {
+  moves: MovesConfig;
+  animName: string;
+  center: { x: number; y: number };
+  viewport: { width: number; height: number };
+  target: { rx: number; ry: number };
+}): MoveAction | null {
+  const chosen = input.moves.actions.find((action) => action.name === input.animName);
+  if (!chosen) return null;
+  const params = moveParamsFor(input.moves, chosen);
+  const startRatio = input.center.x / input.viewport.width;
+  const startYRatio = input.center.y / input.viewport.height;
+  return {
+    anim: chosen.name,
+    pending: {
+      startRatio,
+      startYRatio,
+      targetRatio: input.target.rx,
+      targetYRatio: input.target.ry,
+      totalRatio: Math.abs(input.target.rx - startRatio),
+      dir: input.target.rx >= startRatio ? 1 : -1,
+      leadSec: params.leadSec,
+      tailSec: params.tailSec,
+    },
+  };
 }
