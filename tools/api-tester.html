@@ -1274,12 +1274,17 @@
           </div>
           <div class="card-body">
             <details class="desc">
-              <summary>两条运动指令：位置走三条既有路径，抛掷复用已有物理</summary>
+              <summary>两条运动指令：位置走三条既有路径并可选移动动画，抛掷复用已有物理</summary>
               <div class="desc-body">
                 模拟第三方调用 <span class="mono">POST /position</span> 与 <span class="mono">POST /throw</span>。
                 两条都是<b>运动指令</b>：写进状态后由渲染端执行，<b>不引入任何新物理</b>——位置按
                 <span class="mono">mode</span> 走三条既有路径（直接 / 弹簧 / 直线），抛掷复用已有的
                 重力 / 反弹 / 地面摩擦 / 落地 Q 弹。
+                <br>
+                <b>直线可带移动动画</b>：<span class="mono">anim</span> 选当前宠物的移动动作或
+                <span class="mono">random</span>；选动画后位移时长取视频实际时长，按动作的
+                <span class="mono">leadSec</span> / <span class="mono">tailSec</span> 留出首尾静止，不再使用
+                <span class="mono">duration</span>。
                 <br>
                 <b>手指正按在宠物身上时会被静默丢弃</b>：接口仍回 <span class="mono">ok</span>，
                 但宠物不动，而且轮询也看不出来（这是设计上的已知缺口）。
@@ -1322,6 +1327,13 @@
                 </select>
                 <span class="hint">ms</span>
                 <input type="number" id="mv-duration" step="100" min="0" value="1200" style="width:92px">
+              </div>
+            </div>
+            <div class="row">
+              <label for="mv-anim">移动动画</label>
+              <div class="ctl">
+                <select id="mv-anim" class="grow"></select>
+                <span class="hint" id="mv-anim-hint"></span>
               </div>
             </div>
             <div class="hint-indent" id="mv-note"></div>
@@ -2377,6 +2389,7 @@
       renderPetIdentity();
       fillPetSelects();
       fillAnimSelect();
+      fillMvAnimSelect();
       void fillBcImageSelect(); // 广播配图下拉也按条目分，配置重载后要重填
       renderSettingsPets();
     }
@@ -3915,6 +3928,56 @@
       return S.pets.find((p) => p.id === id) || null;
     }
 
+    /** 当前宠物所属条目的移动动画名（只取 animations.moves.actions，保留配置顺序并去重）。 */
+    function mvAnimNames() {
+      const p = mvPet();
+      const entry = p && S.cfg ? S.cfg[p.entry] : null;
+      const moves = entry && entry.animations && entry.animations.moves;
+      const actions = moves && Array.isArray(moves.actions) ? moves.actions : [];
+      const out = [];
+      for (const action of actions) {
+        const name = action && action.name;
+        if (typeof name === "string" && name && !out.includes(name)) out.push(name);
+      }
+      return out;
+    }
+
+    /** 填位置卡片的移动动画下拉；空值 = 不传 anim，保持旧的纯位移行为。 */
+    function fillMvAnimSelect() {
+      const sel = $("mv-anim");
+      if (!sel) return;
+      const names = mvAnimNames();
+      const prev = sel.value;
+      sel.innerHTML = "";
+      const none = el("option", null, "不播放（纯位置）");
+      none.value = "";
+      sel.appendChild(none);
+      const random = el("option", null, names.length ? "随机（移动池）" : "随机（无可用动作）");
+      random.value = "random";
+      random.disabled = names.length === 0;
+      sel.appendChild(random);
+      for (const name of names) {
+        const o = el("option", null, name);
+        o.value = name;
+        sel.appendChild(o);
+      }
+      sel.value = (prev === "random" && names.length) || names.includes(prev) ? prev : "";
+      syncMvAnimControls();
+    }
+
+    /** line 才可选移动动画；选动画后 duration 由视频时长和动作首尾延时替代。 */
+    function syncMvAnimControls() {
+      const mode = $("mv-mode").value;
+      const anim = $("mv-anim");
+      const hasAnim = mode === "line" && anim.value !== "";
+      anim.disabled = mode !== "line";
+      $("mv-duration").disabled = hasAnim;
+      const hint = $("mv-anim-hint");
+      if (mode !== "line") hint.textContent = "仅「直线」模式支持";
+      else if (hasAnim) hint.textContent = "按视频时长与 leadSec / tailSec 走位，ms 不参与";
+      else hint.textContent = "不播放时沿用 ms 的直线补间";
+    }
+
     /**
      * 读当前输入的目标坐标。**故意不夹取**：允许填越界值，好让用户亲眼看到
      * "宿主会夹到 0~1、响应里回的是夹取后的值"这件事。
@@ -4073,20 +4136,27 @@
       dial.addEventListener("pointercancel", () => { down = false; });
     })();
 
-    /** 发一条位置指令。mode 三选一；只有 line 模式带 duration（其余模式宿主不看它） */
+    /** 发一条位置指令。mode 三选一；line 可带 anim，此时不发 duration，由视频时长和动作首尾延时计时。 */
     async function mvGo(mode, duration) {
       const petId = $("mv-pet").value || S.petId;
       const { x, y } = mvTarget();
       const res = $("mv-result");
       res.textContent = "发送中…";
-      const body = mode === "line" ? { x, y, mode, duration } : { x, y, mode };
+      const body = { x, y, mode };
+      if (mode === "line") {
+        const anim = $("mv-anim").value;
+        if (anim) body.anim = anim;
+        else body.duration = duration;
+      }
       const r = await POST("/position" + actQuery(petId), { body });
       if (r.status === 200 && r.body && r.body.ok) {
         const ax = Number(r.body.x);
         const ay = Number(r.body.y);
         const clamped = Math.abs(ax - x) > 1e-9 || Math.abs(ay - y) > 1e-9;
+        const actualAnim = typeof r.body.anim === "string" ? r.body.anim : "";
         res.textContent =
           "已受理 · " + r.ms + "ms · 实际生效 x=" + ax + " y=" + ay +
+          (actualAnim ? " · anim=" + actualAnim : "") +
           (clamped ? "（传的值被夹取了）" : "");
         // 回填实际生效值：让"夹取"这件事在界面上留下痕迹，而不是只闪一句提示
         $("mv-x").value = ax;
@@ -4102,7 +4172,12 @@
     $("mv-snap").addEventListener("click", () => void mvGo("instant"));
     $("mv-x").addEventListener("input", mvRender);
     $("mv-y").addEventListener("input", mvRender);
-    $("mv-pet").addEventListener("change", mvRender);
+    $("mv-pet").addEventListener("change", () => {
+      mvRender();
+      fillMvAnimSelect();
+    });
+    $("mv-mode").addEventListener("change", syncMvAnimControls);
+    $("mv-anim").addEventListener("change", syncMvAnimControls);
 
     $("th-go").addEventListener("click", async () => {
       const petId = $("mv-pet").value || S.petId;
