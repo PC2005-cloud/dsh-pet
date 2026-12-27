@@ -112,6 +112,28 @@
     "zod": "4.6.7"
   },
   "dsh": {
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "dsh-pet-data",
+        "root": "dshHome",
+        "path": "dsh-pet",
+        "env": [
+          "DSH_PET_DATA_DIR"
+        ],
+        "allowOutsideHome": true,
+        "role": "config",
+        "label": {
+          "zh": "桌面宠物配置、记忆与素材",
+          "en": "DSH Pet config, memory & assets"
+        },
+        "exclude": [
+          "logs.txt",
+          "*.tmp*",
+          "voice-cache"
+        ]
+      }
+    ],
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
