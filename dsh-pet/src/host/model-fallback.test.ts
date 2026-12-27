@@ -6,7 +6,8 @@
  * 用假 ctx.llm.stream 驱动（不碰真服务商、不联网）：按 provider 决定这次是抛错、返回空流还是正常文本，
  * 并记录每次调用的 provider/model——回落的顺序与次数就是本文件要钉的不变式。
  *
- * 另外钉住调用形状：每次调用都带调用身份 sessionId；「没拿到正文」时报流终止块里的真实原因。
+ * 另外钉住调用形状：每次调用都带调用身份 sessionId；「没拿到正文」时报流终止块里的真实原因；
+ * 并按每个候选模型声明的 reasoning.efforts 自动选择思考档位。
  *
  * 跑法：node --experimental-strip-types --test src/host/model-fallback.test.ts
  */
@@ -25,7 +26,11 @@ const CONFIGURED: ModelRef = { provider: 'configured', model: 'cheap-model' };
 const CURRENT: ModelRef = { provider: 'current', model: 'main-model' };
 
 /** 造一个假 ctx：currentSelection 返回 current（'throw' = 抛错），llm.stream 按 provider 决定行为 */
-function fakeCtx(current: ModelRef | 'throw', behavior: Record<string, Behavior>) {
+function fakeCtx(
+  current: ModelRef | 'throw',
+  behavior: Record<string, Behavior>,
+  effortsByProvider: Record<string, readonly string[]> = {},
+) {
   const calls: ModelRef[] = [];
   /** 每次调用的完整参数（含 sessionId） */
   const options: Record<string, unknown>[] = [];
@@ -37,8 +42,12 @@ function fakeCtx(current: ModelRef | 'throw', behavior: Record<string, Behavior>
       },
     },
     llm: {
-      // 声明"无 reasoning 元数据"：supportsReasoningOff 返回 false，不附加 reasoningEffort
-      resolveModelInfo: async () => ({}),
+      // 默认不声明 reasoning 元数据：选择器返回 undefined，不附加 reasoningEffort
+      resolveModelInfo: async (provider: string) => {
+        const efforts = effortsByProvider[provider];
+        if (efforts === undefined) return {};
+        return { reasoning: { efforts: efforts.map((id) => ({ id })) } };
+      },
       stream: (o: ModelRef) => {
         calls.push({ provider: o.provider, model: o.model });
         options.push(o as unknown as Record<string, unknown>);
@@ -224,5 +233,68 @@ describe('调用形状 —— 调用身份与真实失败原因', () => {
       preferred: CONFIGURED,
     });
     assert.equal(r.ok === false && r.message, '模型未返回文本');
+  });
+});
+
+describe('思考档位 —— 按实际模型能力自动选择', () => {
+  test('碎碎念模型声明了 off → 优先传 off', async () => {
+    const { ctx, options } = fakeCtx(CURRENT, { current: 'ok' }, { current: ['low', 'high', 'off', 'max'] });
+    const r = await generateWhisper(ctx, { system: '人设' });
+    assert.deepEqual(r, { ok: true, text: '你好呀' });
+    assert.deepEqual(
+      options.map((o) => o.reasoningEffort),
+      ['off'],
+    );
+  });
+
+  test('对话模型没有 off → 传声明的最低档', async () => {
+    const { ctx, options } = fakeCtx(CURRENT, { current: 'ok' }, { current: ['low', 'high', 'max'] });
+    const r = await generateChat({
+      ctx,
+      system: '人设',
+      history: [],
+      userText: '在吗',
+      pool: [],
+    });
+    assert.deepEqual(r, { ok: true, text: '你好呀' });
+    assert.deepEqual(
+      options.map((o) => o.reasoningEffort),
+      ['low'],
+    );
+  });
+
+  test('模型没有 reasoning 元数据 → 请求不包含 reasoningEffort', async () => {
+    const { ctx, options } = fakeCtx(CURRENT, { current: 'ok' });
+    const r = await generateWhisper(ctx, { system: '人设' });
+    assert.equal(r.ok, true);
+    assert.equal('reasoningEffort' in options[0], false);
+  });
+
+  test('首选模型失败后回落到另一个模型 → 每个模型按自己的声明重新选档', async () => {
+    const { ctx, options } = fakeCtx(
+      CURRENT,
+      { configured: 'throw', current: 'ok' },
+      { configured: ['low', 'max'], current: ['high', 'off', 'max'] },
+    );
+    const r = await generateWhisper(ctx, { system: '人设', preferred: CONFIGURED });
+    assert.equal(r.ok, true);
+    assert.deepEqual(
+      options.map((o) => o.reasoningEffort),
+      ['low', 'off'],
+    );
+  });
+
+  test('跟随当前模型时不继承 DSH 的 reasoningEffort → 仍按模型声明选最低档', async () => {
+    const currentWithEffort = { ...CURRENT, reasoningEffort: 'max' };
+    const { ctx, options } = fakeCtx(currentWithEffort, { current: 'ok' }, { current: ['low', 'high', 'max'] });
+    const r = await generateChat({
+      ctx,
+      system: '人设',
+      history: [],
+      userText: '在吗',
+      pool: [],
+    });
+    assert.deepEqual(r, { ok: true, text: '你好呀' });
+    assert.equal(options[0].reasoningEffort, 'low');
   });
 });

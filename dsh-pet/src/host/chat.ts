@@ -14,7 +14,7 @@ import { BlockAssembler, createAssistantMessage, createUserMessage, ReasoningEff
 import { actionInstruction, extractChatAction } from './chat-action.ts';
 import type { PetImageRef } from './image-attachment.ts';
 import { PET_CALL_IDENTITY, PET_CHAT_PURPOSE, noTextReason } from './llm-call.ts';
-import { supportsReasoningOff } from './llm-reasoning.ts';
+import { selectReasoningEffort } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
 import { extractChatImage, memeCatalog, type MemeEntry } from './memes.ts';
 import { modelCandidates, modelLabel, type ModelRef } from './model-selection.ts';
@@ -186,10 +186,8 @@ async function generateWith(ctx: { llm?: unknown }, once: GenerateOnce): Promise
   );
 
   const deadline = AbortSignal.timeout(CHAT_TIMEOUT_MS);
-  // 仅当模型声明支持 reasoning effort（含 "off"）时才传，否则省略：
-  // 无 reasoning 元数据的模型显式传 off 会被 dsh-llm 判为 UNSUPPORTED_REASONING_EFFORT，
-  // 折叠成空流（表现为「模型未返回文本」）。
-  const supportsOff = await supportsReasoningOff(ctx, sel.provider, sel.model);
+  // 按当前模型声明选档：能关闭就关闭，否则取最低可用档；查询不到则不传。
+  const reasoningEffort = await selectReasoningEffort(ctx, sel.provider, sel.model);
   // 配图 / 动作：各自的清单非空才把指令附进 user 正文（空 = 该功能关闭）。
   // 顺序固定「配图在前、动作在后」：配图是既有行为，新增的动作排在它后面，不改既有提示词的位置。
   const wantImage = pool.length > 0;
@@ -220,8 +218,8 @@ async function generateWith(ctx: { llm?: unknown }, once: GenerateOnce): Promise
     // 不显式限 maxTokens：与碎碎念同因——推理模型把思考计入预算，显式小上限会截断正文；
     // 不传由 dsh-llm 按适配器 defaultMaxTokens 兜底，对话短回复输出仍短。
     temperature: 1,
-    // 统一关闭深度思考：闲聊对话不需要推理（与碎碎念同一约束；仅模型声明支持时传）
-    ...(supportsOff ? { reasoningEffort: ReasoningEffortId('off') } : {}),
+    // 闲聊不追求深度推理：能关闭就关闭，否则使用模型声明的最低档。
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort: ReasoningEffortId(reasoningEffort) }),
     signal: deadline,
   };
 
