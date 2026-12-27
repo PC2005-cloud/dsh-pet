@@ -216,6 +216,33 @@ describe('playback —— 新点播顶掉旧场（pets.<id>.anim 是单叶子）
     assert.equal(store.get(second.playbackId)?.status, 'accepted');
   });
 
+  test('已进入 playing 的点播被同宠物新点播顶掉时仍标为 cancelled/superseded 并唤醒等待者', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const store = new PlaybackStore();
+    const first = store.create('main', 'A');
+    const c = collector();
+    store.wait({
+      playbackId: first.playbackId,
+      wait: ['ended', 'failed', 'cancelled'],
+      timeoutMs: 10_000,
+      onWake: c.onWake,
+    });
+    assert.equal(store.report(first.playbackId, 'playing'), 'ok');
+    assert.deepEqual(c.seen, [], 'playing 不在 wait 集合中，不应提前唤醒');
+
+    const second = store.create('main', 'B');
+    assert.equal(store.get(first.playbackId)?.status, 'cancelled');
+    assert.equal(store.get(first.playbackId)?.reason, 'superseded');
+    assert.equal(store.get(second.playbackId)?.status, 'accepted');
+    assert.deepEqual(c.seen, [{ status: 'cancelled', matched: true }]);
+    assert.equal(store.waiterCount(), 0);
+    assert.equal(store.report(first.playbackId, 'ended'), 'ignored', '迟到的 ended 不得覆盖 cancelled');
+    assert.equal(store.get(first.playbackId)?.status, 'cancelled');
+
+    store.sweep(Date.now() + PLAYBACK_KEEP_MS + 1);
+    assert.equal(store.get(first.playbackId), undefined, '被顶掉的终态记录过期后应被 sweep 回收');
+  });
+
   test('不同宠物互不影响', () => {
     const store = new PlaybackStore();
     const a = store.create('main', 'A');
