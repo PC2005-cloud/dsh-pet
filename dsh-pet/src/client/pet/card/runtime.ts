@@ -211,6 +211,7 @@ export function createCardRuntime(rt: PetRuntime) {
     menuActionsRef.current ??= createMenuActions({
       animations: () => cfgRef.current.animations,
       applyMerged: (merged) => petBridge.reload(merged),
+      beginPickPosition: () => entryRef.current?.startPickPosition(),
       faceLeft: () => actions.setFacing('left'),
       isFacingRight: () => card.facingRef.current === 'right',
       openChat: () => entryRef.current?.openChat(),

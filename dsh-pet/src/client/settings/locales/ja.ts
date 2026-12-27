@@ -216,6 +216,7 @@ export const ja: Record<Key, string> = {
   menuHidden: '非表示',
   menuReset: '既定に戻す',
   menuDesktop: 'デスクトップ',
+  menuWeb: 'Web',
   menuGrip: 'ドラッグで並べ替え',
   environmentTitle: '環境と位置情報',
   environmentHint: '天気をどの都市で調べるか。変更は「保存」で書き込まれます。',

@@ -18,7 +18,7 @@ describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
   });
 
   test('打扰类一律不放行（对话 / 碎碎念 / 余额 / 待办 / 动作点播）', () => {
-    for (const action of ['chat', 'whisper', 'show-balance', 'show-balance-provider', 'todo']) {
+    for (const action of ['chat', 'whisper', 'show-balance', 'show-balance-provider', 'todo', 'pick-position']) {
       assert.equal(isSleepAllowedAction(action), false, action + ' 应被拒');
     }
     // 点播动画的叶子只有 anim、没有 action

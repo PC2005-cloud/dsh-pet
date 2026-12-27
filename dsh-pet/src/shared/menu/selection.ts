@@ -1,11 +1,12 @@
 /** 设置页菜单列表的行模型：配置数组 ↔ 「已显示 / 未显示」两段；全勾按目录序时折回空数组（= 没配过）。 */
-import { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER, type MenuItemId } from './catalog.ts';
+import { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER, MENU_WEB_ONLY, type MenuItemId } from './catalog.ts';
 
 /** 列表里的一行。 */
 export interface MenuSelectionRow {
   readonly id: MenuItemId;
   readonly label: string;
   readonly desktopOnly: boolean;
+  readonly webOnly: boolean;
   readonly on: boolean;
 }
 
@@ -31,6 +32,7 @@ export function menuSelectionRows(selected: readonly string[] | undefined): Menu
     id,
     label: MENU_LABELS[id],
     desktopOnly: MENU_DESKTOP_ONLY.has(id),
+    webOnly: MENU_WEB_ONLY.has(id),
     on: isOn,
   });
   // 空配置（或只有认不出的键）= 默认：全部勾选、按目录顺序。设置页不该把「没配过」显示成「全不显示」。

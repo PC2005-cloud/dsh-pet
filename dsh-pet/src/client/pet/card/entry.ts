@@ -42,6 +42,7 @@ import type { CardStateApi } from './state.ts';
 import type { Drag } from '../motion/drag.ts';
 import type { MenuActions } from '../menu-actions.ts';
 import type { RuntimePet } from '../types.ts';
+import { mountPositionPicker, type PositionPicker } from './position-picker.ts';
 import type * as ReactNS from 'react';
 
 /** 注入的 react 能力。 */
@@ -94,6 +95,8 @@ export interface CardEntry {
   openTodo: () => void;
   /** 打开笔记面板（右键菜单入口）。 */
   openNote: () => void;
+  /** 进入 Web 端「指定位置」选点态。 */
+  startPickPosition: () => void;
   /** 指针进入：先摆位再显示。 */
   onPointerEnter: (e: ReactNS.PointerEvent<HTMLDivElement>) => void;
   /** 指针离开：收起提示。 */
@@ -128,6 +131,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
     // 右键菜单与对话弹窗当前的句柄，卸载或重开前清理。对话弹窗还要按住说话遥控开录/收尾。
     const menuRef = useRef<{ close: () => void } | null>(null);
     const chatRef = useRef<ChatDialogMount | null>(null);
+    const pickRef = useRef<PositionPicker | null>(null);
     // 打开菜单前要拉一次余额服务商目录：这期间再按右键不叠开第二个菜单。
     let menuOpening = false;
 
@@ -158,6 +162,10 @@ export function createCardEntry(rt: CardEntryRuntime) {
         if (chatRef.current) {
           chatRef.current.close();
           chatRef.current = null;
+        }
+        if (pickRef.current) {
+          pickRef.current.close();
+          pickRef.current = null;
         }
       },
       [],
@@ -205,6 +213,20 @@ export function createCardEntry(rt: CardEntryRuntime) {
 
     /** 打开笔记面板：同样占槽，幂等。 */
     const openNote = (): void => showNote();
+
+    /** 进入「指定位置」选点态；再次号召点时先收掉上一张层，卸载由上面的清理统一关闭。 */
+    const startPickPosition = (): void => {
+      if (pickRef.current) pickRef.current.close();
+      let picker: PositionPicker | null = null;
+      picker = mountPositionPicker({
+        petId: cfgRef.current.id,
+        onClose: () => {
+          if (pickRef.current === picker) pickRef.current = null;
+        },
+        onError: (message) => console.warn('[dsh-pet] 指定位置失败 ' + message),
+      });
+      pickRef.current = picker;
+    };
 
     /** 「按住说话」按下：弹窗没开就先开一个，再让它开录；已开着就直接在它上面开录。 */
     const startChatHear = (): void => {
@@ -410,6 +432,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
         const tail: MenuNode[] = [
           // 显示位置子菜单与桌面端同一份；改成不含 web 的值后本宠物会从页面消失。
           displayMenuBranch(),
+          { label: MENU_LABELS['pick-position'], action: 'pick-position' },
           { label: MENU_LABELS.home, action: 'home' },
         ];
         // 条目级 menu 决定一级显示哪些项、什么顺序；没配（或空数组）时原样返回，默认菜单不变。
@@ -460,6 +483,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
       openChat,
       openNote,
       openTodo,
+      startPickPosition,
       placeTip,
     };
   };

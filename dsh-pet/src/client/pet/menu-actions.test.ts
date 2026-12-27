@@ -59,6 +59,12 @@ describe('createMenuActions —— 内置动作', () => {
     assert.deepEqual(calls, ['openChat']);
   });
 
+  test('指定位置：进入 Web 选点态', () => {
+    const { actions, calls } = harness({ beginPickPosition: () => calls.push('beginPickPosition') });
+    actions.run({ label: '指定位置', action: 'pick-position' } as MenuLeaf);
+    assert.deepEqual(calls, ['beginPickPosition']);
+  });
+
   test('待办：交给 openTodo', () => {
     const { actions, calls } = harness();
     actions.run({ label: '待办事项', action: 'todo' } as MenuLeaf);

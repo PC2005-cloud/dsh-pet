@@ -223,6 +223,7 @@ export const es: Record<Key, string> = {
   menuHidden: 'Ocultos',
   menuReset: 'Restaurar',
   menuDesktop: 'Escritorio',
+  menuWeb: 'Web',
   menuGrip: 'Arrastrar para ordenar',
   environmentTitle: 'Entorno y ubicación',
   environmentHint: 'Qué ciudad se usa para la meteorología. Los cambios se guardan con «Guardar».',

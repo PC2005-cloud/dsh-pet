@@ -37,6 +37,8 @@ export interface MenuActionDeps {
   openTodo: () => void;
   /** 打开笔记面板。 */
   openNote: () => void;
+  /** Web 端进入「指定位置」选点态；缺省 = 本载体没有这个入口（桌面端暂不提供）。 */
+  beginPickPosition?: () => void;
   /** 上报点播回执。 */
   report: (playbackId: string, status: 'failed', reason: string) => void;
   /** 显示位置切换后，把宿主回的成品聚合交给容器重渲染。 */
@@ -189,6 +191,10 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
     }
     if (leaf.action === 'note') {
       deps.openNote();
+      return;
+    }
+    if (leaf.action === 'pick-position') {
+      deps.beginPickPosition?.();
       return;
     }
     if (leaf.action === 'set-display') {

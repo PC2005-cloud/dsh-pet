@@ -65,6 +65,12 @@ describe('MenuPanel —— 两段', () => {
     assert.equal(byClass([hidden], 'menuGrip').length, 0, '未显示的项不该有拖动柄');
     assert.equal(hidden.props.onDragOver, undefined, '未显示的项不接受拖放');
   });
+
+  test('仅 Web 的「指定位置」显示网页标签', () => {
+    const { nodes } = render([]);
+    const tags = flatten(itemOf(nodes, 'pick-position')).map((node) => node.props.children);
+    assert.ok(tags.includes('menuWeb'), 'webOnly 项需要带「网页」标签');
+  });
 });
 
 describe('MenuPanel —— 点选', () => {

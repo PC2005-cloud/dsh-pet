@@ -219,6 +219,7 @@ export const pt: Record<Key, string> = {
   menuHidden: 'Ocultos',
   menuReset: 'Restaurar',
   menuDesktop: 'Desktop',
+  menuWeb: 'Web',
   menuGrip: 'Arrastar para ordenar',
   environmentTitle: 'Ambiente e localização',
   environmentHint: 'Qual cidade é usada para a previsão do tempo. As alterações são gravadas com «Salvar».',

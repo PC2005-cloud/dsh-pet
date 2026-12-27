@@ -26,6 +26,9 @@ const PET_CSS = [
   // 两条 -webkit-* 抑制长按选中与 iOS 长按系统菜单。
   `.dsh-pet-hit{position:absolute;pointer-events:auto;cursor:url("${ROUTE_PATH}/pic/cursor-grab.png") 16 16, grab;z-index:1;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}`,
   `.dsh-pet-hit.dragging{cursor:url("${ROUTE_PATH}/pic/cursor-grabbing.png") 16 16, grabbing}`,
+  // 「指定位置」选点：只改鼠标样式，不给整页加底色或装饰。
+  '.dsh-pet-pick{position:fixed;inset:0;z-index:2147483000;cursor:crosshair;-webkit-user-select:none;user-select:none;touch-action:none}',
+  '.dsh-pet-pick-toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483001;max-width:calc(100vw - 24px);padding:6px 12px;border-radius:999px;background:rgba(117,30,30,.94);color:#fff;font-family:"Microsoft YaHei UI","Segoe UI","PingFang SC",sans-serif;font-size:13px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 16px rgba(0,0,0,.22);pointer-events:none}',
   '@media (prefers-reduced-motion: reduce){.dsh-pet-video{transition:none}}',
   // 统一右键菜单样式，与桌面注入同一份。
   MENU_CSS,
