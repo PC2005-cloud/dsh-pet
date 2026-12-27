@@ -218,7 +218,6 @@ export const en: Record<Key, string> = {
   menuHidden: 'Hidden',
   menuReset: 'Restore defaults',
   menuDesktop: 'Desktop',
-  menuWeb: 'Web',
   menuGrip: 'Drag to reorder',
   environmentTitle: 'Location',
   environmentHint: 'Which city the weather is looked up for. Changes are written with "Save".',

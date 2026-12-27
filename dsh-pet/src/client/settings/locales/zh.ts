@@ -206,7 +206,6 @@ export const zh = {
   menuHidden: '未显示',
   menuReset: '恢复默认',
   menuDesktop: '桌面',
-  menuWeb: '网页',
   menuGrip: '拖动排序',
   environmentTitle: '环境与定位',
   environmentHint: '天气查哪座城市由这里决定。修改随「保存」写入用户配置。',

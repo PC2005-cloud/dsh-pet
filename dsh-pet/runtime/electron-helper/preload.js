@@ -83,4 +83,20 @@ contextBridge.exposeInMainWorld('petBridge', {
   onPointerLeft(cb) {
     ipcRenderer.on('pet:pointer-left', () => cb());
   },
+  // 「指定位置」选点：宠物窗向主进程请求打开临时透明选点窗，结果由主进程回传宠物窗。
+  startPickPosition() {
+    ipcRenderer.send('pet:pick-position-start');
+  },
+  // 透明选点页专用：把一次左键的归一化坐标交给主进程。
+  reportPickPosition(point) {
+    ipcRenderer.send('pet:pick-position-picked', point);
+  },
+  // 透明选点页专用：右键取消本次选点。
+  cancelPickPosition() {
+    ipcRenderer.send('pet:pick-position-cancel');
+  },
+  // 宠物窗专用：接收选点结果；取消或失败时为 null。
+  onPickPosition(cb) {
+    ipcRenderer.on('pet:pick-position-result', (_event, point) => cb(point));
+  },
 });

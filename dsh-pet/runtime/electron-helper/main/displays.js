@@ -18,9 +18,10 @@ const SCALE_VERIFY_EVENT_DELAY_MS = 1000;
  * @param deps.screen - Electron screen。
  * @param deps.petWindows - 窗口能力（几何、窗口表、任务栏）。
  * @param deps.dpi - DPI 能力（forcedScale / primaryScale / probePrimaryScaleAsync / setPrimaryScale）。
+ * @param deps.onDisplaysChanged - 几何重算前取消「指定位置」选点窗；缺省不处理。
  * @returns 立即重算一次、去抖重算与缩放自查三个入口。
  */
-function createDisplaySync({ screen, petWindows, dpi }) {
+function createDisplaySync({ screen, petWindows, dpi, onDisplaysChanged }) {
   /** 自查是否正在跑：探测期间又来一条事件时不再叠一条子进程 */
   let scaleVerifyInFlight = false;
 
@@ -38,6 +39,7 @@ function createDisplaySync({ screen, petWindows, dpi }) {
       const previous = dpi.primaryScale;
       const written = dpi.writeCachedPrimaryScale(real);
       dpi.setPrimaryScale(real);
+      onDisplaysChanged?.();
       petWindows.closeAll();
       petWindows.create();
       console.error(
@@ -55,6 +57,7 @@ function createDisplaySync({ screen, petWindows, dpi }) {
   // 一次，运行期永不更新）。这里重算并推给所有窗口，渲染端就地重挂。
   let displaysTimer = null;
   const pushDisplays = () => {
+    onDisplaysChanged?.();
     const geo = petWindows.geometry();
     petWindows.state.lastRequestedBounds.clear(); // 坐标系变了，去重缓存作废，下一帧必须真的重设一次
     for (const win of petWindows.state.windows.values()) {

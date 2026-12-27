@@ -106,7 +106,8 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
       // 宠物固定时，掷骰把「转向/移动」权重按 0 算；菜单点播与显式点播不走这里。
       const kind = rollKind(roll, hub.cfg().animationWeights, { fixed: hub.cfg().fixedEnabled });
       // 只有掷到 move 档才试走位：占用中返回 true（已有移动在跑），无法移动返回 false。
-      const move = kind === 'move' ? hub.tryWalk() : undefined;
+      // 指定位置选点期间按无法移动处理，退回原地动作，避免宠物先被随机链带走。
+      const move = kind === 'move' ? (hub.isPickingPosition() ? false : hub.tryWalk()) : undefined;
       const decision = decideNextAnimation({
         kind,
         animations: hub.anims(),

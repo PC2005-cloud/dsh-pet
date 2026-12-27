@@ -71,7 +71,7 @@ Object.assign(PetSprite.prototype, {
       if (this.sleeping) tools.push({ label: '起来', action: 'wake', hint: S.SLEEP_HOTKEY_HINT });
       else tools.push({ label: '睡觉', action: 'sleep', hint: S.SLEEP_HOTKEY_HINT });
     }
-    // 动作树之后是维护类：显示位置 → 重载配置 → 回到初始位置。
+    // 动作树之后是维护类：显示位置 → 重载配置 → 指定位置 → 回到初始位置。
     const tail = [
       // 显示位置（仅网页/仅桌面/两者/都不）：改这只宠物的 display 配置，由宿主重载生效。
       // 与浏览器端注入同一份子菜单，两端文案与取值不会漂移。不就地开关窗：窗口是进程启动时按
@@ -79,6 +79,7 @@ Object.assign(PetSprite.prototype, {
       S.displayMenuBranch(),
       // 重载配置：请宿主重启桌面 Helper，全部窗口按最新配置重建。维护动作，排在回到初始位置之前。
       { label: S.MENU_LABELS.reload, action: 'reload' },
+      { label: S.MENU_LABELS['pick-position'], action: 'pick-position' },
       { label: S.MENU_LABELS.home, action: 'home' },
     ];
     // 第三方菜单项统一收在「更多」下：label 唯一的直接平铺，label 重名的按 owner 分子菜单。
@@ -177,6 +178,10 @@ Object.assign(PetSprite.prototype, {
       this.toggleNote(); // 打开笔记面板（右键菜单入口）
       return;
     }
+    if (leaf.action === 'pick-position') {
+      this.beginPickPosition();
+      return;
+    }
     if (leaf.action === 'home') {
       this.goHome(); // 停漫游/移动，清会话位置，回配置角落
       return;
@@ -205,6 +210,32 @@ Object.assign(PetSprite.prototype, {
       return;
     }
     this.playOnce(leaf.anim, playbackId);
+  },
+
+  /** 进入「指定位置」选点：由主进程打开临时透明选点窗，选点期间禁止随机链自己走位。 */
+  beginPickPosition() {
+    if (this.positionPickPending) return;
+    if (!window.petBridge || typeof window.petBridge.startPickPosition !== 'function') return;
+    this.stopMove();
+    this.positionPickPending = true;
+    window.petBridge.startPickPosition();
+  },
+
+  /** 主进程回传选点结果；取消为 null。有坐标时复用 /position，让宿主统一选随机移动动画并写叶子。 */
+  finishPickPosition(point) {
+    if (!this.positionPickPending) return;
+    this.positionPickPending = false;
+    if (!point) return;
+    S.postAction(BASE + '/position?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop', {
+      x: point.x,
+      y: point.y,
+      mode: 'line',
+      anim: 'random',
+    })
+      .then((ok) => {
+        if (!ok) console.warn('[dsh-pet] 指定位置：位置指令未成功 pet=' + this.pet.id);
+      })
+      .catch((error) => console.warn('[dsh-pet] 指定位置异常', error));
   },
 
   closeMenu() {

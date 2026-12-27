@@ -221,7 +221,6 @@ export const fr: Record<Key, string> = {
   menuHidden: 'Masqués',
   menuReset: 'Rétablir',
   menuDesktop: 'Bureau',
-  menuWeb: 'Web',
   menuGrip: 'Glisser pour réordonner',
   environmentTitle: 'Environnement et localisation',
   environmentHint: 'Quelle ville sert à la météo. Les modifications sont écrites avec « Enregistrer ».',

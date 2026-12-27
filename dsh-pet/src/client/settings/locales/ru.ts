@@ -220,7 +220,6 @@ export const ru: Record<Key, string> = {
   menuHidden: 'Скрыты',
   menuReset: 'Сбросить',
   menuDesktop: 'Рабочий стол',
-  menuWeb: 'Веб',
   menuGrip: 'Перетащите для порядка',
   environmentTitle: 'Окружение и местоположение',
   environmentHint: 'Для какого города запрашивается погода. Изменения записываются по кнопке «Сохранить».',

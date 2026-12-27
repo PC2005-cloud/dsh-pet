@@ -148,9 +148,7 @@ export function makeMenuPanel(rt: SettingsRuntime): FunctionComponent<MenuPanelP
           h('span', { key: 'n', className: 'dsh-pet-cfg__menuName', children: row.label }),
           row.desktopOnly
             ? h('span', { key: 't', className: 'dsh-pet-cfg__menuTag', children: t('menuDesktop') })
-            : row.webOnly
-              ? h('span', { key: 't', className: 'dsh-pet-cfg__menuTag', children: t('menuWeb') })
-              : null,
+            : null,
         ],
       });
 

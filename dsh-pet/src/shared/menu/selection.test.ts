@@ -28,14 +28,6 @@ describe('menuSelectionRows —— 配置摊成行', () => {
     const { shown } = splitMenuRows(menuSelectionRows(['nope', 'chat', ' chat ', 'whisper']));
     assert.deepEqual(ids(shown), ['chat', 'whisper'], '未知键丢弃，重复键只留第一次');
   });
-
-  test('指定位置：默认显示，并标成仅 Web', () => {
-    const row = menuSelectionRows(undefined).find((item) => item.id === 'pick-position');
-    assert.ok(row);
-    assert.equal(row.label, '指定位置');
-    assert.equal(row.webOnly, true);
-    assert.equal(row.desktopOnly, false);
-  });
 });
 
 describe('menuSelectionConfig —— 行折回配置', () => {

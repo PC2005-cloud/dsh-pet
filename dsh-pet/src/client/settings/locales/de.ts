@@ -220,7 +220,6 @@ export const de: Record<Key, string> = {
   menuHidden: 'Ausgeblendet',
   menuReset: 'Standard wiederherstellen',
   menuDesktop: 'Desktop',
-  menuWeb: 'Web',
   menuGrip: 'Zum Sortieren ziehen',
   environmentTitle: 'Umgebung und Standort',
   environmentHint: 'Für welche Stadt das Wetter abgefragt wird. Änderungen werden mit „Speichern“ geschrieben.',

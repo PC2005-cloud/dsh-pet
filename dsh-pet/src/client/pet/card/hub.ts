@@ -43,6 +43,8 @@ export interface CardHub {
   applyPosition(cue: PositionCue): void;
   /** 试发起一次自主走位：占用中返回 true，无法移动返回 false，成功返回动作名。 */
   tryWalk(): boolean | string;
+  /** 是否正在「指定位置」选点：等待期间随机链不得自主走位。 */
+  isPickingPosition(): boolean;
   /** 依据名点播。 */
   playByName: PlayByName;
   /** 说一句。 */

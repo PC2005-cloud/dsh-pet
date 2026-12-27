@@ -267,7 +267,8 @@ Object.assign(PetSprite.prototype, {
     } else if (k === 'turn') {
       next = S.pick(animations.turn, this.anim);
     } else if (k === 'move') {
-      const moved = this.tryMove();
+      // 指定位置选点等待期间先走原地动作，避免宠物还没收到目标就被随机链带走。
+      const moved = this.positionPickPending ? false : this.tryMove();
       if (moved === false) {
         const act = S.pickCategoryAction(animations.categories, animations.idle, this.facing, this.anim);
         next = act.name;

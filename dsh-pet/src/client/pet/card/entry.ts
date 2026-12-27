@@ -81,6 +81,8 @@ export interface CardEntryInput {
   tipRef: ReactNS.MutableRefObject<HTMLDivElement | null>;
   /** 舞台节点：对话弹窗贴命中区右上角。 */
   stage: () => HTMLDivElement | null;
+  /** 报告选点态切换：选点期间随机链不得再发起自主走位。 */
+  onPositionPickChange?: (picking: boolean) => void;
 }
 
 /** 浮层入口对外的读写面。 */
@@ -120,6 +122,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
       live,
       menuItemsRef,
       motion,
+      onPositionPickChange,
       runMenuAction,
       showNote,
       showTodo,
@@ -217,11 +220,13 @@ export function createCardEntry(rt: CardEntryRuntime) {
     /** 进入「指定位置」选点态；再次号召点时先收掉上一张层，卸载由上面的清理统一关闭。 */
     const startPickPosition = (): void => {
       if (pickRef.current) pickRef.current.close();
+      onPositionPickChange?.(true);
       let picker: PositionPicker | null = null;
       picker = mountPositionPicker({
         petId: cfgRef.current.id,
         onClose: () => {
           if (pickRef.current === picker) pickRef.current = null;
+          onPositionPickChange?.(false);
         },
         onError: (message) => console.warn('[dsh-pet] 指定位置失败 ' + message),
       });

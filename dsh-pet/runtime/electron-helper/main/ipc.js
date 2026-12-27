@@ -17,8 +17,9 @@ const { decideWindowIgnore } = require('../pointer-target.js');
  * @param deps.shell - Electron shell（打开站点）。
  * @param deps.openTarget - 菜单首项的去向：只有 web 形态在打开站点后补一次浏览器激活；桌面形态的唤窗口不经主进程（见 host/reveal.ts）。
  * @param deps.petRoute - 宠物路由前缀。
+ * @param deps.positionPicker - 「指定位置」临时选点窗。
  */
-function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
+function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute, positionPicker }) {
   // 宠物窗口跟随：renderer 逐帧上报窗口内容区位置/尺寸
   ipcMain.on('pet:set-bounds', (event, bounds) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -126,6 +127,18 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     );
     petWindows.state.inputRegions.set(win.id, { dragging: input.dragging === true, rects });
     petWindows.syncWindowShape?.(win);
+  });
+
+  // 「指定位置」：宠物窗发起 → 主进程开临时透明选点窗 → 仅当前选点窗可提交/取消。
+  ipcMain.on('pet:pick-position-start', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !positionPicker?.start(win)) win.webContents.send('pet:pick-position-result', null);
+  });
+  ipcMain.on('pet:pick-position-picked', (event, point) => {
+    positionPicker?.choose(event.sender, point);
+  });
+  ipcMain.on('pet:pick-position-cancel', (event) => {
+    positionPicker?.cancel(event.sender);
   });
 
   // 文本输入框拿到 DOM 焦点不等于窗口拿到键盘焦点：窗口是 showInactive 显示的，从不主动请求焦点，
