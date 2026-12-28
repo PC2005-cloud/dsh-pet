@@ -100,6 +100,9 @@ describe('injectSettingsCss —— 设置页样式注入', () => {
       assert.equal(tag.dataset.pluginCss, 'dsh-pet/settings.css');
       assert.ok(tag.textContent.includes('.dsh-pet-mp__trigger'), '模型选择器的样式必须在');
       assert.ok(tag.textContent.includes('.dsh-pet-cfg__inp'), '配置卡片表单的样式必须在');
+      assert.ok(tag.textContent.includes('.dsh-pet-cfg__globalGroups'), '全局开关的分组布局样式必须在');
+      assert.ok(tag.textContent.includes('.dsh-pet-cfg__globalGroupTitle'), '全局开关的分组标题样式必须在');
+      assert.ok(tag.textContent.includes('.dsh-pet-cfg__globalItems'), '全局开关的三列按钮网格样式必须在');
     } finally {
       restore();
     }
@@ -119,5 +122,27 @@ describe('injectSettingsCss —— 设置页样式注入', () => {
 
   test('没有 document：静默返回，不抛', () => {
     assert.doesNotThrow(() => injectSettingsCss(), '无 DOM 环境下注入必须是空操作');
+  });
+
+  test('全局开关的分类内按钮网格只在 ≤400px 时降为单列，600px 断点不影响它', () => {
+    const { doc, restore } = withFakeDom();
+    try {
+      injectSettingsCss();
+      const css = doc.head.children[0].textContent;
+      assert.ok(
+        css.includes(
+          '@container (max-width:400px){.dsh-pet-cfg__grid2,.dsh-pet-cfg__grid3,.dsh-pet-cfg__grid4,.dsh-pet-cfg__globalItems{grid-template-columns:minmax(0,1fr)}}',
+        ),
+        '分类内的按钮网格必须在 400px 断点才切到单列',
+      );
+      assert.ok(
+        css.includes(
+          '@container (max-width:600px){.dsh-pet-cfg__grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+        ),
+        '600px 断点只应影响四列网格，不能把全局分组压成单列',
+      );
+    } finally {
+      restore();
+    }
   });
 });

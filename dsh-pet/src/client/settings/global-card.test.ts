@@ -70,9 +70,9 @@ describe('GlobalCard —— 全局开关卡', () => {
       [
         'notificationsEnabled',
         'notifyWhenFocused',
+        'automationSilent',
         'clickSoundEnabled',
         'nameTooltipEnabled',
-        'automationSilent',
         'confineToScreen',
         'alwaysOnTop',
         'trayEnabled',
@@ -87,5 +87,35 @@ describe('GlobalCard —— 全局开关卡', () => {
   test('忙时全部禁用', () => {
     const tree = GlobalCard({ busy: true, values: allOff, onChange: () => {} } as never);
     for (const box of boxes(tree)) assert.equal(box.props.disabled, true);
+  });
+
+  test('按三个语义组展示，组标题和组内开关一一对应', () => {
+    const tree = GlobalCard({ busy: false, values: allOff, onChange: () => {} } as never);
+    const groups = flatten(tree).find((node) => node.props.className === 'dsh-pet-cfg__globalGroups');
+    assert.ok(groups, '应有分组容器');
+    const groupNodes = groups.props.children as Node[];
+    assert.equal(groupNodes.length, 3);
+    assert.deepEqual(
+      groupNodes.map((group) => group.props['aria-label']),
+      ['globalGroupNotify', 'globalGroupInteraction', 'globalGroupDesktop'],
+    );
+    assert.deepEqual(
+      groupNodes.map((group) => flatten(group).filter((node) => node.tag === 'input').length),
+      [3, 2, 3],
+    );
+    assert.deepEqual(
+      groupNodes.map((group) => {
+        const items = flatten(group).find((node) => node.props.className === 'dsh-pet-cfg__globalItems');
+        return items === undefined ? -1 : flatten(items).filter((node) => node.tag === 'input').length;
+      }),
+      [3, 2, 3],
+    );
+    assert.deepEqual(
+      groupNodes.map(
+        (group) =>
+          flatten(group).find((node) => node.props.className === 'dsh-pet-cfg__globalGroupTitle')?.props.children,
+      ),
+      ['globalGroupNotify', 'globalGroupInteraction', 'globalGroupDesktop'],
+    );
   });
 });
