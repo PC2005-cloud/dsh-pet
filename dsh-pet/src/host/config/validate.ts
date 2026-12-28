@@ -276,6 +276,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'trayEnabled':
       // 桌面模式系统托盘开关（main 条目顶层；helper 读它决定建不建托盘图标）
       return typeof value === 'boolean';
+    case 'alwaysOnTop':
+      // 桌面宠物窗口置顶（main 条目顶层；只认 main，pet pack 不单独覆盖）
+      return typeof value === 'boolean';
     case 'animations':
       return animationsValid(value);
     case 'menu':

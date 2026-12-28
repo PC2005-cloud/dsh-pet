@@ -47,6 +47,8 @@ export interface SaveFields {
   /** 对话动作联动开关。 */
   chatAnimationEnabled: boolean;
   confineToScreen: boolean;
+  /** 桌面宠物窗口置顶开关：false = 允许其他窗口遮挡。 */
+  alwaysOnTop: boolean;
   trayEnabled: boolean;
   /** 手动播报开关：手动触发的碎碎念与对话回复。 */
   voiceEnabled: boolean;
@@ -106,6 +108,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     chatImageEnabled: fields.chatImageEnabled,
     chatAnimationEnabled: fields.chatAnimationEnabled,
     confineToScreen: fields.confineToScreen,
+    alwaysOnTop: fields.alwaysOnTop,
     trayEnabled: fields.trayEnabled,
     voiceEnabled: fields.voiceEnabled,
     voiceName: fields.voiceName,

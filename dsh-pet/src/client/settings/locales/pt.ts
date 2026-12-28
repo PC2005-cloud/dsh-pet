@@ -167,6 +167,8 @@ export const pt: Record<Key, string> = {
   confineToggle: 'Fixar na tela atual',
   confineToggleHint:
     'Vários monitores: quando ligado, o pet fica dentro da tela em que está — um pet arremessado quica só na tela onde foi solto (as emendas entre telas viram paredes, ele não voa para a tela vizinha), e o passeio autônomo só anda dentro da tela atual (o passo que cruzaria a emenda é cancelado). Desligado, ele cruza telas normalmente. Só afeta o modo desktop — o overlay do navegador já fica dentro da viewport.',
+  alwaysOnTopToggle: 'Sempre visível por cima',
+  alwaysOnTopToggleHint: 'Quando ativado, fica acima das outras janelas; desativado, pode ser coberto normalmente.',
   trayToggle: 'Bandeja do sistema',
   trayToggleHint:
     'Mostra um ícone na área de notificação (barra de menus no macOS) quando o modo desktop inicia. Ele lista todos os pets da configuração e alterna a exibição de cada um — inclusive os que estão fora do desktop agora e não têm janela para clicar com o botão direito. Sem ele, para trazer um pet de volta ao desktop é preciso abrir o navegador (a página de configuração, ou clicar com o botão direito no pet na web). O Windows já esconde ícones de terceiros na gaveta "ícones ocultos". Só afeta o modo desktop.',

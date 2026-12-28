@@ -2,7 +2,7 @@
  * 全局开关卡（src/client/settings/global-card.ts）的契约测试。
  *
  * 两条契约：
- *   1. 四个开关的勾选态来自 `values`，切换回传的是配置字段名（键名错位会静默写坏别的开关）；
+ *   1. 八个开关的勾选态来自 `values`，切换回传的是配置字段名（键名错位会静默写坏别的开关）；
  *   2. 忙时全部禁用，一次切换只回调一次。
  */
 import { describe, test } from 'node:test';
@@ -33,6 +33,7 @@ const allOff: GlobalFlags = {
   nameTooltipEnabled: false,
   automationSilent: false,
   confineToScreen: false,
+  alwaysOnTop: false,
   trayEnabled: false,
 };
 
@@ -47,10 +48,10 @@ describe('GlobalCard —— 全局开关卡', () => {
       onChange: () => {},
     } as never);
     const found = boxes(tree);
-    assert.equal(found.length, 7);
+    assert.equal(found.length, 8);
     assert.deepEqual(
       found.map((box) => box.props.checked),
-      [true, false, false, false, false, false, true],
+      [true, false, false, false, false, false, false, true],
     );
   });
 
@@ -73,6 +74,7 @@ describe('GlobalCard —— 全局开关卡', () => {
         'nameTooltipEnabled',
         'automationSilent',
         'confineToScreen',
+        'alwaysOnTop',
         'trayEnabled',
       ],
     );

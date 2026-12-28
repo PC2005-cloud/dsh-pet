@@ -48,6 +48,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     chatImageEnabled: true,
     chatAnimationEnabled: true,
     confineToScreen: true,
+    alwaysOnTop: true,
     trayEnabled: true,
     voiceEnabled: true,
     voiceVolume: 1,

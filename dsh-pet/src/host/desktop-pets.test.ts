@@ -15,7 +15,7 @@ import { createDesktopPets } from './plugin/desktop/pets.ts';
 import type { ConfigPaths } from './config.ts';
 
 /** 最小可用配置：整段 animations 必须合法（合并是整段替换/整段回退）。 */
-const baseConfig = (display: string, trayEnabled = true) => ({
+const baseConfig = (display: string, trayEnabled = true, alwaysOnTop = true) => ({
   animations: {
     idle: ['idle1'],
     turn: ['turn1'],
@@ -27,12 +27,13 @@ const baseConfig = (display: string, trayEnabled = true) => ({
   eventsRefreshSec: {},
   pets: [{ id: 'main', size: 200, display, position: { corner: 'bottom-right', marginX: 24, marginY: 0 } }],
   trayEnabled,
+  alwaysOnTop,
 });
 
 /** 建一套临时配置目录；返回路径、写用户层的入口与清理函数。 */
-function fixture(initial: { display: string; trayEnabled?: boolean }): {
+function fixture(initial: { display: string; trayEnabled?: boolean; alwaysOnTop?: boolean }): {
   paths: ConfigPaths;
-  write: (next: { display: string; trayEnabled?: boolean }) => void;
+  write: (next: { display: string; trayEnabled?: boolean; alwaysOnTop?: boolean }) => void;
   writeRaw: (raw: string) => void;
   cleanup: () => void;
 } {
@@ -42,10 +43,14 @@ function fixture(initial: { display: string; trayEnabled?: boolean }): {
     userFile: join(dir, 'main-config.jsonc'),
     petDir: join(dir, 'pet'),
   };
-  writeFileSync(paths.defaultFile, JSON.stringify(baseConfig(initial.display, initial.trayEnabled)));
+  writeFileSync(
+    paths.defaultFile,
+    JSON.stringify(baseConfig(initial.display, initial.trayEnabled, initial.alwaysOnTop)),
+  );
   return {
     paths,
-    write: (next) => writeFileSync(paths.defaultFile, JSON.stringify(baseConfig(next.display, next.trayEnabled))),
+    write: (next) =>
+      writeFileSync(paths.defaultFile, JSON.stringify(baseConfig(next.display, next.trayEnabled, next.alwaysOnTop))),
     writeRaw: (raw) => writeFileSync(paths.defaultFile, raw),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
@@ -102,6 +107,18 @@ describe('createDesktopPets —— 判定必须现读配置', () => {
     }
   });
 
+  test('窗口置顶开关默认 true；显式 false 覆盖并随配置现读', () => {
+    const f = fixture({ display: 'desktop' });
+    try {
+      const pets = createDesktopPets({ configPaths: f.paths, effectivePetList: () => [], log: quietLog });
+      assert.equal(pets.getAlwaysOnTop(), true, '缺失时保持原有置顶行为');
+      f.write({ display: 'desktop', alwaysOnTop: false });
+      assert.equal(pets.getAlwaysOnTop(), false, '显式 false 应在下一次读取时生效');
+    } finally {
+      f.cleanup();
+    }
+  });
+
   test('配置读不出来：按「没有桌面宠物、仍要托盘」降级，不抛', () => {
     const f = fixture({ display: 'desktop' });
     try {
@@ -109,6 +126,7 @@ describe('createDesktopPets —— 判定必须现读配置', () => {
       f.writeRaw('{ 这不是 JSON');
       assert.equal(pets.getHasDesktopPet(), false, '读不出来宁可不 spawn');
       assert.equal(pets.getTrayOn(), true, '保守保留托盘');
+      assert.equal(pets.getAlwaysOnTop(), true, '配置读不出时保守保持置顶');
       assert.deepEqual(pets.desktopPetList(), []);
     } finally {
       f.cleanup();

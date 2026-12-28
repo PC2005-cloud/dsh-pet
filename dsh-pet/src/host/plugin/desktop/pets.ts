@@ -12,6 +12,20 @@ import type { DesktopHelperDeps } from './types.ts';
 /** DesktopPets的输入。 */
 export type DesktopPetsInput = Pick<DesktopHelperDeps, 'configPaths' | 'effectivePetList' | 'log'>;
 
+/**
+ * 读取全局桌面窗口置顶开关。
+ * 缺失或配置读取失败时回落到 true，避免旧配置或坏配置意外失去置顶。
+ * @param configPaths - 配置路径。
+ * @returns 是否保持桌面宠物窗口置顶。
+ */
+export function readDesktopAlwaysOnTop(configPaths: ConfigPaths): boolean {
+  try {
+    return readAllConfig(configPaths).main?.alwaysOnTop !== false;
+  } catch {
+    return true;
+  }
+}
+
 /** 该宠物是否参与桌面模式（Electron 透明窗）。 */
 const isDesktopVisible = (display: unknown): boolean => display === 'desktop' || display === 'both';
 
@@ -68,6 +82,9 @@ export function createDesktopPets(deps: DesktopPetsInput) {
     }
   };
 
+  /** 全局窗口置顶开关；读失败保留置顶。 */
+  const getAlwaysOnTop = (): boolean => readDesktopAlwaysOnTop(configPaths);
+
   /** 打一行判定日志（诊断用）：设置页显示「仅桌面」却没有 helper 进程时，这行能分辨宿主读到的是 web 还是 desktop。 */
   const logDesktopDecision = (): void => {
     try {
@@ -86,7 +103,7 @@ export function createDesktopPets(deps: DesktopPetsInput) {
   // 装配时先打一行，便于对照「这次进程起来时判定成了什么」。
   logDesktopDecision();
 
-  return { getHasDesktopPet, getTrayOn, desktopPetList, logDesktopDecision };
+  return { getHasDesktopPet, getTrayOn, desktopPetList, getAlwaysOnTop, logDesktopDecision };
 }
 
 /** DesktopPets的产出。 */

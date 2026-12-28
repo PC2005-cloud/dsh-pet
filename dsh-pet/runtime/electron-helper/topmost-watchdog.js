@@ -21,6 +21,16 @@ function topmostLevel(platform) {
 }
 
 /**
+ * 全局窗口置顶开关的环境变量口径。
+ *
+ * @param raw - `DSH_PET_ALWAYS_ON_TOP` 原始值。
+ * @returns 只有显式 `0` / `false` 才关闭，缺失或非法值保持默认置顶。
+ */
+function alwaysOnTopEnabledFromEnv(raw) {
+  return raw !== '0' && raw !== 'false';
+}
+
+/**
  * 置顶看门狗总开关（唯一开关）。当前关闭：一次 SetWindowPos 都不发。
  *
  * 关闭后定时器仍按节拍空转（每秒一次纯判定，开销可忽略），因为源码守卫测试锚在
@@ -51,6 +61,7 @@ module.exports = {
   TOPMOST_WATCHDOG_TICK_MS,
   TOPMOST_REASSERT_MS,
   TOPMOST_WATCHDOG_ENABLED,
+  alwaysOnTopEnabledFromEnv,
   shouldReassertTopmost,
   topmostLevel,
 };

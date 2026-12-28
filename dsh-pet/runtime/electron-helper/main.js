@@ -1,8 +1,8 @@
 /**
- * dsh-pet 桌面 Helper 主进程：每只桌面宠物一个透明置顶小窗，窗口跟随渲染端上报的包围盒移动，进程内
+ * dsh-pet 桌面 Helper 主进程：每只桌面宠物一个透明小窗（默认置顶），窗口跟随渲染端上报的包围盒移动，进程内
  * 还负责托盘、bridge 数据转发与宿主存活判定；不负责渲染与命中判定（renderer.js / sprite.js）。
  * 必须保持局部小窗：Windows DWM 视频黑屏需四项同时成立——透明置顶、非点击穿透、可聚焦且已聚焦、
- * 完整盖住视频窗；本进程恰好凑齐前三项，小窗则几乎不可能满足第四项，且默认整窗点击穿透。
+ * 完整盖住视频窗；默认置顶时本进程恰好凑齐前三项，小窗则几乎不可能满足第四项，且默认整窗点击穿透。
  * 依赖宿主注入的环境变量与同目录的纯判定模块。
  * @module dsh-pet/runtime/electron-helper/main
  */
@@ -50,6 +50,7 @@ const { createLinuxPointer } = require('./x11-pointer.js');
 const {
   TOPMOST_WATCHDOG_TICK_MS,
   TOPMOST_WATCHDOG_ENABLED,
+  alwaysOnTopEnabledFromEnv,
   shouldReassertTopmost,
   topmostLevel,
 } = require('./topmost-watchdog.js');
@@ -252,6 +253,7 @@ const petWindows = createWindows({
   isBridge: BRIDGE,
   openTarget: OPEN_TARGET,
   platform: TRAY_PLATFORM,
+  alwaysOnTopEnabled: () => alwaysOnTopEnabledFromEnv(process.env.DSH_PET_ALWAYS_ON_TOP),
   shouldReassertTopmost,
   topmostLevel,
   taskbarWatchdogEnabled: taskbarWatchdogEnabledFromEnv(process.env.DSH_PET_TASKBAR_WATCHDOG),

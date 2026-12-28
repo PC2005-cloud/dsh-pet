@@ -11,8 +11,8 @@
 //     chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
-//   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / eventsRefreshSec.balance /
-//     environmentCity（天气城市覆盖）/ revealScheme（窗口唤起协议名）
+//   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / alwaysOnTop（桌面窗口置顶）/
+//     trayEnabled / environmentCity（天气城市覆盖）/ revealScheme（窗口唤起协议名）
 // 合并口径：所有顶层字段都是**整段替换**——写了就整段用自己的，缺的子键不会从本文件补回来
 //   （消费端各自兜底：余额周期读不到按 1800、碎碎念按 300）。
 {
@@ -199,6 +199,13 @@
   // 全局默认：用户层写一次对**所有宠物**生效（含种类）；种类文件 pet/<名>-config.json 顶层写了则用自己那份。
   // 仅影响桌面模式（浏览器 overlay 本来就只在视口内活动）。改动后刷新或重启生效。
   "confineToScreen": false,
+  // ===================== 桌面宠物窗口置顶（全局，只读 main 条目） =====================
+  // true（默认）= 桌面宠物窗口始终位于其他窗口之上；
+  // false = 像普通窗口一样参与层叠：浏览器、IDE 等应用可以正常遮挡它，回到桌面且没有窗口遮挡时仍能看到。
+  // 仅影响桌面模式，所有桌面宠物共用；「指定位置」临时选点窗始终置顶，不受本开关影响。
+  // 全局布尔，只读 main 条目，pet pack 不单独覆盖；缺失按 true 处理（旧配置行为不变）。
+  // 设置页「全局开关」里的「窗口置顶」写的就是它，保存后重建桌面窗口生效。
+  "alwaysOnTop": true,
   // ===================== 系统托盘（仅桌面模式） =====================
   // 桌面模式启动后在通知区域（Windows）/ 菜单栏（macOS）常驻一个图标：列出配置里的**全部**宠物，
   // 勾选即可切换显示位置——包括 display 为 web / none（当前不在桌面、没有窗口可右键）的那些。

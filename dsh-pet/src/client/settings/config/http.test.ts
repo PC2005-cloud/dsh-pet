@@ -232,6 +232,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       chatImageEnabled: false,
       chatAnimationEnabled: false,
       confineToScreen: false,
+      alwaysOnTop: true,
       trayEnabled: true,
       voiceEnabled: true,
       voiceName: 'zh-CN-XiaoyiNeural',
@@ -246,6 +247,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       animationWeights: { idle: 10, turn: 5, move: 5 },
     } as unknown as SaveFields;
     assert.deepEqual(Object.keys(buildSaveBody(fields)).sort(), [
+      'alwaysOnTop',
       'animationWeights',
       'automationSilent',
       'balanceProvider',
@@ -288,6 +290,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       chatImageEnabled: true,
       chatAnimationEnabled: true,
       confineToScreen: true,
+      alwaysOnTop: false,
       trayEnabled: false,
       physics: { gravity: 3 },
       whisperModel: { provider: 'a', model: 'b' },
@@ -300,5 +303,6 @@ describe('buildSaveBody —— 请求体字段', () => {
     assert.equal(body.chatMemoryRounds, 0);
     assert.deepEqual(body.physics, { gravity: 3 });
     assert.equal(body.notificationsEnabled, false);
+    assert.equal(body.alwaysOnTop, false);
   });
 });

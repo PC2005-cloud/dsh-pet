@@ -17,6 +17,7 @@ import { dshHomeDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
 import { DATA_DIR_ENV, LOCAL_DATA_DIR_ENV, resolveStartupDataDir } from '../host/pet-data-location.ts';
 import { createFileLogger, defaultLog, setDefaultLogger } from '../host/log-file.ts';
+import { readDesktopAlwaysOnTop } from '../host/plugin/desktop/pets.ts';
 import { createStandaloneAi } from '../standalone/ai-provider.ts';
 import { packageVersion } from '../standalone/check.ts';
 import { createStandaloneContext, type RegisteredRoute } from '../standalone/context.ts';
@@ -189,6 +190,10 @@ async function boot(): Promise<void> {
 
   // helper 读它决定建几个窗口；读不到时它会回落到单个默认窗口，首帧再由渲染端自校正
   process.env.DSH_PET_PETS = JSON.stringify(desktopPets());
+  // helper 读它决定桌面窗口是否置顶；进程内重建时由宿主同步刷新
+  process.env.DSH_PET_ALWAYS_ON_TOP = readDesktopAlwaysOnTop(configPathsFor(packageRoot, dshHomeDir(), dataRoot))
+    ? '1'
+    : '0';
 
   // 同进程跑 Helper：建窗、托盘、IPC、碰撞都在它内部完成（CJS，需要 require）。
   // 渲染端日志必须转出来——打包后的应用没有控制台，渲染端报错只会表现成「窗口透明」。

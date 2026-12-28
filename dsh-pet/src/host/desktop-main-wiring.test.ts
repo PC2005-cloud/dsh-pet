@@ -19,7 +19,8 @@ type IpcHandler = (event: { sender: unknown }, payload?: unknown) => void;
 type StubWin = {
   loaded?: { file: string };
   visible: boolean;
-  calls: { top: unknown[]; ignore: unknown[] };
+  options?: Record<string, unknown>;
+  calls: { top: unknown[]; ignore: unknown[]; workspaces: unknown[] };
   emit: (e: string) => void;
 };
 
@@ -27,18 +28,21 @@ type StubWin = {
 function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>, lifecycle?: unknown[]): unknown {
   const noop = (): void => {};
   let lastWin: unknown = null;
-  const makeWindow = (): unknown => {
+  const makeWindow = (options?: Record<string, unknown>): unknown => {
     lifecycle?.push('window');
     const listeners = new Map<string, Array<() => void>>();
-    const calls = { top: [] as unknown[], ignore: [] as unknown[] };
+    const calls = { top: [] as unknown[], ignore: [] as unknown[], workspaces: [] as unknown[] };
     const win = {
       id: created.length + 1,
       visible: false,
+      options,
       calls,
       emit: (ev: string) => (listeners.get(ev) ?? []).forEach((fn) => fn()),
       on: (ev: string, fn: () => void) => listeners.set(ev, [...(listeners.get(ev) ?? []), fn]),
       getNativeWindowHandle: () => Buffer.of(4, 0, 0x40, 0),
       setAlwaysOnTop: (flag: boolean, level?: string) => calls.top.push({ flag, level }),
+      setVisibleOnAllWorkspaces: (visible: boolean, visibleOptions?: unknown) =>
+        calls.workspaces.push({ visible, options: visibleOptions }),
       setIgnoreMouseEvents: (ignore: boolean, opts?: unknown) => calls.ignore.push({ ignore, opts }),
       loadFile: async (file: string) => {
         record.loaded = { file };
@@ -71,8 +75,8 @@ function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>, l
       dock: { hide: noop },
     },
     BrowserWindow: Object.assign(
-      function BrowserWindow() {
-        return makeWindow();
+      function BrowserWindow(options?: Record<string, unknown>) {
+        return makeWindow(options);
       },
       { fromWebContents: () => (ipc ? lastWin : null), getAllWindows: () => [] },
     ),
@@ -128,6 +132,7 @@ test('给定一只宠物：主进程会建窗，并加载存在的 index.html', 
   };
   process.env.DSH_PET_PETS = JSON.stringify([{ id: 'main', size: 462 }]);
   process.env.DSH_PET_ELECTRON_PATH = process.execPath;
+  delete process.env.DSH_PET_ALWAYS_ON_TOP;
   delete process.env.DSH_PET_BRIDGE;
   delete process.env.DSH_PET_APP_MODE;
 
@@ -146,6 +151,58 @@ test('给定一只宠物：主进程会建窗，并加载存在的 index.html', 
   assert.ok(loaded, '窗口必须调用 loadFile（否则窗口是空的）');
   assert.match(loaded.file, /index\.html$/, '加载的必须是渲染端页面');
   assert.ok(existsSync(loaded.file), '页面文件必须真实存在');
+  assert.equal(created[0]?.options?.alwaysOnTop, true, '未设置全局开关时必须保持默认置顶');
+  assert.equal(created[0]?.calls.top.length, 1, '默认路径仍要在建窗后落一次真实置顶');
+});
+
+test('全局关闭窗口置顶：构造为普通窗口，show/blur/restore 不重申且不启动置顶看门狗', async () => {
+  const created: StubWin[] = [];
+  const intervals: Array<number | undefined> = [];
+  const helperDir = fileURLToPath(new URL('../../runtime/electron-helper/', import.meta.url));
+  const loader = Module as unknown as { _load: (...args: unknown[]) => unknown };
+  const originalLoad = loader._load;
+  const originalSetInterval = globalThis.setInterval;
+  const originalEnv = { ...process.env };
+  // 只记录窗口相关定时器：关闭置顶后不应出现 topmost-watchdog 的 1000ms 节拍。
+  globalThis.setInterval = ((_fn: () => void, ms?: number) => {
+    intervals.push(ms);
+    return 0;
+  }) as unknown as typeof setInterval;
+  loader._load = function patched(request: unknown, ...rest: unknown[]) {
+    if (request === 'electron') return createFakeElectron(created);
+    if (request === '../x11-pointer.js') return createFakeX11Pointer();
+    return originalLoad.call(this, request, ...rest);
+  };
+  Object.assign(process.env, {
+    DSH_PET_PETS: JSON.stringify([{ id: 'main', size: 462 }]),
+    DSH_PET_ALWAYS_ON_TOP: '0',
+    DSH_PET_TASKBAR_WATCHDOG: '0',
+  });
+  delete process.env.DSH_PET_BRIDGE;
+  delete process.env.DSH_PET_APP_MODE;
+  delete process.env.DSH_PET_HOST_PID;
+  Object.keys(require.cache).forEach((key) => key.startsWith(helperDir) && delete require.cache[key]);
+
+  try {
+    require(helperDir + 'main.js');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const win = created[0];
+    assert.ok(win, '应建出一个桌面宠物窗口');
+    assert.equal(win.options?.alwaysOnTop, false, '关闭置顶时构造参数必须为 false');
+    assert.deepEqual(win.calls.top, [], '建窗后不得调用 setAlwaysOnTop(true)');
+    assert.deepEqual(win.calls.workspaces, [], '非置顶窗口不得设置全工作区/全屏可见');
+    win.visible = true;
+    win.emit('show');
+    win.emit('blur');
+    win.emit('restore');
+    assert.deepEqual(win.calls.top, [], 'show/blur/restore 都不得重新置顶');
+    assert.equal(intervals.includes(1000), false, '关闭置顶后不启动置顶看门狗');
+  } finally {
+    loader._load = originalLoad;
+    globalThis.setInterval = originalSetInterval;
+    process.env = originalEnv;
+    Object.keys(require.cache).forEach((key) => key.startsWith(helperDir) && delete require.cache[key]);
+  }
 });
 
 test('macOS 在首次建窗前关闭 AppKit 自动跨屏布局，其他平台不调用 macOS 偏好 API', async () => {
@@ -161,6 +218,7 @@ test('macOS 在首次建窗前关闭 AppKit 自动跨屏布局，其他平台不
   globalThis.setInterval = noTimer as unknown as typeof setInterval;
   process.env.DSH_PET_PETS = JSON.stringify([{ id: 'main', size: 462 }]);
   process.env.DSH_PET_FORCE_DSF = '0';
+  delete process.env.DSH_PET_ALWAYS_ON_TOP;
   delete process.env.DSH_PET_BRIDGE;
   delete process.env.DSH_PET_APP_MODE;
   try {
@@ -213,6 +271,7 @@ test('Linux XWayland 窗口接线：裁剪 ShapeInput、重置补刷与静态去
   };
   Object.keys(require.cache).forEach((k) => k.startsWith(helperDir) && delete require.cache[k]);
   Object.assign(process.env, { DSH_PET_PETS: JSON.stringify([{ id: 'main', size: 462 }]), DSH_PET_FORCE_DSF: '0' });
+  delete process.env.DSH_PET_ALWAYS_ON_TOP;
 
   try {
     require(helperDir + '/main.js');

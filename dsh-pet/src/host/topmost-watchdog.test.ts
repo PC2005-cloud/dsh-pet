@@ -27,6 +27,7 @@ const {
   TOPMOST_WATCHDOG_TICK_MS,
   TOPMOST_REASSERT_MS,
   TOPMOST_WATCHDOG_ENABLED,
+  alwaysOnTopEnabledFromEnv,
   shouldReassertTopmost,
   topmostLevel,
 } = require(helper + 'topmost-watchdog.js');
@@ -41,6 +42,20 @@ test('macOS 为截图浮层让位，其它平台保持原有置顶层级', () =>
   assert.equal(topmostLevel('darwin'), 'floating');
   assert.equal(topmostLevel('win32'), 'screen-saver');
   assert.equal(topmostLevel('linux'), 'screen-saver');
+});
+
+describe('alwaysOnTopEnabledFromEnv —— 默认置顶，只有显式关闭才取消', () => {
+  test('未设置或非明确关闭值保持置顶', () => {
+    assert.equal(alwaysOnTopEnabledFromEnv(undefined), true);
+    assert.equal(alwaysOnTopEnabledFromEnv('1'), true);
+    assert.equal(alwaysOnTopEnabledFromEnv('true'), true);
+    assert.equal(alwaysOnTopEnabledFromEnv('yes'), true, '写坏的值不能意外关闭置顶');
+  });
+
+  test('显式 0 / false 关闭置顶', () => {
+    assert.equal(alwaysOnTopEnabledFromEnv('0'), false);
+    assert.equal(alwaysOnTopEnabledFromEnv('false'), false);
+  });
 });
 
 describe('shouldReassertTopmost —— 到点才重钉，每拍都问一次', () => {
