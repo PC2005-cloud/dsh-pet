@@ -9,20 +9,17 @@ export const de: Record<Key, string> = {
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet-Konfiguration',
   avatarLabel: 'Avatar',
-  avatarHint:
-    'Das kleine Bild neben den Nachrichten dieses Pets im Chatfenster. Ohne Upload erscheint das Standard-Logo des Plugins; ein Upload greift sofort und ersetzt das vorherige — „Speichern" ist nicht nötig.',
+  avatarHint: 'Das Bild, das das Pet im Chat zeigt; wird nach dem Hochladen sofort wirksam.',
   avatarUpload: 'Avatar hochladen',
   avatarChange: 'Ändern',
   avatarUploading: 'Wird hochgeladen…',
   avatarUploaded: 'Avatar aktualisiert',
-  petCardHint:
-    'Einstellungen pro Pet: Name / Größe / Anzeige / Position / Offsets / die vier Funktionsschalter. Nach dem Ändern unten auf „Speichern" klicken – gilt sofort.',
+  petCardHint: 'Aussehen, Anzeigeposition und Funktionen des aktuellen Pets bearbeiten.',
   globalTitle: 'Globale Schalter',
-  globalHint:
-    'Gilt für alle Pets (ein Pet-Pack kann dies in seiner Art-Datei überschreiben). Diese Schalter ändern nur den lokalen Zustand und werden beim „Speichern" mit in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben); Systembenachrichtigungen werden nach dem Speichern sofort neu eingelesen, ohne Neuladen der Seite.',
-  cornerHint: 'An welcher Bildschirmecke das Pet klebt (im Desktop-Modus pro Monitor-Arbeitsbereich).',
-  marginXHint: 'Horizontaler Abstand zur gewählten Ecke (px), beliebige Zahl.',
-  marginYHint: 'Vertikaler Abstand zur gewählten Ecke (px), beliebige Zahl.',
+  globalHint: 'Diese Schalter gelten für alle Pets; nach Änderungen auf „Speichern“ klicken.',
+  cornerHint: 'An welcher Bildschirmecke das Pet sitzt.',
+  marginXHint: 'Horizontaler Abstand zur gewählten Ecke (px).',
+  marginYHint: 'Vertikaler Abstand zur gewählten Ecke (px).',
   // 「/」命令菜单的行标题（图标由 app.ts 经 command-faces.ts 补上）。
   'cmd.chat': 'Chat',
   'cmd.pet': 'Pet',
@@ -33,7 +30,7 @@ export const de: Record<Key, string> = {
   'shortcut.capture': 'Bildschirmfoto in den Chat',
   'shortcut.position': 'Position wählen',
   shortcutCardTitle: 'Tastenkürzel',
-  shortcutCardHint: 'Aufgeklappt zwei Gruppen: Pet-Tastenkürzel und globale Tastenkürzel.',
+  shortcutCardHint: 'Pet-Tastenkürzel und globale Tastenkürzel.',
   shortcutRowChat: 'Chat öffnen',
   shortcutRowHold: 'Zum Sprechen halten',
   shortcutRowHear: 'Spracheingabe',
@@ -47,10 +44,9 @@ export const de: Record<Key, string> = {
   shortcutRowSidebar: 'Seitenleisten-Chat öffnen',
   shortcutGroupPet: 'Pet-Tastenkürzel',
   shortcutGroupPetHint:
-    'Im Web genügt der Zeiger auf dem Pet. Im Desktop-Fenster zuerst auf das Pet klicken, damit es den Tastaturfokus bekommt.',
+    'Gilt, wenn der Mauszeiger im Browser auf dem Pet ist; im Desktop-Fenster zuerst auf das Pet klicken.',
   shortcutGroupGlobal: 'Globale Tastenkürzel',
-  shortcutGroupGlobalHint:
-    'Werden von DSH im Web und im Desktop-Fenster verteilt; änderbar unter Einstellungen → Allgemein → Tastenkürzel.',
+  shortcutGroupGlobalHint: 'Werden von DSH verteilt; änderbar unter „Einstellungen → Allgemein → Tastenkürzel“.',
   petsLabel: 'Pet-Liste',
   add: 'Pet hinzufügen',
   remove: 'Entfernen',
@@ -61,31 +57,24 @@ export const de: Record<Key, string> = {
   atLeastOne: 'Mindestens ein Pet muss erhalten bleiben.',
   emptyPets: 'Noch keine Pets – auf „Pet hinzufügen" klicken, um eines zu erstellen.',
   sizeLabel: 'Größe (Breite px)',
-  sizeHint: 'Höhe automatisch = Breite × 9/16.',
+  sizeHint: 'Die Höhe wird automatisch aus Breite × 9/16 berechnet.',
   sizePercentLabel: 'Max. Bildschirmbreite (%)',
-  sizePercentHint:
-    'Wie viel der Bildschirmbreite der Pet höchstens einnimmt: 100 = nie breiter als ein Bildschirm (bei breiten Fenstern identisch mit px); 30–40 macht ihn auf dem Handy deutlich kleiner, ohne den Desktop zu verändern. Wird beim Laden einmal berechnet; nach Größenänderung neu laden.',
+  sizePercentHint: 'Maximaler Anteil der Bildschirmbreite; 100 = volle Bildschirmbreite.',
   nameLabel: 'Name',
-  nameHint:
-    'Anzeigename: erscheint beim Hovern über dem Pet und fließt in die KI-Persona ein („Dein Name ist X"). Doppelt erlaubt; leer = es gilt die Pet-ID.',
+  nameHint: 'Anzeigename; darf mehrfach vorkommen, leer = Pet-ID.',
   personaLabel: 'Persona (optional)',
-  personaHint:
-    'Gilt nur für dieses Pet. Leer lassen = Persona des Eintrags übernehmen – der graue Text im Feld ist genau diese. Das tatsächlich an das Modell gesendete System = dieser Text + automatisch angehängtem Hinweis „Dein Name ist <Name>" + aktuellem Zeitkontext; Name und Datum hier also nicht wiederholen.',
+  personaHint: 'Persona-Text; Name und Uhrzeit werden automatisch ergänzt, leer = Persona des Eintrags übernehmen.',
   personaCount: '{n} Zeichen',
   balanceEnabled: 'Guthaben-Funktion',
-  balanceEnabledHint:
-    'Wenn aktiv, spielt dieses Pet Guthaben-Animationen und zeigt die Guthaben-Blase; das Guthaben wird im Hintergrund per Timer aktualisiert (standardmäßig alle 30 Min.). Aus = keine automatische Abfrage, Rechtsklick auf „Guthaben anzeigen" geht weiter.',
+  balanceEnabledHint: 'Aktiviert Guthaben-Blase und Guthaben-Animationen.',
   whisperEnabled: 'Flüstern',
-  whisperEnabledHint:
-    'Wenn aktiv, erzeugt dieses Pet regelmäßig per KI einen Satz und spielt die Flüstern-Animation (Persona = Feld unten, standardmäßig alle 5 Min.); aus = auch kein Schlafreden, Rechtsklick auf „Flüstern" geht weiter.',
+  whisperEnabledHint: 'Erzeugt regelmäßig einen Flüstersatz und zeigt ihn an.',
   workStatusEnabled: 'Arbeitsstatus-Kopplung',
-  workStatusEnabledHint:
-    'Wenn aktiv, folgt dieses Pet dem DSH-Arbeitsstatus: Denken / Arbeiten / Warten auf Bestätigung / Fertig / Fehler wechseln automatisch die passende Animation und zeigen eine Blase (Animationspool in der Top-Level-Konfiguration; nur Zuhören, keine Modellaufrufe).',
+  workStatusEnabledHint: 'Folgt dem DSH-Arbeitsstatus und passt Animation sowie Blase entsprechend an.',
   fixedEnabled: 'Pet fixieren',
-  fixedEnabledHint:
-    'Wenn aktiv, dreht sich das Pet bei Zufallsanimationen nicht mehr selbst um und läuft nicht weg – es spielt nur Leerlauf und kleine Aktionen am Platz. Rechtsklick-Auswahl, API-Auslöser sowie Guthaben-/Flüstern-/Arbeitsstatus-Animationen sind nicht betroffen.',
+  fixedEnabledHint: 'Wenn aktiv, bewegt sich das Pet nicht zufällig und dreht sich nicht um.',
   displayLabel: 'Anzeige',
-  displayHint: 'web = nur Browser / desktop = nur Desktop / both = beides / none = nichts',
+  displayHint: 'web = Browser / desktop = Desktop / both = beides / none = nichts anzeigen',
   'display.web': 'Nur Browser',
   'display.desktop': 'Nur Desktop',
   'display.both': 'Beides',
@@ -106,11 +95,9 @@ export const de: Record<Key, string> = {
   corruptConfirm: 'Trotzdem speichern',
   corruptBody:
     'Die Benutzerkonfigurationsdatei ist nicht lesbar (beschädigt, kein gültiges JSON/JSONC): {path}. Beim Weiterspeichern wird die Datei anhand der Whitelist neu aufgebaut – alle aktuellen Inhalte (animations / physics / memes und weitere eigene Felder) gehen verloren. Abbrechen = Datei unverändert lassen (zuerst die Konfiguration reparieren, dann speichern); Bestätigen = trotzdem speichern (vorhandene Inhalte verwerfen).',
-  syncHint:
-    '„Synchronisieren" schreibt die mitgelieferte Standardkonfiguration (inkl. Kommentare und aller erweiterten Felder) in die Benutzerkonfigurationsdatei und überschreibt die aktuellen Anpassungen; danach ist die Datei direkt bearbeitbar. Zwei Hinweise: (1) Sobald die Datei existiert, ist sie eine explizite Override-Schicht – spätere Änderungen an den mitgelieferten Standards greifen nicht automatisch (außer bei erneuter Synchronisierung oder Löschen der Datei); (2) „Speichern" auf dieser Seite schreibt die Datei anhand der Whitelist neu (Feldwerte bleiben, Kommentare entfallen).',
+  syncHint: 'Überschreibt die aktuelle Benutzerkonfiguration mit der integrierten Standardkonfiguration.',
   configMeta: 'Erweitert (Dateien)',
-  configMetaHint:
-    'Die Benutzerkonfiguration kann Pet-Liste / Animationspools / Wiedergabegewichtung überschreiben; Änderungen greifen nach Aktualisieren oder Neustart: im Browser die Seite neu laden, im Desktop-Modus Rechtsklick auf das Pet → „Konfiguration neu laden" (lädt alle Desktop-Pet-Fenster neu); die Standardkonfiguration ist die vollständige Referenz.',
+  configMetaHint: 'Ort der Konfigurationsdatei; Änderungen greifen nach Neuladen der Seite oder des Desktop-Pets.',
   defaultConfig: 'Standardkonfiguration (schreibgeschützt, vollständige Referenz)',
   userConfig: 'Benutzerkonfiguration (eigene Überschreibungen)',
   todosFile: 'To-do-Daten (Listentext, Fälligkeit und Erledigt-Status; Löschen entspricht alle To-dos leeren)',
@@ -132,8 +119,7 @@ export const de: Record<Key, string> = {
   retry: 'Erneut versuchen',
   invalid: 'Bitte Eingaben prüfen: Größe muss positiv sein, Ränder dürfen beliebige Zahlen sein.',
   busy: 'Wird gespeichert…',
-  extraPetsHint:
-    'Weitere {n} Art(en) stammen aus Dateien im Verzeichnis pet/ (<Name>-config.json + <Name>-animation/); oben in der Zeile „Arten" umschalten und bearbeiten. Speichern schreibt jeweils in die eigene Paketkonfiguration, nie in main-config.jsonc.',
+  extraPetsHint: 'Weitere {n} Art(en) stammen aus dem Verzeichnis pet/ und lassen sich oben zum Bearbeiten auswählen.',
   kindLabel: 'Arten',
   kindMain: 'Integriert',
   lastOfKind:
@@ -142,83 +128,62 @@ export const de: Record<Key, string> = {
     'Haupt-Pets gespeichert, aber {names} konnten nicht zurückgeschrieben werden: Prüfen Sie, ob die Pack-Konfiguration gültig und das Verzeichnis beschreibbar ist.',
   notifyToggle: 'Systembenachrichtigungen',
   notifyToggleHint:
-    'System-Toasts (unten rechts auf dem Desktop) bei Abschluss einer Konversation, Fehlern, Berechtigungsanfragen und Rückfragen. Standardmäßig nur, wenn das Fenster nicht fokussiert ist.',
+    'Zeigt eine Systembenachrichtigung, wenn ein Chat abgeschlossen ist, fehlschlägt oder eine Bestätigung erfordert; standardmäßig nur ohne Fokus.',
   notifyWhenFocusedToggle: 'Auch bei Fokus benachrichtigen',
-  notifyWhenFocusedToggleHint:
-    'Zeigt Toasts und liest Arbeitsstatus-Zeilen auch dann vor, wenn diese Seite sichtbar und das Fenster fokussiert ist. Standardmäßig aus – einschalten, wenn Abschlüsse und Fehler auch beim Hinsehen nicht verloren gehen sollen.',
+  notifyWhenFocusedToggleHint: 'Benachrichtigt auch bei fokussiertem Fenster und spricht den Status vor.',
   nameTooltipToggle: 'Hover-Name',
-  nameTooltipToggleHint:
-    'Zeigt den Namen, wenn der Zeiger über dem Pet ist (ersetzt den nativen Tooltip). Aus = nur das Pet: Trefferfläche, Ziehen und Rechtsklick-Menü bleiben unverändert, der barrierefreie Name (aria-label) bleibt erhalten. Gilt für Browser und Desktop-Fenster.',
+  nameTooltipToggleHint: 'Zeigt den Namen, wenn der Mauszeiger auf dem Pet ist.',
   automationSilentToggle: 'Geplante Läufe stumm',
-  automationSilentToggleHint:
-    'Von Zeitplan-Aufgaben gestartete Runden bleiben völlig stumm: kein Arbeitsstatus, keine Sprachausgabe, keine Benachrichtigungen. Eigene Nachrichten sind nicht betroffen. Standardmäßig aus.',
+  automationSilentToggleHint: 'Geplante Aufgaben bleiben stumm; manuelle Nachrichten sind nicht betroffen.',
   clickSoundToggle: 'Klick-Sound',
-  clickSoundToggleHint:
-    'Beim Klick auf ein Pet ertönt der integrierte Klick-Sound (assets/sound/click-duck.wav, Lautstärke 0.5); Klicks innerhalb von 100 ms werden nur einmal abgespielt, auch bei mehreren Pets überlagert sich nichts. Aus = völlig stumm. Wird beim „Speichern" in die Benutzerkonfiguration geschrieben.',
+  clickSoundToggleHint: 'Spielt einen Sound, wenn das Pet angeklickt wird.',
   whisperImageToggle: 'Flüstern-Bilder',
-  whisperImageToggleHint:
-    'Hängt an jede Flüstern-Zeile ein zufälliges Meme aus dem Pool (Bildzuordnung im Top-Level-Feld `memes` der Konfiguration). Token: Flüstern ruft ohnehin pro Zyklus das Modell auf, das Bild fügt nur Name + Beschreibung des gezogenen Memes (ca. 100 Zeichen / ≈60 Token) an dieselbe Anfrage an – vernachlässigbar.',
+  whisperImageToggleHint: 'Hängt an einen Flüstersatz ein zufälliges Meme an.',
   chatImageToggle: 'Chat-Bilder',
-  chatImageToggleHint:
-    'Die KI wählt im Chat passend zum Kontext ein Meme aus dem Pool (optional; Zuordnung im Top-Level-Feld `memes`). Token: Jede Nachricht führt den gesamten Katalog mit – aktuell ca. 1,1k Zeichen (≈650 Token, etwa 11-mal so viel wie beim Flüstern) und linear mit der Bildanzahl wachsend; aus = es wird kein Zeichen angehängt.',
+  chatImageToggleHint: 'Die KI wählt im Chat passend zum Kontext ein Meme aus.',
   chatAnimationToggle: 'Chat-Aktionen',
-  chatAnimationToggleHint:
-    'Wenn an, enthält die Chat-Anfrage die Liste der spielbaren Animationen (alle Aktionen unter animations.categories): Hält das Modell die Zeile für eine tatsächliche Aufführung, spielt das Pet sie sofort; sonst antwortet es nur mit Text. Token: Jede Nachricht führt die ganze Liste mit; aus = es wird nichts angehängt. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner eigenen Konfigurationsdatei überschreiben).',
+  chatAnimationToggleHint: 'Die KI wählt im Chat eine Aktion und spielt sie sofort ab.',
   confineToggle: 'Auf aktuellen Bildschirm begrenzen',
-  confineToggleHint:
-    'Mehrere Monitore: Wenn an, bleibt das Pet auf dem Bildschirm, auf dem es sich gerade befindet – ein geworfenes Pet prallt nur innerhalb des Bildschirms ab, auf dem es losgelassen wurde (Bildschirmfugen wirken als Wände, es fliegt nicht zum Nachbarmonitor), und autonomes Umherlaufen bleibt auf dem aktuellen Bildschirm (ein Schritt über die Fuge wird einfach verworfen). Aus = Überqueren der Bildschirme wie gewohnt. Nur Desktop-Modus – das Browser-Overlay bleibt ohnehin im Viewport.',
+  confineToggleHint: 'Beschränkt Würfe und Umherlaufen des Pets auf den aktuellen Bildschirm.',
   alwaysOnTopToggle: 'Immer im Vordergrund',
   alwaysOnTopToggleHint: 'Wenn aktiv, liegt das Fenster über anderen; aus = kann es normal verdeckt werden.',
   trayToggle: 'System-Tray',
-  trayToggleHint:
-    'Zeigt im Desktop-Modus ein Tray-Symbol (Windows: Infobereich, macOS: Menüleiste). Es listet alle Pets der Konfiguration und schaltet die Anzeige um – auch für Pets, die gerade nicht auf dem Desktop sind und kein Fenster zum Rechtsklicken haben. Ohne Tray lässt sich ein Pet nur über den Browser (Einstellungsseite oder Rechtsklick auf das Web-Pet) zurück auf den Desktop holen. Windows blendet das Symbol ohnehin in die „ausgeblendeten Symbole" aus. Nur Desktop-Modus.',
+  trayToggleHint: 'Zeigt ein Symbol im System-Tray, mit dem sich die Anzeigeposition der Pets umschalten lässt.',
   voiceTitle: 'Sprachausgabe',
-  voiceHint:
-    'Vier Schalter und eine Stimme: Jede Art von Sprachausgabe hat ihren eigenen Schalter, keiner hängt von einem anderen ab. Standardmäßig alle aus; wird beim „Speichern" in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben).',
+  voiceHint: 'Vier Spracharten mit eigenen Schaltern; Stimme und Lautstärke gelten für alle.',
   voiceEnabled: 'Manuelles Flüstern sprechen',
-  voiceEnabledHint:
-    'Spricht Flüstern-Sätze, die über das Kontextmenü oder einen Slash-Befehl ausgelöst werden, sowie Chat-Antworten. Die Lautsprecher-Schaltfläche im Chat-Panel spricht einen einzelnen Satz, sobald Sie sie drücken. Es betrifft nur das Sprechen: Blasen, Chat-Gedächtnis und Systembenachrichtigungs-Popups bleiben unberührt; eine fehlgeschlagene Synthese wird nur protokolliert und unterbricht den Chat nicht.',
+  voiceEnabledHint: 'Liest manuell ausgelöste Flüstersätze und Chat-Antworten vor.',
   voiceWhisperEnabled: 'Flüstern sprechen',
-  voiceWhisperEnabledHint:
-    'Spricht den regelmäßig erzeugten Flüstern-Satz. Standardmäßig aus – Flüstern ist Hintergrundbegleitung und sollte nicht ungefragt Geräusche machen.',
+  voiceWhisperEnabledHint: 'Liest die regelmäßig erzeugten Flüstersätze vor.',
   voiceTodoEnabled: 'To-do-Erinnerungen sprechen',
-  voiceTodoEnabledHint:
-    'Spricht eine fällige To-do-Erinnerung (die Blase erscheint weiterhin; dieser Schalter entscheidet nur, ob gesprochen wird). Standardmäßig aus.',
+  voiceTodoEnabledHint: 'Liest fällige To-do-Erinnerungen vor.',
   voiceNotifyEnabled: 'Arbeitsstatus sprechen',
   voiceNotifyEnabledHint:
-    'Spricht eine konfigurierte Arbeitsstatus-Zeile, wenn eine Aufgabe abgeschlossen ist, fehlschlägt oder auf Ihre Bestätigung wartet. Wie Systembenachrichtigungen wird nur gesprochen, während Sie nicht auf dieser Seite sind (weggewechselt, ohne Fokus, minimiert) – keine Unterbrechung, während Sie auf den Bildschirm schauen. Nur die konfigurierte Zeile wird gesprochen, nie das Aufgabendetail. Standardmäßig aus.',
+    'Liest Statusmeldungen vor, wenn eine Aufgabe abgeschlossen ist, fehlschlägt oder auf Bestätigung wartet.',
   voiceNameLabel: 'Stimme',
-  voiceNameHint:
-    'Welche Stimme den Text liest. Stimmen stammen von der Synthese-Implementierung; weitere erscheinen mit weiteren Implementierungen.',
+  voiceNameHint: 'Wählt die Stimme für die Sprachausgabe.',
   memoryTitle: 'Langzeitgedächtnis',
-  memoryHint:
-    'Welche Speicher-Implementierung den Chat bedient. Adresse und Token unten gehören zu PowerContext und werden bei anderen Implementierungen ausgeblendet.',
+  memoryHint: 'Wählt die Implementierung für das Langzeitgedächtnis des Chats.',
   memoryProviderLabel: 'Langzeitgedächtnis',
-  memoryProviderHint:
-    'Welche Gedächtnis-Implementierung der Chat nutzt. Die eingebaute trägt nur das aktuelle Fenster; weitere Optionen erscheinen, sobald ein Gedächtnis-Plugin von Drittanbietern installiert ist. Die gewählte id landet in der Konfiguration; eine unbekannte id fällt mit einem Logeintrag auf die eingebaute zurück.',
+  memoryProviderHint: 'Wählt die Implementierung für das Langzeitgedächtnis des Chats.',
   powercontextEndpointLabel: 'PowerContext-Adresse',
-  powercontextEndpointHint: 'Wurzeladresse deines lokalen PowerContext-Servers, z. B. http://127.0.0.1:8000.',
+  powercontextEndpointHint: 'Adresse des PowerContext-Servers.',
   powercontextTokenLabel: 'Zugriffstoken',
   powercontextTokenHint:
-    'Leer lassen, wenn der Server ohne Authentifizierung läuft. Das Token steht nur in der lokalen Konfiguration und landet nie im Log.',
+    'Zugriffstoken; leer lassen, wenn keine Authentifizierung erforderlich ist – wird nur lokal gespeichert.',
   optimizeQuery: 'Abfrage-Optimierung',
-  optimizeQueryHint:
-    'Aktiviert schreibt ein Modell den Satz in eine Suchabfrage um und hängt die letzten zwei Runden an, um Bezüge aufzulösen. Standardmäßig aus: Bezüge meinen meist das eben Gesagte, und diese Runden stehen schon im Verlauf.',
+  optimizeQueryHint: 'Lässt ein Modell die Suchabfrage umformulieren, um relevantere Gedächtnistreffer zu finden.',
   balanceTitle: 'Guthaben',
-  balanceHint: 'Welcher Anbieter das Guthaben abfragt; folgt standardmäßig dem aktuellen Chat-Anbieter.',
+  balanceHint: 'Anbieter für die Guthabenabfrage.',
   balanceProviderLabel: 'Guthaben-Anbieter',
-  balanceProviderHint:
-    'Welcher Anbieter das Guthaben abfragt. Standardmäßig folgt er dem aktuellen Chat-Anbieter und nutzt dessen gespeicherten Schlüssel; eine feste Auswahl nutzt den für diesen Anbieter gespeicherten Schlüssel. Die Auswahl stammt aus den registrierten Anbietern, mehr erscheinen erst mit Guthaben-Plugins von Drittanbietern.',
+  balanceProviderHint: 'Anbieter für die Guthabenabfrage; standardmäßig der des aktuellen Chats.',
   balanceProviderFollow: 'Aktuellem Chat-Anbieter folgen',
   speechProviderLabel: 'Spracherkennung',
-  speechProviderHint:
-    'Welche Implementierung die Aufnahme transkribiert. Mehrere Optionen erscheinen nur mit installiertem Spracheingabe-Plugin; die Auswahl wird gespeichert, ein fehlender Anbieter führt zu einem Fehler statt zu einem stillen Wechsel.',
+  speechProviderHint: 'Implementierung zur Erkennung der Spracheingabe.',
   voiceVolumeLabel: 'Lautstärke',
-  voiceVolumeHint:
-    'Wiedergabelautstärke als Dezimalzahl 0–1: 1 ist die maximale Lautstärke (100 %), 0 ist stumm. Ändert nur die Lautheit und synthetisiert kein Audio neu, kostet also nichts extra. Alle vier Arten von Sprachausgabe teilen sich diese eine Lautstärke.',
+  voiceVolumeHint: 'Lautstärke der Sprachausgabe: 0 = stumm, 1 = maximal.',
   menuTitle: 'Rechtsklick-Menü',
-  menuHint:
-    'Nur die oberste Ebene: Klick blendet aus, erneuter Klick fügt am Ende wieder hinzu; am Griff ⠿ ziehen ändert die Reihenfolge. Aktionspools und einzelne Bilder bleiben unverändert.',
+  menuHint: 'Klicken blendet Einträge aus oder wieder ein, Ziehen ändert deren Reihenfolge im Hauptmenü.',
   menuSummary: '{n} aktiv',
   menuShown: 'Angezeigt',
   menuHidden: 'Ausgeblendet',
@@ -226,9 +191,9 @@ export const de: Record<Key, string> = {
   menuDesktop: 'Desktop',
   menuGrip: 'Zum Sortieren ziehen',
   environmentTitle: 'Umgebung und Standort',
-  environmentHint: 'Für welche Stadt das Wetter abgefragt wird. Änderungen werden mit „Speichern“ geschrieben.',
+  environmentHint: 'Stadt, für die das Wetter abgefragt wird.',
   environmentCityLabel: 'Stadt',
-  environmentCityHint: 'Stadtnamen eintragen – kurz oder amtlich vollständig.',
+  environmentCityHint: 'Stadtnamen eintragen, z. B. „Yangzhou“.',
   environmentCityPlaceholder: 'Leer = automatisch',
   environmentDetect: 'Erkennen',
   environmentDetected: 'Eingesetzt: {city}',
@@ -237,63 +202,48 @@ export const de: Record<Key, string> = {
   confirmReset:
     'Auf Standard zurücksetzen? Die Felder dieser Karte werden auf die mitgelieferten Standardwerte zurückgesetzt und sofort gespeichert; Ihre Änderungen an dieser Karte gehen verloren.',
   physicsTitle: 'Physik (Zieh- und Wurfgefühl)',
-  physicsHint:
-    'Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); wird beim „Speichern" in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben). Im Browser sofort wirksam, im Desktop-Modus, sobald das Speichern die Pet-Fenster neu lädt.',
+  physicsHint: 'Zieh- und Wurfgefühl, gilt für alle Pets.',
   mobileTitle: 'Mobil-Effekte',
-  mobileHint:
-    'Nur im Handy-Browser sinnvoll: Vibration braucht einen Motor, die beiden Bewegungs-Schalter brauchen Neigungs-/Beschleunigungssensoren, und Sensoren gibt es nur über HTTPS oder localhost.',
+  mobileHint: 'Nur für mobile Browser; Sensorfunktionen benötigen HTTPS oder localhost.',
   'physics.gravity': 'Schwerkraft',
-  'physics.gravityHint': 'px/s², größer = fällt schneller; 0 = schwerelos (fliegt geradeaus weiter)',
+  'physics.gravityHint': 'Größer = schnelleres Fallen; 0 = Schwerelosigkeit.',
   'physics.restitution': 'Elastizität',
-  'physics.restitutionHint':
-    '0–1, Geschwindigkeitsanteil beim Abprallen von Wand/Boden (1 = voll elastisch, 0 = bleibt sofort stehen)',
+  'physics.restitutionHint': 'Abprallstärke: 0 = kein Abprallen, 1 = voll elastisch.',
   'physics.groundFriction': 'Kontaktreibung',
-  'physics.groundFrictionHint':
-    '/s, Abklingen der Geschwindigkeit entlang jeder Kontaktfläche (Wand, Boden, Decke); 0 = überall eisglatt',
+  'physics.groundFrictionHint': 'Abbremsung auf Kontaktflächen; 0 = wie Eis.',
   'physics.throwPower': 'Wurfkraft',
-  'physics.throwPowerHint':
-    '> 0, Gesamtfaktor für Federfolge und Abwurfgeschwindigkeit (1 = Standard; höher = folgt enger, wirft härter)',
+  'physics.throwPowerHint': 'Faktor für Ziehverhalten und Wurfkraft; 1 = Standard.',
   physicsCeilingBounce: 'Deckenabprall',
-  physicsCeilingBounceHint: 'Aus: Würfe können oben aus dem Bildschirm fliegen (die Schwerkraft holt sie zurück)',
+  physicsCeilingBounceHint: 'Wenn aus, kann das Pet oben aus dem Bildschirm fliegen.',
   physicsPetCollision: 'Pet-Kollisionen',
-  physicsPetCollisionHint: 'Ein fliegendes Pet prallt mit Impulserhaltung von anderen ab (Masse ∝ Größe²)',
+  physicsPetCollisionHint: 'Fliegende Pets prallen voneinander ab, wenn sie sich treffen.',
   physicsImpactAnim: 'Aufprall-Animation',
-  physicsImpactAnimHint:
-    'Spielt beim Stoß gegen Bildschirm- oder Fensterrand oder beim Zusammenstoß mit einem anderen Pet eine zufällige Animation aus animations.impacts (eine laufende wird nicht unterbrochen)',
+  physicsImpactAnimHint: 'Spielt beim Aufprall auf den Rand oder auf andere Pets eine Kollisionsanimation.',
   physicsDragSpring: 'Feder-Folgen',
-  physicsDragSpringHint:
-    'An (Standard): Eine überdämpfte Feder folgt dem Zeiger, das Pet hängt leicht zurück und wirkt weich. Aus: starres Echtzeit-Folgen, das Pet klebt am Cursor. Die Wurfkraft bleibt unverändert.',
+  physicsDragSpringHint: 'An = leichtes Nachziehen beim Ziehen, aus = folgt dem Mauszeiger direkt.',
   physicsFlightTilt: 'Neigung im Flug',
-  physicsFlightTiltHint:
-    'An (Standard): Der Körper neigt sich in Flugrichtung und richtet sich nach dem Landen oder Stillstand wieder auf. Aus: Der Körper bleibt immer aufrecht. Nur die Haltung – die Flugbahn bleibt gleich.',
+  physicsFlightTiltHint: 'Wenn an, neigt sich das Pet im Flug in Richtung seiner Geschwindigkeit.',
   physicsHaptic: 'Kollisions-Vibration',
-  physicsHapticHint:
-    'Ein Impuls pro Treffer (Wand, Boden, Decke, andere Pets). Funktioniert in Chrome/Edge; nicht auf iOS oder in WebView-Hüllen wie Via. „Nicht stören“ blockiert die Vibration.',
+  physicsHapticHint: 'Vibriert das Gerät bei Kollisionen; nicht auf allen Geräten verfügbar.',
   physicsTilt: 'Schwerkraft per Neigung',
-  physicsTiltHint:
-    'Handy neigen: die Schwerkraft folgt der Neigung (Betrag = der Wert oben). Bei Schwerkraft 0 bewirkt Neigen nichts. Benötigt HTTPS/localhost.',
+  physicsTiltHint: 'Neigen des Handys steuert die Schwerkraftrichtung (erfordert HTTPS).',
   physicsShake: 'Schütteln zum Werfen',
-  physicsShakeHint:
-    'Schütteln schleudert den Pet in Wurfrichtung; die Stärke folgt throwPower. Unabhängig von der Schwerkraft, funktioniert also auch bei 0. Benötigt HTTPS/localhost.',
+  physicsShakeHint: 'Schütteln schleudert das Pet fort (erfordert HTTPS).',
   invalidPhysics: 'Bitte Physikwerte prüfen: Schwerkraft / Bodenreibung ≥ 0, Elastizität 0–1, Wurfkraft > 0.',
   fontTitle: 'Aussehen & Schrift',
   fontHint:
-    'Die Schriftart gilt für alle Texte, die derzeit die Candy-Schrift nutzen: Pet-Blase, Hover-Tooltip, Chat-Fenster, Score-Popup; die Schriftgröße gilt nur für Pet-Blase und Hover-Tooltip (Chat- und Score-Popup behalten ihre Größe). Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); wird beim „Speichern" in die Benutzerkonfiguration geschrieben – im Browser sofort wirksam, im Desktop-Modus, sobald das Speichern die Pet-Fenster neu lädt.',
+    'Schriftart für Blase, Tooltip, Chatfenster und Score-Popup; die Schriftgröße gilt nur für Blase und Tooltip.',
   fontFamilyLabel: 'Schriftart',
-  fontFamilyHint:
-    '„Candy (integriert)" wird mit dem Plugin geliefert; die übrigen sind Systemschriften. Fehlt eine Schrift auf diesem Rechner, greift die nächste im Stapel (nie leer, kein Fehler).',
+  fontFamilyHint: 'Nicht integrierte Schriften nutzen Systemschriften und fallen bei Bedarf automatisch zurück.',
   fontSizeLabel: 'Schriftgröße (px)',
-  fontSizeHint:
-    'Schriftgröße des Blasentexts; Tooltip und kleinere Zeilen in der Blase skalieren anteilig. Bereich 4–200.',
+  fontSizeHint: 'Schriftgröße des Blasentexts (4–200); Tooltip-Text skaliert anteilig.',
   notePanelScaleLabel: 'Größe des Notizfensters',
-  notePanelScaleHint:
-    'Betrifft nur den Rahmen des Notizfensters: Kompakt / Standard / Groß ändern die Fenstergröße (mehr Zeilen auf einen Blick); die Schriftgröße folgt weiterhin der Einstellung oben. Sprechblasen und Aufgabenliste bleiben unberührt.',
+  notePanelScaleHint: 'Ändert nur die Größe des Notizfensters, nicht die Schriftgröße.',
   'notePanelScale.compact': 'Kompakt',
   'notePanelScale.standard': 'Standard',
   'notePanelScale.loose': 'Groß',
   fontFollowToggle: 'Schriftgröße mit Pet-Größe skalieren',
-  fontFollowToggleHint:
-    'An (Standard): die Schrift wächst mit dem Pet – bei 462 px Breite entspricht sie genau der obigen Größe. Aus: die Größe bleibt unabhängig von der Pet-Größe konstant.',
+  fontFollowToggleHint: 'Ob die Schriftgröße mit der Pet-Größe skaliert.',
   invalidFont:
     'Bitte Schrifteinstellungen prüfen: Die Schriftart muss in der Liste stehen, die Größe eine Zahl zwischen 4 und 200 sein.',
   'font.candy': 'Candy (integriert)',
@@ -304,8 +254,7 @@ export const de: Record<Key, string> = {
   'font.comic': 'Comic Sans MS',
   'font.system': 'Systemstandard',
   modelTitle: 'Chat & Modelle',
-  modelHint:
-    'Welches Modell Flüstern und Chat jeweils nutzen und wie viel Verlauf jeder Chat-Aufruf mitführt. „Aktueller Konversation folgen" = das Modell, das Ihre aktuelle Konversation verwendet (Standard). Globaler Standard: gilt für alle Pets, ein Pet-Pack kann ihn in seiner Art-Datei überschreiben. Die Optionen stammen aus derselben Quelle wie die Modellauswahl von DSH und werden vom Host live geliefert.',
+  modelHint: 'Modelle für Flüstern und Chat sowie die Länge des Chat-Verlaufs.',
   modelFollow: 'Aktueller Konversation folgen',
   modelSearch: 'Modelle suchen…',
   modelEmpty: 'Keine passenden Modelle.',
@@ -317,18 +266,16 @@ export const de: Record<Key, string> = {
   whisperModelLabel: 'Flüstern-Modell',
   chatModelLabel: 'Chat-Modell',
   modelFieldHint:
-    '„Aktueller Konversation folgen" = Modell der aktuellen Konversation; schlägt ein gewähltes Modell fehl, fällt das Plugin auf das Modell der aktuellen Konversation zurück und versucht es einmal erneut.',
+    'Fällt bei einem Fehler des gewählten Modells automatisch auf das Modell der aktuellen Konversation zurück.',
   invalidModel:
     'Bitte Modelleinstellungen prüfen: Anbieter und Modell entweder beide wählen oder beide leer lassen (aktuelle Konversation folgen).',
   modelCatalogFailed:
     'Modellliste konnte nicht geladen werden (Seite neu laden für einen neuen Versuch); die aktuellen Konfigurationswerte bleiben unverändert erhalten.',
   chatMemory: 'Chat-Verlaufsrunden',
-  chatMemoryHint:
-    'Wie viele der letzten Runden jeder Chat-Aufruf mitführt (1 Runde = 1 Frage + 1 Antwort; 0 = kein Verlauf, jede Nachricht ist neu). Das Gedächtnis selbst behält alles – dieser Wert bestimmt nur, wie viel in den Kontext kommt: mehr merkt mehr und kostet mehr Token. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben).',
+  chatMemoryHint: 'Anzahl der Verlaufsrunden pro Chat-Aufruf; 0 = ohne Verlauf.',
   invalidChatMemory: 'Bitte Chat-Verlaufsrunden prüfen: Zahl ≥ 0 erforderlich.',
   chatImageLimit: 'Max. Chat-Bilder',
-  chatImageLimitHint:
-    'Wie viele Memes beim Chat höchstens an das Modell gelistet werden („erste N" = die ersten N in der Konfiguration; was bevorzugt gesendet werden soll, nach vorne verschieben). Die ganze Liste wird an jede Nachricht angehängt, Token wachsen linear mit der Anzahl – eine lange Liste kostet nur. Mit der Grenze auf die ersten N wählt das Modell nur daraus. 0 = keine Grenze (alles senden). Integrierter Standard 10. Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben). Nur Chat-Auswahl: Flüstern führt nur das gezogene Meme mit.',
+  chatImageLimitHint: 'Maximale Anzahl Memes, die dem Modell im Chat angeboten werden; 0 = unbegrenzt.',
   invalidChatImageLimit: 'Bitte das Limit für Chat-Bilder prüfen: Zahl ≥ 0 erforderlich (0 = keine Grenze).',
   invalidNotePanelScale:
     'Die Größe des Notizfensters muss eine positive Zahl sein (0,8–1,5; Werte außerhalb werden begrenzt).',
@@ -342,8 +289,7 @@ export const de: Record<Key, string> = {
   notifyGuide:
     'Anleitung: links neben der Adressleiste auf 🔒/ⓘ klicken → „Website-Einstellungen" → „Benachrichtigungen" → auf „Zulassen" setzen, Seite neu laden und erneut versuchen.',
   storageTitle: 'Deinstallation & Speicher',
-  storageHint:
-    'Alle Orte, an denen das Plugin auf diesem Rechner Daten ablegt. Cache löschen ist unschädlich (wird automatisch neu geladen/neu aufgebaut); „Plugin-Benutzerdaten" löschen kostet Konfiguration und Chat-Gedächtnis.',
+  storageHint: 'Speicherorte auf diesem Rechner; das Löschen der Benutzerdaten entfernt Konfiguration und Gedächtnis.',
   'storage.userData':
     'Plugin-Benutzerdaten: eigene Konfiguration main-config.jsonc, Chat-Gedächtnis memory.json, eigene Animations-Assets main-animation/, Datei-Pets pet/',
   'storage.electron':
@@ -361,8 +307,7 @@ export const de: Record<Key, string> = {
   uninstallStep3:
     '3. Die obigen Orte nach Bedarf löschen: Caches sind unschädlich; „Plugin-Benutzerdaten" löschen kostet Konfiguration und Chat-Gedächtnis (vorher main-config.jsonc sichern, wenn Sie es behalten wollen).',
   motionTitle: 'Aktionshäufigkeit',
-  motionHint:
-    'Vier Felder: Leerlauf / Drehen / Bewegen sind editierbar, die Zufallsaktion wird berechnet (100 − die anderen drei). Globaler Standard für alle Pets; ein Pet-Pack kann ihn in seiner Art-Datei überschreiben.',
+  motionHint: 'Leerlauf, Drehen und Bewegen sind einstellbar; die Zufallsaktion erhält den Restanteil.',
   'motion.idle': 'Leerlauf',
   'motion.turn': 'Drehen',
   'motion.move': 'Bewegen',
