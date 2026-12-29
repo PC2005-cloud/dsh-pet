@@ -332,6 +332,20 @@ function createWindows({
     // 页面级缩放与渲染端 CONFIG.scale 同源；show:false 的窗口 zoomFactor 不生效，须加载后设置
     win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(scale));
     setWindowIgnore(win, true);
+    /**
+     * Windows 10 的非置顶透明分层窗首次显示会被合成成一整块白色，直到一次分层属性变化迫使 DWM 重合成。
+     * 走穿透的唯一出口翻转再恢复，最终状态不变；默认置顶与其它平台不做这次额外切换。
+     */
+    const refreshWindowsLayeredWindow = () => {
+      if (process.platform !== 'win32' || alwaysOnTop || win.isDestroyed()) return;
+      const ignoring = windowIgnore.get(win.id) !== false;
+      setWindowIgnore(win, !ignoring);
+      setWindowIgnore(win, ignoring);
+    };
+    const showPetWindow = () => {
+      win.showInactive();
+      refreshWindowsLayeredWindow();
+    };
     const resyncShape = () => syncWindowShape(win, { reset: true });
     const resyncAndTopmost = () => {
       resyncShape();
@@ -350,12 +364,12 @@ function createWindows({
     }
     win.once('ready-to-show', () => {
       keepOffTaskbar(win);
-      win.showInactive();
+      showPetWindow();
     });
     // 兜底显示：paintWhenInitiallyHidden:false 时可能不产出首帧，ready-to-show 永不触发
     win.webContents.once('did-finish-load', () => {
       setTimeout(() => {
-        if (!win.isDestroyed() && !win.isVisible()) win.showInactive();
+        if (!win.isDestroyed() && !win.isVisible()) showPetWindow();
       }, 400);
     });
     const stopPointerFallback = startPointerFallback(win);
