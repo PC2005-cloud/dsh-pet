@@ -143,7 +143,8 @@ export const zh = {
   alwaysOnTopToggle: '窗口置顶',
   alwaysOnTopToggleHint: '开启时位于其他窗口上方；关闭后可被正常遮挡。',
   trayToggle: '系统托盘',
-  trayToggleHint: '在系统托盘显示图标，可切换各宠物的显示位置。',
+  trayToggleHint:
+    '在系统托盘显示图标，可切换各宠物的显示位置。所有宠物都不在桌面显示时，重启 DSH 后托盘不会启动；请在「显示位置」里恢复至少一只宠物。',
   voiceTitle: '语音播报',
   voiceHint: '四类语音各有开关，共用音色与音量。',
   voiceEnabled: '手动播报',

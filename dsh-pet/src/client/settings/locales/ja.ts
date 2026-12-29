@@ -149,7 +149,8 @@ export const ja: Record<Key, string> = {
   alwaysOnTopToggle: '常に最前面に表示',
   alwaysOnTopToggleHint: 'オンにするとほかのウィンドウより前面に表示され、オフにすると通常どおり隠れます。',
   trayToggle: 'システムトレイ',
-  trayToggleHint: 'システムトレイにアイコンを表示し、各ペットの表示位置を切り替えられます。',
+  trayToggleHint:
+    'システムトレイにアイコンを表示し、各ペットの表示位置を切り替えられます。どのペットもデスクトップに表示されていない場合、DSH の再起動後にトレイは起動しません。「表示位置」で少なくとも1匹をデスクトップに表示し直してください。',
   voiceTitle: '音声読み上げ',
   voiceHint: '4種類の音声にはそれぞれスイッチがあり、声質と音量は共通です。',
   voiceEnabled: '手動ひとりごとの読み上げ',

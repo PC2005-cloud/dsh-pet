@@ -155,7 +155,8 @@ export const fr: Record<Key, string> = {
   alwaysOnTopToggleHint:
     'Activé, le compagnon reste au-dessus des autres fenêtres ; désactivé, il peut être masqué normalement.',
   trayToggle: 'Zone de notification',
-  trayToggleHint: "Affiche une icône dans la zone de notification pour changer l'affichage de chaque compagnon.",
+  trayToggleHint:
+    "Affiche une icône dans la zone de notification pour changer l'affichage de chaque compagnon. Si aucun compagnon n'est affiché sur le bureau, la zone de notification ne démarrera pas après le redémarrage de DSH ; rétablissez l'affichage d'au moins un compagnon dans « Affichage ».",
   voiceTitle: 'Synthèse vocale',
   voiceHint: 'Les quatre types de parole ont chacun leur interrupteur ; la voix et le volume sont partagés.',
   voiceEnabled: 'Lire les murmures manuels',

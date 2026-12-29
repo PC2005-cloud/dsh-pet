@@ -151,7 +151,8 @@ export const de: Record<Key, string> = {
   alwaysOnTopToggle: 'Immer im Vordergrund',
   alwaysOnTopToggleHint: 'Wenn aktiv, liegt das Fenster über anderen; aus = kann es normal verdeckt werden.',
   trayToggle: 'System-Tray',
-  trayToggleHint: 'Zeigt ein Symbol im System-Tray, mit dem sich die Anzeigeposition der Pets umschalten lässt.',
+  trayToggleHint:
+    'Zeigt ein Symbol im System-Tray, mit dem sich die Anzeigeposition der Pets umschalten lässt. Wird kein Pet auf dem Desktop angezeigt, startet der Tray nach einem Neustart von DSH nicht; unter „Anzeige“ muss mindestens ein Pet wieder angezeigt werden.',
   voiceTitle: 'Sprachausgabe',
   voiceHint: 'Vier Spracharten mit eigenen Schaltern; Stimme und Lautstärke gelten für alle.',
   voiceEnabled: 'Manuelles Flüstern sprechen',

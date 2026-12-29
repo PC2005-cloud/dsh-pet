@@ -151,7 +151,8 @@ export const pt: Record<Key, string> = {
   alwaysOnTopToggle: 'Sempre visível por cima',
   alwaysOnTopToggleHint: 'Quando ativado, fica acima das outras janelas; desativado, pode ser coberto normalmente.',
   trayToggle: 'Bandeja do sistema',
-  trayToggleHint: 'Mostra um ícone na bandeja do sistema para alternar a exibição de cada pet.',
+  trayToggleHint:
+    'Mostra um ícone na bandeja do sistema para alternar a exibição de cada pet. Se nenhum pet estiver sendo exibido no desktop, a bandeja não será iniciada após reiniciar o DSH; exiba novamente pelo menos um pet em "Exibição".',
   voiceTitle: 'Voz',
   voiceHint: 'Os quatro tipos de fala têm interruptores próprios e compartilham voz e volume.',
   voiceEnabled: 'Falar sussurros manuais',

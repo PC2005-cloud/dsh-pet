@@ -149,7 +149,8 @@ export const en: Record<Key, string> = {
   alwaysOnTopToggleHint:
     'When on, desktop pets stay above other windows; when off, other windows can cover them normally.',
   trayToggle: 'System tray',
-  trayToggleHint: 'Show a system tray icon for switching each pet’s display position.',
+  trayToggleHint:
+    'Show a system tray icon for switching each pet’s display position. If no pet is shown on the desktop, the tray will not start after restarting DSH; restore at least one pet under “Display”.',
   voiceTitle: 'Voice',
   voiceHint: 'Each of the four speech types has its own switch; all share the voice and volume.',
   voiceEnabled: 'Speak manual whispers',

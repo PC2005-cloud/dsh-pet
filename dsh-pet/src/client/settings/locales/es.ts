@@ -157,7 +157,8 @@ export const es: Record<Key, string> = {
   alwaysOnTopToggleHint:
     'Activado, está por encima de otras ventanas; desactivado, puede quedar tapada con normalidad.',
   trayToggle: 'Bandeja del sistema',
-  trayToggleHint: 'Muestra un icono en la bandeja del sistema para cambiar la ubicación de cada mascota.',
+  trayToggleHint:
+    'Muestra un icono en la bandeja del sistema para cambiar la ubicación de cada mascota. Si no se muestra ninguna mascota en el escritorio, la bandeja no se iniciará al reiniciar DSH; restablece la visualización de al menos una mascota en «Visualización».',
   voiceTitle: 'Voz',
   voiceHint: 'Los cuatro tipos de voz tienen su propio interruptor y comparten la voz y el volumen.',
   voiceEnabled: 'Locutar susurros manuales',
