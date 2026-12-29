@@ -12,13 +12,15 @@ describe('createDesktopSync —— 进程内重建的环境变量', () => {
     const originalEnv = { ...process.env };
     const hookHost = globalThis as { __dshPetRebuildUi?: () => Promise<void> };
     const originalHook = hookHost.__dshPetRebuildUi;
-    const observed: { pets?: string; alwaysOnTop?: string } = {};
+    const observed: { pets?: string; alwaysOnTop?: string; showInTaskbar?: string } = {};
     process.env.DSH_PET_IN_PROCESS = '1';
     delete process.env.DSH_PET_PETS;
     delete process.env.DSH_PET_ALWAYS_ON_TOP;
+    delete process.env.DSH_PET_SHOW_IN_TASKBAR;
     hookHost.__dshPetRebuildUi = async () => {
       observed.pets = process.env.DSH_PET_PETS;
       observed.alwaysOnTop = process.env.DSH_PET_ALWAYS_ON_TOP;
+      observed.showInTaskbar = process.env.DSH_PET_SHOW_IN_TASKBAR;
     };
     try {
       const sync = createDesktopSync({
@@ -26,11 +28,13 @@ describe('createDesktopSync —— 进程内重建的环境变量', () => {
         logDesktopDecision: () => {},
         desktopPetList: () => [{ id: 'main', size: 462 }],
         getAlwaysOnTop: () => false,
+        getShowInTaskbar: () => true,
         startHelper: () => {},
         stopHelperAndWait: async () => {},
       });
       await sync.requestRestart();
       assert.equal(observed.alwaysOnTop, '0', '重建前必须把关闭置顶传给内嵌 Helper');
+      assert.equal(observed.showInTaskbar, '1', '重建前必须把显示任务栏传给内嵌 Helper');
       assert.deepEqual(observed.pets && JSON.parse(observed.pets), [{ id: 'main', size: 462 }]);
     } finally {
       process.env = originalEnv;

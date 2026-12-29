@@ -105,3 +105,27 @@ describe('独立模式 全局开关 —— 窗口置顶', () => {
     assert.ok(ids.includes('g-always-on-top'), '全局卡片必须包含窗口置顶开关');
   });
 });
+
+describe('独立模式 全局开关 —— 显示任务栏', () => {
+  test('读取：缺省关闭，显式 true 原样带出', () => {
+    const api = probe();
+    assert.equal(api.pickGlobals({}).showInTaskbar, false);
+    assert.equal(api.pickGlobals({ showInTaskbar: true }).showInTaskbar, true);
+  });
+
+  test('保存体带上 showInTaskbar 的当前草稿值', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ showInTaskbar: true });
+    api.state.pets = { main: [] };
+    assert.equal(api.petsBody().showInTaskbar, true);
+  });
+
+  test('全局卡片渲染显示任务栏开关', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({});
+    const ids = walk(api.globalFlagsCard())
+      .map((item) => item.attrs.id)
+      .filter(Boolean);
+    assert.ok(ids.includes('g-show-in-taskbar'), '全局卡片必须包含显示任务栏开关');
+  });
+});

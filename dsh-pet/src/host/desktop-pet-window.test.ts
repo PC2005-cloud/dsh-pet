@@ -129,6 +129,7 @@ type CreateWindowsDeps = {
   platform: { templateImage: boolean; leftClickPopsMenu: boolean; hideDock: boolean };
   shouldReassertTopmost: () => boolean;
   alwaysOnTopEnabled: () => boolean;
+  showInTaskbarEnabled: () => boolean;
   topmostLevel: (platform: NodeJS.Platform) => string;
   taskbarWatchdogEnabled: boolean;
 };
@@ -140,15 +141,22 @@ const { createWindows } = require('../../runtime/electron-helper/main/windows.js
 /** 建一只桌面宠物窗；默认放在 Windows、关闭置顶的待修路径上。 */
 function setup(
   t: TestContext,
-  options: { platform?: NodeJS.Platform; alwaysOnTop?: boolean } = {},
+  options: {
+    platform?: NodeJS.Platform;
+    alwaysOnTop?: boolean;
+    showInTaskbar?: boolean;
+    taskbarWatchdogEnabled?: boolean;
+  } = {},
 ): { manager: Manager; created: StubWindow[] } {
   const platform = options.platform ?? 'win32';
   const alwaysOnTop = options.alwaysOnTop ?? false;
+  const showInTaskbar = options.showInTaskbar ?? false;
+  const taskbarWatchdogEnabled = options.taskbarWatchdogEnabled ?? false;
   const originalPlatform = process.platform;
   const originalPets = process.env.DSH_PET_PETS;
   Object.defineProperty(process, 'platform', { value: platform, configurable: true });
   process.env.DSH_PET_PETS = JSON.stringify([{ id: 'main', size: 462 }]);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
   const created: StubWindow[] = [];
   class FakeBrowserWindow extends StubWindow {
@@ -183,8 +191,9 @@ function setup(
     platform: { templateImage: false, leftClickPopsMenu: true, hideDock: false },
     shouldReassertTopmost: () => false,
     alwaysOnTopEnabled: () => alwaysOnTop,
+    showInTaskbarEnabled: () => showInTaskbar,
     topmostLevel: () => 'screen-saver',
-    taskbarWatchdogEnabled: false,
+    taskbarWatchdogEnabled,
   });
   manager.setPointerFallbackPaused(true);
   manager.create();
@@ -204,6 +213,7 @@ describe('桌面宠物窗 —— Windows 非置顶首帧重合成', () => {
     const win = created[0]!;
 
     assert.equal(win.options.alwaysOnTop, false);
+    assert.equal(win.options.skipTaskbar, true, '默认仍隐藏任务栏按钮');
     assert.deepEqual(
       win.ignoreCalls.map((call) => call.ignore),
       [true],
@@ -270,5 +280,16 @@ describe('桌面宠物窗 —— Windows 非置顶首帧重合成', () => {
       [true],
       '非 Windows 平台不得触发这次兼容切换',
     );
+  });
+
+  test('开启显示任务栏：构造不隐藏任务栏，显示后与看门狗节拍内都不再隐藏', (t) => {
+    const { created } = setup(t, { showInTaskbar: true, taskbarWatchdogEnabled: true });
+    const win = created[0]!;
+
+    assert.equal(win.options.skipTaskbar, false, '构造参数必须保留任务栏按钮');
+    win.emit('ready-to-show');
+    t.mock.timers.tick(3000);
+
+    assert.deepEqual(win.skipTaskbarCalls, [], '显示与看门狗节拍都不得再隐藏任务栏按钮');
   });
 });

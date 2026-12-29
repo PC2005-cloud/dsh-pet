@@ -2096,7 +2096,7 @@ paths:
         - **只白名单字段会被保留**：`pets[]` 的 `id`/`name`/`size`/`sizePercent`/`balanceEnabled`/
           `whisperEnabled`/`workStatusEnabled`/`fixedEnabled`/`display`/`position`，以及顶层
           `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`nameTooltipEnabled`/`whisperImageEnabled`/`chatImageEnabled`/
-          `chatAnimationEnabled`/`confineToScreen`/`trayEnabled`/`voiceEnabled`/`voiceName`/`voiceWhisperEnabled`/
+          `chatAnimationEnabled`/`confineToScreen`/`trayEnabled`/`showInTaskbar`/`voiceEnabled`/`voiceName`/`voiceWhisperEnabled`/
           `voiceTodoEnabled`/`voiceNotifyEnabled`/`physics`/`font`/`whisperModel`/`chatModel`/`chatMemoryRounds`/
           `chatImageLimit`。
           其余字段会沿用磁盘上用户文件里的原值（透传保留），所以设置页保存
@@ -5056,6 +5056,12 @@ components:
             由模型在语境贴合时挑一个当场表演；关掉则纯文字。设置页「全局开关」卡里的「对话动作联动」写的就是它。
         confineToScreen:
           type: boolean
+        showInTaskbar:
+          type: boolean
+          description: |
+            在任务栏显示桌宠窗口（默认 `false` = 隐藏任务栏按钮）。
+            用于解决 Windows 10 上直播/录屏软件通过 WGC 捕获不到桌宠窗口的问题；
+            没有这类捕获需求时无需开启。只认 main 条目，保存后重建桌面窗口生效。
         voiceEnabled:
           type: boolean
           description: |
@@ -5252,7 +5258,18 @@ components:
 
     Note:
       type: object
-      required: [id, title, body, category, isPinned, isArchived, todoId, createdAt, updatedAt]
+      required:
+        [
+          id,
+          title,
+          body,
+          category,
+          isPinned,
+          isArchived,
+          todoId,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string

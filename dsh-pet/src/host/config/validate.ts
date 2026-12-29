@@ -279,6 +279,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'alwaysOnTop':
       // 桌面宠物窗口置顶（main 条目顶层；只认 main，pet pack 不单独覆盖）
       return typeof value === 'boolean';
+    case 'showInTaskbar':
+      // 在任务栏显示桌宠窗口（main 条目顶层；只认 main，pet pack 不单独覆盖）
+      return typeof value === 'boolean';
     case 'animations':
       return animationsValid(value);
     case 'menu':

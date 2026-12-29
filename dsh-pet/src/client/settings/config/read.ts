@@ -36,6 +36,8 @@ export interface MainConfigPatch {
   confineToScreen?: boolean;
   /** 桌面宠物窗口置顶开关；缺省表示这次响应里没有可信值。 */
   alwaysOnTop?: boolean;
+  /** 在任务栏显示桌宠窗口；缺省表示这次响应里没有可信值。 */
+  showInTaskbar?: boolean;
   /** 笔记面板的整体缩放倍率（1 = 标准）；缺省表示这次响应里没有可信值。 */
   notePanelScale?: number;
   trayEnabled?: boolean;
@@ -130,6 +132,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (typeof main.chatAnimationEnabled === 'boolean') patch.chatAnimationEnabled = main.chatAnimationEnabled;
   if (typeof main.confineToScreen === 'boolean') patch.confineToScreen = main.confineToScreen;
   if (typeof main.alwaysOnTop === 'boolean') patch.alwaysOnTop = main.alwaysOnTop;
+  if (typeof main.showInTaskbar === 'boolean') patch.showInTaskbar = main.showInTaskbar;
   if (typeof main.trayEnabled === 'boolean') patch.trayEnabled = main.trayEnabled;
   if (typeof main.voiceEnabled === 'boolean') patch.voiceEnabled = main.voiceEnabled;
   if (typeof main.voiceName === 'string') patch.voiceName = main.voiceName;

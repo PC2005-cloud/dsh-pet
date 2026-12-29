@@ -148,6 +148,9 @@ export const ja: Record<Key, string> = {
   confineToggleHint: 'ペットの投げ飛ばしと徘徊を現在の画面内に制限します。',
   alwaysOnTopToggle: '常に最前面に表示',
   alwaysOnTopToggleHint: 'オンにするとほかのウィンドウより前面に表示され、オフにすると通常どおり隠れます。',
+  showInTaskbarToggle: 'タスクバーに表示',
+  showInTaskbarToggleHint:
+    'デスクトップペットのウィンドウをタスクバーに表示します。Windows 10 の配信・録画ソフトでキャプチャするにはタスクバーボタンが必要です。通常はオンにする必要はありません。',
   trayToggle: 'システムトレイ',
   trayToggleHint:
     'システムトレイにアイコンを表示し、各ペットの表示位置を切り替えられます。どのペットもデスクトップに表示されていない場合、DSH の再起動後にトレイは起動しません。「表示位置」で少なくとも1匹をデスクトップに表示し直してください。',

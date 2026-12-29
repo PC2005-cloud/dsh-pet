@@ -156,6 +156,9 @@ export const es: Record<Key, string> = {
   alwaysOnTopToggle: 'Siempre encima',
   alwaysOnTopToggleHint:
     'Activado, está por encima de otras ventanas; desactivado, puede quedar tapada con normalidad.',
+  showInTaskbarToggle: 'Mostrar en la barra de tareas',
+  showInTaskbarToggleHint:
+    'Muestra las ventanas de las mascotas en la barra de tareas. Las aplicaciones de captura de Windows 10 necesitan ese botón; no hace falta activarlo si no lo usas.',
   trayToggle: 'Bandeja del sistema',
   trayToggleHint:
     'Muestra un icono en la bandeja del sistema para cambiar la ubicación de cada mascota. Si no se muestra ninguna mascota en el escritorio, la bandeja no se iniciará al reiniciar DSH; restablece la visualización de al menos una mascota en «Visualización».',

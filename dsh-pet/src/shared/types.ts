@@ -249,6 +249,9 @@ export interface ClientConfig {
   /** 桌面宠物窗口置顶：true = 始终浮在其他窗口之上；false = 按普通窗口被遮挡。
    *  全局，只读 main 条目，缺失默认 true；仅影响桌面模式。 */
   alwaysOnTop: boolean;
+  /** 在任务栏显示桌宠窗口：true = 保留任务栏按钮（Windows 10 直播/录屏捕获需要）；false = 默认隐藏。
+   *  全局，只读 main 条目；仅影响桌面模式。 */
+  showInTaskbar: boolean;
   /** 碎碎念配图开关：true = 每次从表情包池随机抽 1 张连同文本显示（碎碎念无上下文，故随机） */
   whisperImageEnabled: boolean;
   /** 对话配图开关：true = 把表情包清单交模型按语境选 1 张（可不选），false = 纯文本 */

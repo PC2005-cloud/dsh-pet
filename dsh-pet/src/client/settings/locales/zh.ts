@@ -142,6 +142,9 @@ export const zh = {
   confineToggleHint: '宠物抛掷与漫游只限当前屏幕。',
   alwaysOnTopToggle: '窗口置顶',
   alwaysOnTopToggleHint: '开启时位于其他窗口上方；关闭后可被正常遮挡。',
+  showInTaskbarToggle: '显示任务栏',
+  showInTaskbarToggleHint:
+    '在任务栏显示桌宠窗口。Windows 10 的直播/录屏软件需要任务栏按钮才能捕获桌宠；没有这类需求时无需开启。',
   trayToggle: '系统托盘',
   trayToggleHint:
     '在系统托盘显示图标，可切换各宠物的显示位置。所有宠物都不在桌面显示时，重启 DSH 后托盘不会启动；请在「显示位置」里恢复至少一只宠物。',

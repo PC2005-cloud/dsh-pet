@@ -1,7 +1,7 @@
 /**
  * 全局开关卡：按通知、交互与桌面窗口三组展示全局开关，只有一个整卡恢复默认。
  * 切换只改本地状态，随「保存」整包写入——即时写盘会重启桌面 Helper、重建全部桌面宠物窗口。
- * 标题行右侧的「恢复默认」是唯一例外：确认后立即保存，把本卡八个开关一起改回内置默认。
+ * 标题行右侧的「恢复默认」是唯一例外：确认后立即保存，把本卡全部开关一起改回内置默认。
  * 通知开关额外需要用户手势，开与关都要走外壳的同一个入口，因此卡里只回传键名与目标值。
  * @module dsh-pet/src/client/settings/global-card
  */
@@ -18,6 +18,7 @@ export type GlobalFlagKey =
   | 'automationSilent'
   | 'confineToScreen'
   | 'alwaysOnTop'
+  | 'showInTaskbar'
   | 'trayEnabled';
 
 /** 全局开关的当前值。 */
@@ -62,6 +63,7 @@ const GROUPS: ReadonlyArray<{
     toggles: [
       { key: 'confineToScreen', label: 'confineToggle' },
       { key: 'alwaysOnTop', label: 'alwaysOnTopToggle' },
+      { key: 'showInTaskbar', label: 'showInTaskbarToggle' },
       { key: 'trayEnabled', label: 'trayToggle' },
     ],
   },

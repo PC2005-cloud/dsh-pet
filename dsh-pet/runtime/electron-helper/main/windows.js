@@ -31,6 +31,7 @@ const POINTER_POLL_MS = 60;
  * @param deps.alwaysOnTopEnabled - 全局窗口置顶开关；每次重建重新读取。
  * @param deps.topmostLevel - 平台对应的置顶层级。
  * @param deps.taskbarWatchdogEnabled - 任务栏看门狗总开关（main.js 按 DSH_PET_TASKBAR_WATCHDOG 传入）。
+ * @param deps.showInTaskbarEnabled - 全局「显示任务栏」开关；开启时不隐藏任务栏按钮，也不启动任务栏看门狗。
  */
 function createWindows({
   BrowserWindow,
@@ -46,6 +47,7 @@ function createWindows({
   alwaysOnTopEnabled,
   topmostLevel,
   taskbarWatchdogEnabled,
+  showInTaskbarEnabled,
 }) {
   /** 窗口表：petId -> BrowserWindow */
   const windows = new Map();
@@ -185,7 +187,7 @@ function createWindows({
 
   /** 单次重申（幂等）：show 的异步重建路径与看门狗共用。 */
   function reassertTaskbar(win) {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.isDestroyed() || showInTaskbarEnabled()) return;
     win.setSkipTaskbar(true);
   }
 
@@ -211,6 +213,7 @@ function createWindows({
    * 所以首次之后 0ms（让出当前 tick）与 100ms（等窗口管理器接管）各补一次。
    */
   function keepOffTaskbar(win) {
+    if (showInTaskbarEnabled()) return;
     if (process.platform === 'linux') {
       reassertTaskbarX11(win);
       setTimeout(() => reassertTaskbarX11(win), 0);
@@ -226,7 +229,12 @@ function createWindows({
 
   /** 启动任务栏看门狗：仅 Windows 且总开关开启；重复调用无副作用。 */
   function startTaskbarWatchdog() {
-    if (taskbarWatchdogTimer || !shouldRunTaskbarWatchdog(process.platform, taskbarWatchdogEnabled)) return;
+    if (
+      taskbarWatchdogTimer ||
+      showInTaskbarEnabled() ||
+      !shouldRunTaskbarWatchdog(process.platform, taskbarWatchdogEnabled)
+    )
+      return;
     taskbarWatchdogTimer = setInterval(() => {
       for (const win of windows.values()) reassertTaskbar(win);
     }, TASKBAR_WATCHDOG_TICK_MS);
@@ -288,7 +296,7 @@ function createWindows({
   }
 
   /** 建窗口时的固定参数（与渲染端约定的透明小窗，是否置顶由全局开关决定）。 */
-  function windowOptions(size, area, alwaysOnTop) {
+  function windowOptions(size, area, alwaysOnTop, showInTaskbar) {
     return {
       ...size,
       x: area.x, // 初始左上角；renderer 首帧按配置角落/位置校正
@@ -300,7 +308,7 @@ function createWindows({
       transparent: true,
       frame: false,
       alwaysOnTop,
-      skipTaskbar: true,
+      skipTaskbar: !showInTaskbar,
       // 任务栏按钮万一还是冒出来（唤醒后重建），至少显示宠物图标而不是 Electron 默认原子图
       icon: path.join(helperDir, '..', '..', 'assets', 'logo.png'),
       resizable: false,
@@ -319,8 +327,8 @@ function createWindows({
   }
 
   /** 一只宠物一个窗口；返回窗口，泵与清理都在这里装好。 */
-  function createPetWindow(pet, geo, scale, alwaysOnTop) {
-    const win = new BrowserWindow(windowOptions(petWindowSize(pet.size * scale), geo.hull, alwaysOnTop));
+  function createPetWindow(pet, geo, scale, alwaysOnTop, showInTaskbar) {
+    const win = new BrowserWindow(windowOptions(petWindowSize(pet.size * scale), geo.hull, alwaysOnTop, showInTaskbar));
     if (alwaysOnTop) {
       win.setAlwaysOnTop(true, topmostLevel(process.platform));
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -428,7 +436,8 @@ function createWindows({
     const geo = deskGeometry();
     const scale = dpi.petScale();
     const alwaysOnTop = alwaysOnTopEnabled();
-    for (const pet of petsFromEnv()) windows.set(pet.id, createPetWindow(pet, geo, scale, alwaysOnTop));
+    const showInTaskbar = showInTaskbarEnabled();
+    for (const pet of petsFromEnv()) windows.set(pet.id, createPetWindow(pet, geo, scale, alwaysOnTop, showInTaskbar));
     startTaskbarWatchdog();
   }
 

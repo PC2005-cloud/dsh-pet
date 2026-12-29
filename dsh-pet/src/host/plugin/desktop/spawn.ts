@@ -27,7 +27,7 @@ export type DesktopSpawnInput = Pick<
   DesktopHelperDeps,
   'ctx' | 'getHandlePetRoute' | 'log' | 'reportDownload' | 'thumbUserRoot'
 > &
-  Pick<DesktopPets, 'getHasDesktopPet' | 'desktopPetList' | 'getTrayOn' | 'getAlwaysOnTop'>;
+  Pick<DesktopPets, 'getHasDesktopPet' | 'desktopPetList' | 'getTrayOn' | 'getAlwaysOnTop' | 'getShowInTaskbar'>;
 
 /** 菜单首项去向：desktop 唤起桌面应用，standalone 打开本机 AI 设置页，web 打开 DSH 站点。 */
 export type OpenTarget = 'desktop' | 'standalone' | 'web';
@@ -60,6 +60,7 @@ export function createDesktopSpawn(deps: DesktopSpawnInput) {
     desktopPetList,
     getTrayOn,
     getAlwaysOnTop,
+    getShowInTaskbar,
   } = deps;
 
   let desktopModeEverActive = false;
@@ -144,6 +145,8 @@ export function createDesktopSpawn(deps: DesktopSpawnInput) {
           DSH_PET_PETS: JSON.stringify(desktopPetList()),
           // 全局窗口置顶开关；独立应用在进程内重建时也要同步更新同一变量
           DSH_PET_ALWAYS_ON_TOP: getAlwaysOnTop() ? '1' : '0',
+          // 在任务栏显示桌宠窗口（默认隐藏；仅 Windows 10 直播/录屏窗口捕获需要）
+          DSH_PET_SHOW_IN_TASKBAR: getShowInTaskbar() ? '1' : '0',
         },
         // bridge 协议处理器 = HTTP 路由同一份 handlePetRoute（业务逻辑唯一，两端天然一致）；
         // 形状转换在 ./bridge-response，本模块只管把请求转进去。

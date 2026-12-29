@@ -154,6 +154,9 @@ export const fr: Record<Key, string> = {
   alwaysOnTopToggle: 'Toujours au premier plan',
   alwaysOnTopToggleHint:
     'Activé, le compagnon reste au-dessus des autres fenêtres ; désactivé, il peut être masqué normalement.',
+  showInTaskbarToggle: 'Afficher dans la barre des tâches',
+  showInTaskbarToggleHint:
+    'Affiche les fenêtres des compagnons dans la barre des tâches. Les logiciels de capture Windows 10 ont besoin de ce bouton ; ne l’activez pas sans ce besoin.',
   trayToggle: 'Zone de notification',
   trayToggleHint:
     "Affiche une icône dans la zone de notification pour changer l'affichage de chaque compagnon. Si aucun compagnon n'est affiché sur le bureau, la zone de notification ne démarrera pas après le redémarrage de DSH ; rétablissez l'affichage d'au moins un compagnon dans « Affichage ».",

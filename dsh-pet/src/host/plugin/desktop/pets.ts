@@ -26,6 +26,20 @@ export function readDesktopAlwaysOnTop(configPaths: ConfigPaths): boolean {
   }
 }
 
+/**
+ * 读取全局「显示任务栏」开关。
+ * 缺失或配置读取失败时按 false 处理，保持默认隐藏任务栏按钮。
+ * @param configPaths - 配置路径。
+ * @returns 是否在任务栏显示桌宠窗口。
+ */
+export function readDesktopShowInTaskbar(configPaths: ConfigPaths): boolean {
+  try {
+    return readAllConfig(configPaths).main?.showInTaskbar === true;
+  } catch {
+    return false;
+  }
+}
+
 /** 该宠物是否参与桌面模式（Electron 透明窗）。 */
 const isDesktopVisible = (display: unknown): boolean => display === 'desktop' || display === 'both';
 
@@ -85,6 +99,9 @@ export function createDesktopPets(deps: DesktopPetsInput) {
   /** 全局窗口置顶开关；读失败保留置顶。 */
   const getAlwaysOnTop = (): boolean => readDesktopAlwaysOnTop(configPaths);
 
+  /** 全局「显示任务栏」开关；读失败保持隐藏。 */
+  const getShowInTaskbar = (): boolean => readDesktopShowInTaskbar(configPaths);
+
   /** 打一行判定日志（诊断用）：设置页显示「仅桌面」却没有 helper 进程时，这行能分辨宿主读到的是 web 还是 desktop。 */
   const logDesktopDecision = (): void => {
     try {
@@ -103,7 +120,7 @@ export function createDesktopPets(deps: DesktopPetsInput) {
   // 装配时先打一行，便于对照「这次进程起来时判定成了什么」。
   logDesktopDecision();
 
-  return { getHasDesktopPet, getTrayOn, desktopPetList, getAlwaysOnTop, logDesktopDecision };
+  return { getHasDesktopPet, getTrayOn, desktopPetList, getAlwaysOnTop, getShowInTaskbar, logDesktopDecision };
 }
 
 /** DesktopPets的产出。 */

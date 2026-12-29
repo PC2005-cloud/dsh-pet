@@ -17,7 +17,7 @@ import { dshHomeDir } from '../host/helper-process.ts';
 import { apply } from '../host/index.ts';
 import { DATA_DIR_ENV, LOCAL_DATA_DIR_ENV, resolveStartupDataDir } from '../host/pet-data-location.ts';
 import { createFileLogger, defaultLog, setDefaultLogger } from '../host/log-file.ts';
-import { readDesktopAlwaysOnTop } from '../host/plugin/desktop/pets.ts';
+import { readDesktopAlwaysOnTop, readDesktopShowInTaskbar } from '../host/plugin/desktop/pets.ts';
 import { createStandaloneAi } from '../standalone/ai-provider.ts';
 import { packageVersion } from '../standalone/check.ts';
 import { createStandaloneContext, type RegisteredRoute } from '../standalone/context.ts';
@@ -192,6 +192,10 @@ async function boot(): Promise<void> {
   process.env.DSH_PET_PETS = JSON.stringify(desktopPets());
   // helper 读它决定桌面窗口是否置顶；进程内重建时由宿主同步刷新
   process.env.DSH_PET_ALWAYS_ON_TOP = readDesktopAlwaysOnTop(configPathsFor(packageRoot, dshHomeDir(), dataRoot))
+    ? '1'
+    : '0';
+  // helper 读它决定桌宠窗口是否显示任务栏按钮；进程内重建时由宿主同步刷新
+  process.env.DSH_PET_SHOW_IN_TASKBAR = readDesktopShowInTaskbar(configPathsFor(packageRoot, dshHomeDir(), dataRoot))
     ? '1'
     : '0';
 

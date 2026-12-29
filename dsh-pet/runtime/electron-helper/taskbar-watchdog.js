@@ -35,9 +35,20 @@ function taskbarWatchdogEnabledFromEnv(raw) {
   return raw !== '0' && raw !== 'false';
 }
 
+/**
+ * 解析「在任务栏显示桌宠窗口」开关：只有显式 `1` / `true` 才开启，缺失或写坏时保持隐藏。
+ *
+ * @param raw - `DSH_PET_SHOW_IN_TASKBAR` 的原始值。
+ * @returns 是否保留任务栏按钮。
+ */
+function showInTaskbarFromEnv(raw) {
+  return raw === '1' || raw === 'true';
+}
+
 module.exports = {
   TASKBAR_WATCHDOG_ENABLED,
   TASKBAR_WATCHDOG_TICK_MS,
   shouldRunTaskbarWatchdog,
   taskbarWatchdogEnabledFromEnv,
+  showInTaskbarFromEnv,
 };

@@ -55,7 +55,7 @@ const {
   topmostLevel,
 } = require('./topmost-watchdog.js');
 // 任务栏看门狗：Windows 上 skipTaskbar 只是一次性 DeleteTab，shell 重建任务栏后按钮复现（见 taskbar-watchdog.js）
-const { taskbarWatchdogEnabledFromEnv } = require('./taskbar-watchdog.js');
+const { taskbarWatchdogEnabledFromEnv, showInTaskbarFromEnv } = require('./taskbar-watchdog.js');
 // 宿主存活判定：宿主退出 → 管道断开 → 自己退，绝不弹框、绝不留僵尸
 const { HOST_POLL_MS, hostIsGone, isBrokenPipeError, parseHostPid } = require('./host-liveness.js');
 // 全局 DPI 线性化的纯判定与换算（平台例外见该文件头）
@@ -257,6 +257,7 @@ const petWindows = createWindows({
   shouldReassertTopmost,
   topmostLevel,
   taskbarWatchdogEnabled: taskbarWatchdogEnabledFromEnv(process.env.DSH_PET_TASKBAR_WATCHDOG),
+  showInTaskbarEnabled: () => showInTaskbarFromEnv(process.env.DSH_PET_SHOW_IN_TASKBAR),
 });
 /** 桌面「指定位置」：仅在选点期间存在的透明选点窗。 */
 const positionPicker = createPositionPicker({

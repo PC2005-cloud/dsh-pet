@@ -12,7 +12,8 @@
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
 //   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / alwaysOnTop（桌面窗口置顶）/
-//     trayEnabled / environmentCity（天气城市覆盖）/ revealScheme（窗口唤起协议名）
+//     trayEnabled / showInTaskbar（在任务栏显示桌宠窗口）/ environmentCity（天气城市覆盖）/
+//     revealScheme（窗口唤起协议名）
 // 合并口径：所有顶层字段都是**整段替换**——写了就整段用自己的，缺的子键不会从本文件补回来
 //   （消费端各自兜底：余额周期读不到按 1800、碎碎念按 300）。
 {
@@ -206,6 +207,13 @@
   // 全局布尔，只读 main 条目，pet pack 不单独覆盖；缺失按 true 处理（旧配置行为不变）。
   // 设置页「全局开关」里的「窗口置顶」写的就是它，保存后重建桌面窗口生效。
   "alwaysOnTop": true,
+  // ===================== 在任务栏显示桌宠窗口（全局，只读 main 条目） =====================
+  // false（默认）= 照旧隐藏任务栏按钮。
+  // true = 在任务栏显示桌宠窗口按钮。Windows 10 上直播/录屏软件通过 WGC 捕获窗口时，
+  // 不在任务栏的窗口会捕获失败；只有这类捕获需求才需要开启，正常使用不必打开。
+  // 全局布尔，只读 main 条目，pet pack 不单独覆盖；缺失按 false 处理。
+  // 设置页「全局开关」里的「显示任务栏」写的就是它，保存后重建桌面窗口生效。
+  "showInTaskbar": false,
   // ===================== 系统托盘（仅桌面模式） =====================
   // 桌面模式启动后在通知区域（Windows）/ 菜单栏（macOS）常驻一个图标：列出配置里的**全部**宠物，
   // 勾选即可切换显示位置——包括 display 为 web / none（当前不在桌面、没有窗口可右键）的那些。

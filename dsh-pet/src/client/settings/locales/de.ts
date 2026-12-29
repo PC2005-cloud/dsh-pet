@@ -150,6 +150,9 @@ export const de: Record<Key, string> = {
   confineToggleHint: 'Beschränkt Würfe und Umherlaufen des Pets auf den aktuellen Bildschirm.',
   alwaysOnTopToggle: 'Immer im Vordergrund',
   alwaysOnTopToggleHint: 'Wenn aktiv, liegt das Fenster über anderen; aus = kann es normal verdeckt werden.',
+  showInTaskbarToggle: 'In der Taskleiste anzeigen',
+  showInTaskbarToggleHint:
+    'Zeigt Desktop-Pet-Fenster in der Taskleiste. Windows-10-Capture-Programme benötigen die Taskleisten-Schaltfläche zum Aufnehmen; ohne Bedarf ausgeschaltet lassen.',
   trayToggle: 'System-Tray',
   trayToggleHint:
     'Zeigt ein Symbol im System-Tray, mit dem sich die Anzeigeposition der Pets umschalten lässt. Wird kein Pet auf dem Desktop angezeigt, startet der Tray nach einem Neustart von DSH nicht; unter „Anzeige“ muss mindestens ein Pet wieder angezeigt werden.',

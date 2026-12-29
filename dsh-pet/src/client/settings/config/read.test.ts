@@ -91,12 +91,15 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     assert.equal('trayEnabled' in (patch ?? {}), false);
     assert.equal('nameTooltipEnabled' in (patch ?? {}), false);
     assert.equal('alwaysOnTop' in (patch ?? {}), false);
+    assert.equal('showInTaskbar' in (patch ?? {}), false);
     const withFlag = readMainConfig({ main: { pets: [], trayEnabled: false } });
     assert.equal(withFlag?.trayEnabled, false);
     const withTooltip = readMainConfig({ main: { pets: [], nameTooltipEnabled: false } });
     assert.equal(withTooltip?.nameTooltipEnabled, false, 'false 是合法值，不能当作没写');
     const withAlwaysOnTop = readMainConfig({ main: { pets: [], alwaysOnTop: false } });
     assert.equal(withAlwaysOnTop?.alwaysOnTop, false, 'false 是合法值，不能当作没写');
+    const withShowInTaskbar = readMainConfig({ main: { pets: [], showInTaskbar: true } });
+    assert.equal(withShowInTaskbar?.showInTaskbar, true, 'true 是合法值，必须原样带出');
   });
 
   test('语音细分开关：布尔原样带出，缺失或非布尔不进补丁', () => {

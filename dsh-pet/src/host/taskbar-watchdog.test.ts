@@ -18,6 +18,7 @@ const {
   TASKBAR_WATCHDOG_TICK_MS,
   shouldRunTaskbarWatchdog,
   taskbarWatchdogEnabledFromEnv,
+  showInTaskbarFromEnv,
 } = require(helper + 'taskbar-watchdog.js');
 
 describe('shouldRunTaskbarWatchdog —— 只在 Windows 且开启时轮询', () => {
@@ -53,6 +54,23 @@ describe('taskbarWatchdogEnabledFromEnv —— 只有显式 0/false 才关闭', 
     assert.equal(taskbarWatchdogEnabledFromEnv('1'), true);
     assert.equal(taskbarWatchdogEnabledFromEnv('true'), true);
     assert.equal(taskbarWatchdogEnabledFromEnv('yes'), true, '写坏的值不能意外关掉看门狗');
+  });
+});
+
+describe('showInTaskbarFromEnv —— 只有显式 1/true 才显示任务栏', () => {
+  test('未设置：保持隐藏', () => {
+    assert.equal(showInTaskbarFromEnv(undefined), false, '缺失时保持原有的隐藏行为');
+  });
+
+  test("显式 '1' / 'true'：显示任务栏", () => {
+    assert.equal(showInTaskbarFromEnv('1'), true);
+    assert.equal(showInTaskbarFromEnv('true'), true);
+  });
+
+  test("'0' / 'false' / 其它：保持隐藏", () => {
+    assert.equal(showInTaskbarFromEnv('0'), false);
+    assert.equal(showInTaskbarFromEnv('false'), false);
+    assert.equal(showInTaskbarFromEnv('yes'), false, '写坏的值不能意外放开任务栏');
   });
 });
 
