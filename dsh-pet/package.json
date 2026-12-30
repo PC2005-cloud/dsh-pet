@@ -83,6 +83,7 @@
     "start:app": "node scripts/start-app.mjs",
     "dist": "node scripts/dist.mjs",
     "release": "node scripts/publish.mjs",
+    "release:no-anim": "node scripts/publish.mjs --no-anim",
     "dev:mock": "node scripts/dev/mock-server.mjs",
     "dev:subpath": "node scripts/dev/subpath-proxy.mjs",
     "build": "node scripts/prepare.js",
@@ -96,7 +97,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:ui": "node --test scripts/tests/*.test.mjs",
-    "test:scripts": "node --test scripts/tests/autostart.test.mjs scripts/tests/flight-broadcast.test.mjs scripts/tests/linux-activate.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs scripts/tests/x11-taskbar.test.mjs",
+    "test:scripts": "node --test scripts/tests/autostart.test.mjs scripts/tests/flight-broadcast.test.mjs scripts/tests/linux-activate.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/package-no-anim.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs scripts/tests/x11-taskbar.test.mjs",
     "check:runtime": "eslint --config eslint.runtime.config.js runtime"
   },
   "license": "MIT",

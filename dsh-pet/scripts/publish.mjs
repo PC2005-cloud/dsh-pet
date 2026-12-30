@@ -11,13 +11,16 @@
  *   node scripts/publish.mjs                 正式发布
  *   node scripts/publish.mjs --dry-run       预演（照常跑 prepack，但不真正上传）
  *   node scripts/publish.mjs --allow-dirty   跳过工作区检查
+ *   node scripts/publish.mjs --no-anim       发布无动画版本（同包名，no-anim 标签）
  *
  * @module dsh-pet/scripts/publish
  */
-import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NO_ANIM_TAG, pickNoAnimVersion, stageNoAnimPackage } from './package-no-anim.mjs';
 
 /** 发布源：全局 registry 是只读镜像，必须显式指定，否则发不出去。 */
 const REGISTRY = 'https://registry.npmjs.org/';
@@ -55,6 +58,7 @@ function npmCapture(args) {
 
 const flags = new Set(process.argv.slice(2));
 const dryRun = flags.has('--dry-run');
+const noAnim = flags.has('--no-anim');
 
 // 1. 登录：token 绑在 npmjs 源上，不带 --registry 的 whoami 查的是镜像，必然误报未登录
 let user;
@@ -65,15 +69,17 @@ try {
 }
 if (!user) fail(`未登录 ${REGISTRY}`);
 
-// 2. 版本占用：npm 不允许覆盖已发布版本，先查一次
+// 2. 版本占用：npm 不允许覆盖已发布版本；无动画包默认不带序号，已占用时顺延 `.N`
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-let taken = '';
-try {
-  taken = npmCapture(['view', `${pkg.name}@${pkg.version}`, 'version']);
-} catch {
-  taken = ''; // 查不到 = 还没发过，正是我们要的
-}
-if (taken !== '') {
+const isPublished = (version) => {
+  try {
+    return npmCapture(['view', `${pkg.name}@${version}`, 'version']) !== '';
+  } catch {
+    return false; // 查不到 = 还没发过
+  }
+};
+const publishVersion = noAnim ? pickNoAnimVersion(pkg.version, isPublished) : pkg.version;
+if (!noAnim && isPublished(pkg.version)) {
   fail(`${pkg.name}@${pkg.version} 已发布。先升 package.json 与 openapi.yaml 的版本号`);
 }
 
@@ -87,9 +93,36 @@ if (!flags.has('--allow-dirty')) {
 }
 
 console.log(`[publish] user:     ${user}`);
-console.log(`[publish] package:  ${pkg.name}@${pkg.version}`);
+console.log(`[publish] package:  ${pkg.name}@${publishVersion}`);
 console.log(`[publish] registry: ${REGISTRY}`);
+if (noAnim) console.log(`[publish] tag:      ${NO_ANIM_TAG}（无动画包）`);
 if (dryRun) console.log('[publish] 模式:     --dry-run（不会真正上传）');
+
+if (noAnim) {
+  // 无动画包从临时目录发布：主包 package.json 不改，完整跑完 prepack 后再裁掉动画目录。
+  const checks = spawnSync(process.execPath, [npmCli, 'run', 'prepack'], { cwd: root, stdio: 'inherit' });
+  if (checks.status !== 0) fail(`prepack 失败 (exit ${checks.status})`);
+
+  let stageDir;
+  let exitCode = 0;
+  try {
+    stageDir = mkdtempSync(join(tmpdir(), 'dsh-pet-no-anim-'));
+    stageNoAnimPackage({ root, stageDir, version: publishVersion });
+    const args = [npmCli, 'publish', stageDir, '--registry', REGISTRY, '--tag', NO_ANIM_TAG, '--ignore-scripts'];
+    if (dryRun) args.push('--dry-run');
+    const result = spawnSync(process.execPath, args, { cwd: stageDir, stdio: 'inherit' });
+    if (result.status !== 0) {
+      console.error(`[publish] npm publish 失败 (exit ${result.status})`);
+      exitCode = 1;
+    }
+  } catch (error) {
+    console.error('[publish] ' + (error instanceof Error ? error.message : String(error)));
+    exitCode = 1;
+  } finally {
+    if (stageDir) rmSync(stageDir, { recursive: true, force: true });
+  }
+  process.exit(exitCode);
+}
 
 // prepack 会先跑 build / typecheck / lint / check:cycles / check:runtime / format:check /
 // check:openapi，输出很长，所以 stdio 直接继承给终端。
