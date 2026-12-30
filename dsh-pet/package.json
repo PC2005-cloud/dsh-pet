@@ -110,6 +110,7 @@
     "@electron-internal/extract-zip": "^1.0.5",
     "@electron/get": "^5.1.0",
     "openai": "7.39.0",
+    "tar": "7.5.22",
     "zod": "4.6.7"
   },
   "dsh": {

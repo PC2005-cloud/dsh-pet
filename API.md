@@ -107,6 +107,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `GET /dsh-pet-7340/logo?root=` | 宠物头像（缺省回插件 logo） |
 | `GET /dsh-pet-7340/character?root=` | **角色参考图**：按素材根回一张官方设定图 |
 | `POST /dsh-pet-7340/pet-avatar?root=` | **上传头像**（内置 `main` 被拒） |
+| `POST /dsh-pet-7340/anim-download` | **补齐缺失动画**：已齐全不下载，只补缺失且不覆盖已有同名文件 |
 
 ## 八、工作状态（外部写入）
 

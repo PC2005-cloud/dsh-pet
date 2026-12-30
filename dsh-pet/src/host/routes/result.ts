@@ -14,7 +14,9 @@ import type { RouteResult } from '../http.ts';
  */
 export type ResultReason =
   | 'bad-request'
+  | 'download-failed'
   | 'generate-error'
+  | 'install-failed'
   | 'internal-error'
   | 'invalid-json'
   | 'invalid-label'

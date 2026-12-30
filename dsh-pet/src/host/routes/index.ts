@@ -7,6 +7,7 @@
  * @module dsh-pet/src/host/routes/index
  */
 import type { RouteResult } from '../http.ts';
+import { handleAnimDownloadRoutes } from './anim-download.ts';
 import { handleAssetsRoutes } from './assets.ts';
 import { handleAttachmentRoutes } from './attachment.ts';
 import { handleAvatarRoutes } from './avatar.ts';
@@ -42,6 +43,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleStateRoutes,
   handleSessionRoutes,
   handleVisibilityRoutes,
+  handleAnimDownloadRoutes,
   handleBalanceRoutes,
   handleEnvironmentRoutes,
   handleInteractionRoutes,

@@ -26,6 +26,9 @@ importers:
       openai:
         specifier: 7.39.0
         version: 7.39.0(undici@7.30.0)(ws@8.22.0)(zod@4.6.7)
+      tar:
+        specifier: 7.5.22
+        version: 7.5.22
       zod:
         specifier: 4.6.7
         version: 4.6.7

@@ -21,6 +21,7 @@ import { ensurePowerContextMemory } from './memory/powercontext.ts';
 import { createSessionNotify } from './plugin/session-notify.ts';
 import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
+import { createAnimationDownload } from './animation-download.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
 import {
@@ -42,6 +43,7 @@ import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { NOTE_FILE_NAME, NoteStore } from './note/store.ts';
 import { join } from 'node:path';
+import { PACKAGE_ROOT } from './paths.ts';
 import type { PetRouteDeps } from './routes/types.ts';
 
 /** 插件行 id（与 cordis.patch.yml 一致） */
@@ -127,6 +129,13 @@ export function apply(ctx: any): void {
     getHandlePetRoute: () => httpRoute.handlePetRoute,
   });
   const { startHelper, stopHelperAndWait, markDisposed } = desktopHelper;
+  const animationDownload = createAnimationDownload({
+    configPaths,
+    packageRoot: PACKAGE_ROOT,
+    userRootFor: desktopHelper.userRootFor,
+    assetRootFor: desktopHelper.assetRootFor,
+    log,
+  });
 
   // 内置余额服务商与第三方走同一条注册路径：先登记，查询与目录才解析得到。
   // 登记顺序即 `GET /balance/providers` 的展示顺序，内置因此排在第三方前面。
@@ -197,6 +206,7 @@ export function apply(ctx: any): void {
     ctx,
     todos,
     notes,
+    downloadAnimations: animationDownload.download,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。

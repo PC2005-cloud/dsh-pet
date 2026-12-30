@@ -100,6 +100,8 @@ export default defineConfig([
       /^zod$/,
       /^openai$/,
       /^@anthropic-ai\/sdk$/,
+      // 动画下载解压 .tgz 用的 tar：应用产物没有 node_modules，必须内联。
+      /^tar$/,
       // 语音合成：运行时才 import，但应用产物无 node_modules，必须内联（连它的 ws 一起）。
       /^@andresaya\/edge-tts$/,
     ],

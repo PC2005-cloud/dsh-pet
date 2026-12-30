@@ -27,6 +27,7 @@ import type { TodoStore } from '../todo/store.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
+import type { AnimationDownloadOutcome } from '../animation-download.ts';
 
 /** 一次路由调用的输入：URL 已解析，`rest` 是去掉前缀并解码后的路径。 */
 export interface RouteInput {
@@ -100,6 +101,8 @@ export interface PetRouteDeps {
   readonly userConfigPath: string;
   /** 请求重载桌面 Helper：是否真的重启、如何串行与退避由桌面侧决定（调用方只表达意图）。 */
   readonly requestRestart: () => Promise<void>;
+  /** 检查并补齐缺失的动画素材；并发触发共享宿主侧同一任务。 */
+  readonly downloadAnimations: () => Promise<AnimationDownloadOutcome>;
   /** 按 `?pet=` 定位宠物；缺参/未知宠物给出可直接返回的应答。 */
   readonly requirePet: (
     params: URLSearchParams,

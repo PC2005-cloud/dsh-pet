@@ -3130,6 +3130,58 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/anim-download:
+    post:
+      tags: [Assets]
+      operationId: downloadAnimations
+      summary: 补齐缺失的动画素材
+      description: |
+        检查包内默认配置引用的全部动画（当前 115 个）是否可用：每个名字先看用户目录
+        `main-animation/webm/<名字>.webm`，再看包内 `assets/webm/<名字>.webm`；
+        两者有其一即算已存在。全部存在时直接返回 `status: already-complete`，不访问网络。
+        **完整版安装包也走这条检查**：包内文件算已存在，不会因为用户目录为空而重复下载。
+
+        有缺失时才从 npm 官方 registry 下载同包名、同完整版本的整包 tarball；当前安装版本
+        去掉 `-no-anim` / `-no-anim.N` 后缀得到完整版本（完整版安装则用自身版本）。
+        整包先落在系统临时目录的 `dsh-pet-anim-*` 下，只解包内 `package/assets/webm/` 中
+        缺失的文件，写入遇到同名目标就跳过（不覆盖用户已有动画）；临时目录每次结束都删除。
+
+        本端点不带参数和请求体，不写 `/state`，成功回执直接返回 `status` 与 `written`。
+        同一时刻只跑一个下载任务，并发请求共享同一次结果；请求等待检查、下载、写入全部完成后
+        才返回，且不因单个客户端断开取消已开始的任务。
+      responses:
+        "200":
+          description: |
+            **成功** → `{ ok: true, status, written }`；
+            **业务失败** → `{ ok: false, reason, message }`（业务结论不用 4xx 表达）。
+
+            `reason` 取值：`download-failed`（npm 获取动画包失败/超时）、
+            `install-failed`（解压或写入失败，或补完后仍有动画缺失）、
+            `generate-error`（读取内置默认配置或本包版本失败）。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/AnimationDownloadResult"
+                  - $ref: "#/components/schemas/FailureResponse"
+              examples:
+                alreadyComplete:
+                  summary: 已齐全，不下载
+                  value: { ok: true, status: already-complete, written: 0 }
+                downloaded:
+                  summary: 补齐缺失文件
+                  value: { ok: true, status: downloaded, written: 12 }
+                failed:
+                  summary: 下载失败（仍为 200）
+                  value:
+                    {
+                      ok: false,
+                      reason: download-failed,
+                      message: 动画包下载失败,
+                    }
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   "/dsh-pet-7340/sound/{file}":
     get:
       tags: [Assets]
@@ -3859,6 +3911,25 @@ components:
           const: true
       description: 动作已完成。数据请从 `GET /state` 读取。
 
+    AnimationDownloadResult:
+      type: object
+      required: [ok, status, written]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        status:
+          type: string
+          enum: [already-complete, downloaded]
+          description: |
+            `already-complete` = 检查时用户目录或包内目录已齐全，本次不联网也不写入；
+            `downloaded` = 本次从 npm 下载并补齐了缺失文件。
+        written:
+          type: integer
+          minimum: 0
+          description: 本次新写入用户动画目录的文件数；已存在的同名文件跳过、不计入。
+      description: 缺失动画下载的成功回执；结果不写 `/state`。
+
     FocusSessionResponse:
       type: object
       required: [ok, sessionId, ts]
@@ -3990,13 +4061,18 @@ components:
             `unknown-owner`（这个 owner 没注册过）。宿主能力缺失是 `unsupported`。
             用户层配置损坏是 `user-config-unparsable`（带 `needConfirm`、`userFile`）。
 
+            缺失动画下载另有：`download-failed`（npm 获取动画包失败/超时）、
+            `install-failed`（解压或写入失败，或补完后仍有动画缺失）。
+
             协议失败的原因（`invalid-json` / `method-not-allowed` / `payload-too-large` /
             `internal-error`）同样出现在这个实体里，只是状态码不是 200。
           enum:
             [
               bad-request,
+              download-failed,
               provider-missing,
               generate-error,
+              install-failed,
               pet-required,
               unknown-pet,
               unknown-image,
