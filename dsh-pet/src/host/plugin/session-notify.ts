@@ -52,8 +52,8 @@ export function createSessionNotify(deps: SessionNotifyInput) {
   const lastTodoText = new Map<string, string | null>();
 
   /**
-   * 每会话最后一段回复文本：完成通知的正文靠它。排活动门定时器时取用即出队——活动门会把它延后
-   * 1.5s，但待确认期间文本不会再变；留到定时器里再删，遇到「判定还有活」提前返回就成了长期残留。
+   * 每会话最后一段回复文本：完成通知的正文靠它。排完成通知时取用即出队，改由待发通知持有到发送
+   * 或取消；不留在表里，避免跨回合串文本。
    */
   const lastReplyText = new Map<string, string>();
 
@@ -88,33 +88,78 @@ export function createSessionNotify(deps: SessionNotifyInput) {
     terminalTimers.set(sessionId, t);
   };
 
-  // 通知活动门（issue #114）：「对话完成」先挂起，到点确认这条会话确实没活了再弹
-  // （在跑的子代理 / 团队成员、后台任务、活跃提醒任一非空 → 丢弃这一帧）。
+  // 通知活动门（issue #114）：「对话完成」先挂起，到点确认这条会话确实没活了再弹。
+  // 还有活时不丢弃这一帧，保留待发内容；后台活动结束后由 job/settled 重查，新回合接管则取消。
   // 判据与延迟见 session-activity；不能同步查：turn/end 是在回合体的 finally 里追加的，
   // 同步那一刻该回合自己仍是 running，照「任一非空就不弹」写会把通知全吞掉。
   /** 每会话一个待查定时器（同会话连续收尾只保留最后一次：后到覆盖先到，与单槽帧同语义） */
   const notifyActivityTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** 每会话待发的完成通知：事件与正文在挂起时固定，活动门重查复用同一份。 */
+  const pendingCompletions = new Map<string, { event: unknown; replyText: string | undefined; generation: number }>();
+  /** 实例级单调代际：旧异步查询结果不会撞上后来的重查或新完成。 */
+  let notifyGenerationSeq = 0;
 
-  /** 排一个活动门定时器：到点确认空闲才推这一帧 */
-  const scheduleCompletionNotify = (sessionId: string, event: unknown): void => {
-    // 取用即出队：同一回合的 assistant/message 已经到齐，文本不会再变。
-    const replyText = lastReplyText.get(sessionId);
-    lastReplyText.delete(sessionId);
+  /** 清掉某会话的待查定时器，不动待发内容。 */
+  const clearCompletionNotifyTimer = (sessionId: string): void => {
     const prev = notifyActivityTimers.get(sessionId);
-    if (prev !== undefined) clearTimeout(prev);
+    if (prev === undefined) return;
+    clearTimeout(prev);
+    notifyActivityTimers.delete(sessionId);
+  };
+
+  /** 挂一帧完成通知并排活动门；还有活时保留待发内容，等 job/settled 重查。 */
+  const armCompletionNotify = (sessionId: string, event: unknown, replyText: string | undefined): void => {
+    clearCompletionNotifyTimer(sessionId);
+    notifyGenerationSeq += 1;
+    const generation = notifyGenerationSeq;
+    pendingCompletions.set(sessionId, { event, replyText, generation });
     notifyActivityTimers.set(
       sessionId,
       setTimeout(() => {
         notifyActivityTimers.delete(sessionId);
         void (async () => {
-          if (await hasRunningWork(ctx, sessionId)) return; // 还有活：等真正的收尾轮再弹
-          const frame = reduceNotifyFrame(event as Parameters<typeof reduceNotifyFrame>[0], replyText);
+          const current = pendingCompletions.get(sessionId);
+          if (current === undefined || current.generation !== generation) return;
+          if (await hasRunningWork(ctx, sessionId)) return; // 还有活：保留待发，等活动结束信号重查
+          const pending = pendingCompletions.get(sessionId);
+          if (pending === undefined || pending.generation !== generation) return;
+          pendingCompletions.delete(sessionId);
+          const frame = reduceNotifyFrame(pending.event as Parameters<typeof reduceNotifyFrame>[0], pending.replyText);
           // 这条延迟路径（活动门等 1.5s 确认没活了才推的「对话完成」）最常被点，同样要带会话 id
           if (frame) pushNotifyFrame(withSessionId(frame, sessionId));
         })();
       }, ACTIVITY_GATE_DELAY_MS),
     );
   };
+
+  /** 排一个完成通知：取走回复正文并挂起，由活动门确认后再弹。 */
+  const scheduleCompletionNotify = (sessionId: string, event: unknown): void => {
+    // 取用即出队：同一回合的 assistant/message 已经到齐；待发通知负责持有到发送或取消。
+    const replyText = lastReplyText.get(sessionId);
+    lastReplyText.delete(sessionId);
+    armCompletionNotify(sessionId, event, replyText);
+  };
+
+  /** 后台活动结束：有待发完成通知就重排一次活动门；没有则忽略。 */
+  const recheckCompletionNotify = (sessionId: string): void => {
+    const pending = pendingCompletions.get(sessionId);
+    if (pending === undefined) return;
+    armCompletionNotify(sessionId, pending.event, pending.replyText);
+  };
+
+  /** 新回合或会话收尾：取消待发完成通知与定时器。 */
+  const cancelCompletionNotify = (sessionId: string): void => {
+    clearCompletionNotifyTimer(sessionId);
+    pendingCompletions.delete(sessionId);
+  };
+
+  /** 卸载：清掉全部通知定时器与待发完成通知。 */
+  const clearCompletionNotify = (): void => {
+    for (const timer of notifyActivityTimers.values()) clearTimeout(timer);
+    notifyActivityTimers.clear();
+    pendingCompletions.clear();
+  };
+
   return {
     pushNotifyFrame,
     turnFlags,
@@ -124,8 +169,10 @@ export function createSessionNotify(deps: SessionNotifyInput) {
     toolsInFlight,
     cancelTerminalCleanup,
     scheduleTerminalCleanup,
-    notifyActivityTimers,
     scheduleCompletionNotify,
+    recheckCompletionNotify,
+    cancelCompletionNotify,
+    clearCompletionNotify,
   };
 }
 /** 会话通知的产出（供下游工厂按需 Pick）。 */

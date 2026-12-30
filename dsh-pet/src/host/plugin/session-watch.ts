@@ -32,7 +32,9 @@ export type SessionWatchInput = {
 } & Pick<SessionNotify, 'cancelTerminalCleanup'> &
   Pick<SessionNotify, 'lastTodoText'> &
   Pick<SessionNotify, 'lastReplyText'> &
-  Pick<SessionNotify, 'notifyActivityTimers'> &
+  Pick<SessionNotify, 'cancelCompletionNotify'> &
+  Pick<SessionNotify, 'clearCompletionNotify'> &
+  Pick<SessionNotify, 'recheckCompletionNotify'> &
   Pick<WorkStatusBridge, 'publishWorkStatus'> &
   Pick<SessionNotify, 'pushNotifyFrame'> &
   Pick<SessionNotify, 'scheduleCompletionNotify'> &
@@ -143,8 +145,10 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     cancelTerminalCleanup,
     lastTodoText,
     lastReplyText,
-    notifyActivityTimers,
+    cancelCompletionNotify,
+    clearCompletionNotify,
     publishWorkStatus,
+    recheckCompletionNotify,
     pushNotifyFrame,
     scheduleCompletionNotify,
     scheduleTerminalCleanup,
@@ -153,7 +157,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     turnFlags,
     workStatus,
   } = deps;
-  // 完成态延迟判定：与通知活动门共用判据与延迟。有活时不写完成态。
+  // 完成态延迟判定：与通知活动门共用判据与延迟。有活时保留待收尾，等活动结束信号重判。
   const settle = createCompletionSettle({
     hasRunningWork: (sessionId) => hasRunningWork(ctx, sessionId),
   });
@@ -191,9 +195,12 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         if (type === 'user/message' || type === 'turn/end') resetSession(sessionId);
         return;
       }
-      // 任何后续事件都让该会话上一次待判定的完成态作废（1.5s 窗口里状态已经变了）。
-      settle.invalidate(sessionId);
       const seq = Number((event as { seq?: unknown }).seq ?? 0);
+      if (type === 'job/settled') {
+        // 后台活动结束：若有回合已结束、等排空的完成判定，就重排一次，排空后照常成功收尾。
+        settle.recheck(sessionId);
+        return;
+      }
       if (type === 'todo/write') {
         // 任务详情文案只写该会话的条目（state/task 同源，不可能串会话）。会话没有活动条目
         // （已空闲/已清理）→ 不动：不会被展示，写进去只会成为一条幽灵文案。
@@ -219,12 +226,14 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
           turnFlags.set(sessionId, flags);
         }
         // 本轮首条用户消息：确认不是静默轮后才写 thinking，避免自动化轮闪现思考动画。
-        if (awaitingFirstUser.delete(sessionId) && workStatus.setState(sessionId, 'thinking', seq)) {
-          publishWorkStatus();
+        if (awaitingFirstUser.delete(sessionId)) {
+          settle.invalidate(sessionId);
+          if (workStatus.setState(sessionId, 'thinking', seq)) publishWorkStatus();
         }
         return;
       }
       if (type === 'turn/start') {
+        settle.invalidate(sessionId); // 新回合接管：上一回合待排空的收尾判定作废
         turnFlags.set(sessionId, { goalRound: false, closing: null }); // 新一轮：清 turn 级标志
         // 不在 turn/start 写 thinking：此刻还不知道本轮是否由定时任务投递开启，写了会在静默轮里
         // 先闪一下思考动画再被回撤。等本轮首条用户消息到了、确认不是静默轮再写。
@@ -276,6 +285,8 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         });
         return;
       }
+      // 进入这里的都是会把会话带入新工作态或错误终态的事件；旧回合的待收尾判定不再适用。
+      settle.invalidate(sessionId);
       // 工具详情（「修改 index.ts」这类具体描述）：比通用档位文案有用得多，workStatusEnabled
       // 的宠物直接把它当气泡文本。
       // 必须在 setState 之后写：setTask 要求会话条目已存在，而条目正是 setState 建出来的——
@@ -324,24 +335,33 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         if (!shouldNotifySession(session)) return;
         // 自动化轮完全静默：完成、失败、等待一律不推帧。
         if (notifySilentRounds.observe(sessionIdOf(session), event)) return;
+        const notifySessionId = sessionIdOf(session);
+        if (event?.type === 'turn/start') cancelCompletionNotify(notifySessionId);
+        if (event?.type === 'job/settled') {
+          recheckCompletionNotify(notifySessionId);
+          return;
+        }
         // 回复正文来源：只记最近一段 assistant 文本，供完成通知的正文使用。取不到就不记，
         // 下游回落空正文（宁可少一行字，也不能让通知整体失效）。
         if (event?.type === 'assistant/message') {
           const text = lastAssistantText(event as { type?: string; data?: Record<string, unknown> });
-          if (text) lastReplyText.set(sessionIdOf(session), text);
+          if (text) lastReplyText.set(notifySessionId, text);
         }
         // 活动门（issue #114）：「对话完成」延迟确认这条会话确实没活了再弹——团队会话里 Lead 的
         // 这一轮结束 ≠ 团队收工，成员还在跑时弹「对话完成」是误报。生成失败/输出截断、权限申请、
         // 用户选择不过这道门，直接放行（理由见 notify-events.ts 的 isCompletionTurnEnd）。
         if (isCompletionTurnEnd(event)) {
-          scheduleCompletionNotify(sessionIdOf(session), event);
+          scheduleCompletionNotify(notifySessionId, event);
           return;
         }
         // 非完成收尾（出错 / 输出截断 / 中止）用不到这段正文，一并清掉，免得留到下一次完成。
-        if (event?.type === 'turn/end') lastReplyText.delete(sessionIdOf(session));
+        if (event?.type === 'turn/end') {
+          cancelCompletionNotify(notifySessionId);
+          lastReplyText.delete(notifySessionId);
+        }
         const frame = reduceNotifyFrame(event as Parameters<typeof reduceNotifyFrame>[0]);
         // 帧带上「这条通知是哪条会话发出的」：点击时网页据此跳到那条会话（见 withSessionId）
-        if (frame) pushNotifyFrame(withSessionId(frame, sessionIdOf(session)));
+        if (frame) pushNotifyFrame(withSessionId(frame, notifySessionId));
       },
     );
     // agent/error（agent-loop dispatch.emit）：无回合位置的生成失败；0.1.5 新增，
@@ -356,8 +376,7 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     );
     return () => {
       // 卸载时清掉待查的定时器：否则插件已卸载，到点还去写一次 S
-      for (const t of notifyActivityTimers.values()) clearTimeout(t);
-      notifyActivityTimers.clear();
+      clearCompletionNotify();
       sessionDispose();
       errorDispose();
     };

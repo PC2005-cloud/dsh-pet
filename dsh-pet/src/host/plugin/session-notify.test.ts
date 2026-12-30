@@ -1,8 +1,8 @@
 /**
- * 完成通知正文来源（src/host/plugin/session-notify.ts）的契约测试。
+ * 完成通知（src/host/plugin/session-notify.ts）的契约测试。
  *
- * 钉住两件事：回复正文跟着完成帧走；缓存「排定时器即出队」——活动门判定还有活的那一支
- * 会提前 return，若把删除放在定时器里，这里就会留下一条永不清理的会话文本。
+ * 钉住：回复正文跟着完成帧走且排定时器时出队；活动门判定还有活时保留待发内容，
+ * 后台活动结束后 recheck 补发；新回合或取消后不再补发。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,16 +48,80 @@ describe('scheduleCompletionNotify —— 回复正文的生命周期', () => {
     assert.equal(data.text, '改完了');
   });
 
-  test('活动门判定还有活：不推帧，但缓存同样不残留', async (t) => {
+  test('活动门判定还有活：保留待发通知，活动结束后 recheck 补发', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    const { notify, frames } = make(async () => [{ kind: 'job' }]);
+    let activity: unknown[] = [{ kind: 'job' }];
+    const { notify, frames } = make(async () => activity);
     notify.lastReplyText.set('s2', '这一轮先不用');
     notify.scheduleCompletionNotify('s2', COMPLETED);
     t.mock.timers.tick(1500);
     await settle();
 
     assert.equal(frames.length, 0, '还有活在跑时不弹完成通知');
-    assert.equal(notify.lastReplyText.size, 0, '提前返回的那一支也不能留下残留');
+    assert.equal(notify.lastReplyText.size, 0, 'lastReplyText 已出队，不能残留');
+
+    activity = [];
+    notify.recheckCompletionNotify('s2');
+    t.mock.timers.tick(1500);
+    await settle();
+
+    assert.equal(frames.length, 1, '排空后补发原来那一帧');
+    const data = (frames[0] as { event: { data: { text?: string } } }).event.data;
+    assert.equal(data.text, '这一轮先不用', '重查仍带原回复正文');
+  });
+
+  test('recheck 仍忙：继续保留，下一次排空后只补发一次', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let activity: unknown[] = [{ kind: 'job' }];
+    const { notify, frames } = make(async () => activity);
+    notify.lastReplyText.set('s2', '重试');
+    notify.scheduleCompletionNotify('s2', COMPLETED);
+    t.mock.timers.tick(1500);
+    await settle();
+
+    notify.recheckCompletionNotify('s2');
+    t.mock.timers.tick(1500);
+    await settle();
+    assert.equal(frames.length, 0, '仍有活动时继续等待');
+
+    activity = [];
+    notify.recheckCompletionNotify('s2');
+    t.mock.timers.tick(1500);
+    await settle();
+    assert.equal(frames.length, 1, '最后一次排空后补发一次');
+
+    notify.recheckCompletionNotify('s2');
+    t.mock.timers.tick(1500);
+    await settle();
+    assert.equal(frames.length, 1, '待发通知发完即清，不会重复弹');
+  });
+
+  test('没有待发完成通知时 recheck 不生效', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { notify, frames } = make();
+    notify.recheckCompletionNotify('s4');
+    t.mock.timers.tick(1500);
+    await settle();
+
+    assert.equal(frames.length, 0);
+  });
+
+  test('取消待发完成通知：recheck 不再补发', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let activity: unknown[] = [{ kind: 'job' }];
+    const { notify, frames } = make(async () => activity);
+    notify.scheduleCompletionNotify('s5', COMPLETED);
+    t.mock.timers.tick(1500);
+    await settle();
+    assert.equal(frames.length, 0);
+
+    notify.cancelCompletionNotify('s5');
+    activity = [];
+    notify.recheckCompletionNotify('s5');
+    t.mock.timers.tick(1500);
+    await settle();
+
+    assert.equal(frames.length, 0, '取消后不应补发');
   });
 
   test('没有正文：照常推帧，只是不带 text', async (t) => {

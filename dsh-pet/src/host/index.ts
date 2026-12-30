@@ -94,7 +94,9 @@ export function apply(ctx: any): void {
     toolsInFlight,
     cancelTerminalCleanup,
     scheduleTerminalCleanup,
-    notifyActivityTimers,
+    cancelCompletionNotify,
+    clearCompletionNotify,
+    recheckCompletionNotify,
     scheduleCompletionNotify,
   } = sessionNotify;
   // 天气城市覆盖：配置里写了就按它查，不再由 IP 归属地库决定。
@@ -246,7 +248,9 @@ export function apply(ctx: any): void {
     cancelTerminalCleanup,
     lastTodoText,
     lastReplyText,
-    notifyActivityTimers,
+    cancelCompletionNotify,
+    clearCompletionNotify,
+    recheckCompletionNotify,
     publishWorkStatus,
     pushNotifyFrame,
     scheduleCompletionNotify,

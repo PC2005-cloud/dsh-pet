@@ -55,7 +55,7 @@ class FakeRes extends Writable {
 }
 
 /** 起一个全新的插件实例（每个用例一份，用例之间零串扰） */
-function setup(): Harness {
+function setup(activity: unknown[] = []): Harness {
   let handler: ((req: unknown, res: unknown) => Promise<void>) | undefined;
   const listeners: Listener[] = [];
   const disposers: Array<() => void> = [];
@@ -77,6 +77,7 @@ function setup(): Harness {
       return noop;
     },
     webServer: { register: (spec: { handler: typeof handler }) => ((handler = spec.handler), noop) },
+    waterfall: async () => activity,
     commands: { register: () => noop },
     logger: { warn: () => {}, info: () => {}, debug: () => {}, error: () => {} },
     agentDefaultModel: { currentSelection: () => undefined },
@@ -423,5 +424,33 @@ describe('任务文案生命周期 —— 多会话不串文案', () => {
     const snap = await h.snapshot();
     assert.equal(snap.state, 'working');
     assert.equal(snap.task, 'M1 的任务');
+  });
+});
+
+describe('后台活动排空', () => {
+  test('回合结束时有后台任务：任务结束并排空后，/state 正常走 success 再清理', async (t) => {
+    const activity: unknown[] = [{ kind: 'job' }];
+    const h = setup(activity);
+    t.after(h.dispose);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+
+    h.emit('j1', TURN_START(1));
+    h.emit('j1', TOOL_CALL(2));
+    h.emit('j1', TURN_END(3, 'completed'));
+    t.mock.timers.tick(1500);
+    await settleAsync();
+    assert.equal((await h.snapshot()).state, 'working', '有后台任务时不写 success');
+
+    activity.length = 0;
+    h.emit('j1', { type: 'job/settled', seq: 4, data: {} });
+    t.mock.timers.tick(1500);
+    await settleAsync();
+    assert.equal((await h.snapshot()).state, 'success', '排空后补写成功态');
+    t.mock.timers.tick(5000);
+    await settleAsync();
+    const snap = await h.snapshot();
+
+    assert.equal(snap.state, null, '终态展示 5 秒后清掉');
+    assert.equal(snap.task, null);
   });
 });
