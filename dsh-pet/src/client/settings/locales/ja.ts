@@ -316,4 +316,13 @@ export const ja: Record<Key, string> = {
   'motion.move': '移動',
   'motion.action': 'ランダムアクション',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
+  animationDownloadTitle: 'アニメーション素材',
+  animationDownloadHint: '不足しているアニメーションを補います。すべて揃っていればダウンロードしません。',
+  animationDownloadStorage:
+    'アニメーションはユーザーのアニメーションフォルダー main-animation/webm/ に保存され、同名ファイルは上書きされません。npm パッケージはシステムの一時フォルダー dsh-pet-anim-* にダウンロードされ、完了後に削除されます。',
+  animationDownloadButton: '不足分をダウンロード',
+  animationDownloading: 'ダウンロード中…',
+  animationDownloadAlreadyComplete: 'アニメーションは揃っています',
+  animationDownloadDone: '{n} 個のアニメーションを補いました',
+  animationDownloadFailed: 'ダウンロードに失敗しました。しばらくしてから再試行してください。',
 };

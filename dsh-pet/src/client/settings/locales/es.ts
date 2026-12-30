@@ -328,4 +328,13 @@ export const es: Record<Key, string> = {
   'motion.move': 'Movimiento',
   'motion.action': 'Acción aleatoria',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
+  animationDownloadTitle: 'Recursos de animación',
+  animationDownloadHint: 'Completa las animaciones que falten; si ya están todas, no se descarga nada.',
+  animationDownloadStorage:
+    'Las animaciones se guardan en la carpeta de usuario main-animation/webm/; no se sobrescriben los archivos existentes. El paquete npm se descarga en una carpeta temporal del sistema dsh-pet-anim-* y se elimina al terminar.',
+  animationDownloadButton: 'Descargar animaciones faltantes',
+  animationDownloading: 'Descargando…',
+  animationDownloadAlreadyComplete: 'Todas las animaciones ya están disponibles',
+  animationDownloadDone: 'Se han restaurado {n} animaciones',
+  animationDownloadFailed: 'No se pudo descargar. Inténtalo de nuevo más tarde.',
 };

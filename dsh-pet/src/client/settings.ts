@@ -15,6 +15,7 @@ import type { FunctionComponent } from 'react';
 import { requestNotificationPermission } from './notify.ts';
 import { injectSettingsCss } from './settings/css.ts';
 import { type Feedback, makeActions } from './settings/actions.ts';
+import { makeAnimationDownloadCard } from './settings/animation-download-card.ts';
 import { petBridge } from './settings/bridge.ts';
 import { type MergedConfig, readConfigEntries, readMainConfig, type SaveFields } from './settings/config/index.ts';
 import { type DialogState, makeDialog } from './settings/dialog.ts';
@@ -100,6 +101,7 @@ export function makePetConfigSection(
   const ShortcutsCard = makeShortcutsCard(rt, ctx);
   const MobileCard = makeMobileCard(rt);
   const Actions = makeActions(rt);
+  const AnimationDownloadCard = makeAnimationDownloadCard(rt);
   const { ConfigMetaCard, StorageCard } = makePathsCards(rt);
   const SettingsDialog = makeDialog(rt);
   const LoadStatus = makeLoadStatus({ h, t });
@@ -789,6 +791,9 @@ export function makePetConfigSection(
           onSync: write.requestSync,
           onTestNotification: testNotification,
         }),
+
+        // 独立动作卡：直接补齐动画素材，不随「保存」提交。
+        h(AnimationDownloadCard, {}),
 
         // 保存按钮以下是参考类卡片：只读说明，改不改都不用点保存。
         h(ShortcutsCard, {}),

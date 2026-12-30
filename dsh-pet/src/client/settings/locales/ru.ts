@@ -317,4 +317,13 @@ export const ru: Record<Key, string> = {
   'motion.move': 'Движение',
   'motion.action': 'Случайное действие',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
+  animationDownloadTitle: 'Ресурсы анимации',
+  animationDownloadHint: 'Дополняет недостающие анимации; если всё на месте, загрузка не запускается.',
+  animationDownloadStorage:
+    'Анимации сохраняются в пользовательской папке main-animation/webm/; существующие файлы не перезаписываются. npm-пакет загружается во временную системную папку dsh-pet-anim-* и затем удаляется.',
+  animationDownloadButton: 'Загрузить недостающие анимации',
+  animationDownloading: 'Загрузка…',
+  animationDownloadAlreadyComplete: 'Все анимации уже на месте',
+  animationDownloadDone: 'Добавлено анимаций: {n}',
+  animationDownloadFailed: 'Не удалось загрузить. Попробуйте позже.',
 };

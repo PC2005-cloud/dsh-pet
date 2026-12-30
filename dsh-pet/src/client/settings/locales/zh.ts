@@ -297,6 +297,15 @@ export const zh = {
   'motion.move': '移动',
   'motion.action': '随机动作',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
+  animationDownloadTitle: '动画素材',
+  animationDownloadHint: '补齐缺失的动画；已齐全时不下载。',
+  animationDownloadStorage:
+    '动画保存在用户动画目录 main-animation/webm/，已有同名文件不覆盖；npm 整包临时放在系统临时目录 dsh-pet-anim-*，完成后自动删除。',
+  animationDownloadButton: '下载缺失动画',
+  animationDownloading: '下载中…',
+  animationDownloadAlreadyComplete: '动画已齐全，无需下载',
+  animationDownloadDone: '已补齐 {n} 个动画',
+  animationDownloadFailed: '下载失败，请稍后重试',
 };
 
 /** 文案键；zh 的键集即全集。 */
