@@ -78,16 +78,27 @@ npm run test:scripts
 
 ## 第四步：发布 npm
 
-在仓库根执行：
+两次发布都在仓库根执行，都只通过 `publish.mjs`，不要直接 `npm publish` 或手工改 dist-tag。
+
+### 完整版（latest）
 
 ```bash
 node dsh-pet/scripts/publish.mjs
 ```
 
-脚本会自己核对 npmjs 登录、检查该版本是否已被占用、跑一遍 `prepack`（build + typecheck/lint/cycles/runtime/format + prepack-check + openapi），最后上传。
+脚本会自己核对 npmjs 登录、检查该版本是否已被占用、跑一遍 `prepack`（build + typecheck/lint/cycles/runtime/format + prepack-check + openapi），最后上传。输出 `+ dsh-pet@x.y.z` 就是发布成功。
 
-- 输出 `+ dsh-pet@x.y.z` 就是发布成功。
-- npm 有处理延时：刚发完 `npm view` 可能 404、`latest` 还是上一版，这属于正常，**不要重发，也不要反复轮询纠结**。显示成功就可以往下走。
+### 无动画版（no-anim）
+
+```bash
+node dsh-pet/scripts/publish.mjs --no-anim
+```
+
+- 新版本发版时先发完整版、再发无动画版；无动画版只剔除 `assets/webm`，下载动画时依赖同版本的完整包已在 npm。
+- 不改 `package.json.version`：脚本自动派生 `<版本>-no-anim`；同一主版本已发布过时顺延 `<版本>-no-anim.1`、`.2`，发布到 `no-anim` 标签，`latest` 始终是完整版。
+- 输出 `+ dsh-pet@x.y.z-no-anim` 就是发布成功；带序号时以实际输出的版本号为准。
+- 只补发无动画版时，确认对应完整版本已在 npm；这只补无动画包，不会更新完整版。
+- npm 有处理延时：刚发完 `npm view` 可能 404，`latest` 或 `no-anim` 标签和版本可能要等几分钟才出现；这属于正常，**不要重发，也不要反复轮询纠结**。显示成功就可以往下走。
 
 ## 第五步：推送
 
@@ -109,6 +120,7 @@ gh release create v{版本} \
 ```
 
 - tag 名必须正好是 `v{package.json 的 version}`，否则流水线的一致性校验会失败。
+- 无动画版不单独建 Git tag 或 GitHub Release：GitHub 上仍只有完整版的 `v{版本}`，无动画版只对应 npm 的 `no-anim` 标签。
 - **发完就删掉 `RELEASE-v{版本}.md`**：它只是投递载体，不提交、不留档。正文已经存在 Release 上，仓库里再留一份就是第二份真相，还会让 `git status` 一直是脏的。
 - **流水线不用管**：推 tag 会自动触发，它自己构建各平台的独立包并挂到已存在的 Release 上，不创建 Release 也不改正文。不要手动重跑、不要盯着进度、不要纠结附件什么时候出现。
 
