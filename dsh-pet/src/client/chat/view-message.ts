@@ -4,7 +4,8 @@
  * 纯映射，不做取数与状态；时间的位置是唯一的约定：贴着这一轮最后一条消息。
  * @module dsh-pet/src/client/chat/view-message
  */
-import { attachmentUrl, avatarUrl, memeUrl, type ChatMessageView } from './api.ts';
+import { attachmentUrl, avatarUrl, glanceShotUrl, memeUrl, type ChatEvent, type ChatMessageView } from './api.ts';
+import type { Key } from './locales/index.ts';
 import type { ChatPanelRuntime } from './runtime.ts';
 import { formatStamp } from './stamp.ts';
 import { tipAttrs } from './tooltip.ts';
@@ -158,6 +159,8 @@ export interface MessageNodeInput {
   readonly assetRoot: string;
   /** 头像地址的破缓存版本号。 */
   readonly avatarVersion: number;
+  /** 显式指定的图片地址（看屏幕截图这类不走附件/表情包的图）；给了就优先生效。 */
+  readonly imageUrl?: string;
   /** 点开大图；由轮节点传入，本模块不碰面板状态。 */
   readonly onOpenImage: (url: string) => void;
 }
@@ -168,7 +171,9 @@ export interface MessageNodeInput {
 export function messageNode(h: ChatPanelRuntime['h'], t: ChatPanelRuntime['t'], input: MessageNodeInput): unknown {
   const { message, isMe, assetRoot, avatarVersion, onOpenImage } = input;
   const image =
-    message.image !== undefined
+    input.imageUrl !== undefined
+      ? input.imageUrl
+      : message.image !== undefined
       ? attachmentUrl(message.image)
       : message.meme !== undefined
         ? memeUrl(message.meme, assetRoot)
@@ -268,6 +273,58 @@ export function roundNode(
                 ],
               })
             : null,
+        ],
+      }),
+    ],
+  });
+}
+
+/** 冒泡消息种类 → 文案键；未知种类原样显示 kind（不吞掉新版本宿主发来的种类）。 */
+const EVENT_KIND_KEYS: Readonly<Record<string, Key>> = {
+  whisper: 'historyKindWhisper',
+  'whisper-manual': 'historyKindWhisper',
+  'glance-auto': 'historyKindGlanceAuto',
+  'glance-manual': 'historyKindGlanceManual',
+  broadcast: 'historyKindBroadcast',
+  todo: 'historyKindTodo',
+};
+
+/**
+ * 一条「冒泡」消息（碎碎念 / 看屏幕 / 投喂 / 待办提醒）。
+ *
+ * 复用聊天回复的头像 + 气泡节点，气泡下面一行是种类标签与时间；不参与多选、也不带点播。
+ * @param rt - 注入的 react 能力。
+ * @param state - 当前状态（只读素材根、头像版本与图片预览动作）。
+ * @param event - 来自 `messages.jsonl` 的冒泡消息。
+ * @returns 列表里的一个节点。
+ */
+export function eventNode(rt: ChatPanelRuntime, state: ChatPanelState, event: ChatEvent): unknown {
+  const { h, t } = rt;
+  const kindKey = EVENT_KIND_KEYS[event.kind];
+  const kindLabel = kindKey === undefined ? event.kind : t(kindKey);
+  return h('div', {
+    key: 'event:' + String(event.ts) + ':' + event.kind,
+    className: 'pet-chat-event',
+    'data-kind': event.kind,
+    children: [
+      messageNode(h, t, {
+        message: {
+          role: 'assistant',
+          text: event.text,
+          ts: event.ts,
+          ...(event.image === undefined ? {} : { meme: event.image }),
+        },
+        isMe: false,
+        assetRoot: state.assetRoot,
+        avatarVersion: state.avatarVersion,
+        onOpenImage: state.showImage,
+        ...(event.shot === undefined ? {} : { imageUrl: glanceShotUrl(event.shot) }),
+      }),
+      h('div', {
+        className: 'pet-chat-time is-pet pet-chat-event-meta',
+        children: [
+          h('span', { className: 'pet-chat-event-kind', children: kindLabel }),
+          formatStamp(event.ts, Date.now(), t),
         ],
       }),
     ],

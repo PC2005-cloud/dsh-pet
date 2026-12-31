@@ -9,6 +9,7 @@ import { speakText } from '../../shared/voice.ts';
 import { createCompositionWatch, decideEnter } from '../../shared/chat/enter.ts';
 import type { CompositionWatch } from '../../shared/chat/enter.ts';
 import {
+  fetchEvents,
   fetchHistory,
   groupRounds,
   memoryBoundaryIndex,
@@ -29,6 +30,7 @@ const INITIAL: PanelData = {
   pets: [],
   petId: '',
   messages: [],
+  events: [],
   draft: '',
   attachment: undefined,
   busy: false,
@@ -75,7 +77,9 @@ export function createPetChatState(rt: ChatPanelRuntime): () => ChatPanelState {
     const reload = async (petId: string): Promise<void> => {
       if (petId === '') return;
       try {
-        patch({ messages: await fetchHistory(petId) });
+        // 冒泡消息读失败只退化成空列表，不拖垮聊天记录。
+        const [messages, events] = await Promise.all([fetchHistory(petId), fetchEvents(petId).catch(() => [])]);
+        patch({ messages, events });
       } catch (error) {
         fail(error);
       }
@@ -130,6 +134,7 @@ export function createPetChatState(rt: ChatPanelRuntime): () => ChatPanelState {
         patch({
           petId,
           messages: [],
+          events: [],
           selected: [],
           selecting: false,
           pending: null,

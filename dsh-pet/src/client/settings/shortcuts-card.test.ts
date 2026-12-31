@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import type { jsx } from 'react/jsx-runtime';
 
 import { HEAR_HOTKEY_HINT } from '../../shared/chat/hear-hold.ts';
-import { CAPTURE_HOTKEY_HINT, CHAT_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
+import { CHAT_HOTKEY_HINT, GLANCE_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
 import { PICK_POSITION_HOTKEY_HINT } from '../../shared/pick-position-hotkey.ts';
 import { SLEEP_HOTKEY_HINT } from '../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT } from '../../shared/todo/hotkey.ts';
@@ -116,7 +116,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
     const text = texts(render(REBOUND)).join('\n');
     assert.ok(text.includes(CHAT_HOTKEY_HINT), '打开对话');
     assert.ok(text.includes(HEAR_HOTKEY_HINT), '按住说话');
-    assert.ok(text.includes(CAPTURE_HOTKEY_HINT), '截图');
+    assert.ok(text.includes(GLANCE_HOTKEY_HINT), '看屏幕');
     assert.ok(text.includes(TODO_HOTKEY_HINT), '待办');
     assert.ok(text.includes(SLEEP_HOTKEY_HINT), '睡觉');
     assert.ok(text.includes(PICK_POSITION_HOTKEY_HINT), '指定位置');
@@ -133,6 +133,7 @@ describe('ShortcutsCard —— 快捷键卡', () => {
       'shortcutRowHold',
       'shortcutRowHear',
       'shortcutRowCapture',
+      'shortcutRowGlance',
       'shortcutRowPaste',
       'shortcutRowTodo',
       'shortcutRowSleep',

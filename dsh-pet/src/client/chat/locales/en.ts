@@ -54,4 +54,9 @@ export const en: Record<Key, string> = {
   stampYesterday: 'Yesterday',
   stampMonthDay: '{month}/{day}',
   stampFullDate: '{month}/{day}/{year}',
+  historyKindWhisper: 'Whisper',
+  historyKindGlanceAuto: 'Screen peek · auto',
+  historyKindGlanceManual: 'Screen peek · manual',
+  historyKindBroadcast: 'Broadcast',
+  historyKindTodo: 'Todo reminder',
 };

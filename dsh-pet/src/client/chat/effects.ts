@@ -63,13 +63,15 @@ export function createChatEffects(rt: ChatPanelRuntime): (input: ChatEffectsInpu
     useEffect(() => {
       const el = listRef.current;
       if (el === null) return;
-      const newest = data.messages[data.messages.length - 1]?.ts ?? 0;
+      const lastMessage = data.messages[data.messages.length - 1]?.ts ?? 0;
+      const lastEvent = data.events[data.events.length - 1]?.ts ?? 0;
+      const newest = Math.max(lastMessage, lastEvent);
       if (newest === newestTs.current) return;
       newestTs.current = newest;
       el.scrollTop = el.scrollHeight;
       // 只看消息列表本身，其余句柄是稳定引用
       // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖见上一行
-    }, [data.messages]);
+    }, [data.messages, data.events]);
 
     // 输入框随内容长高：先归零再加回 scrollHeight，否则删字时高度不会缩回去
     useEffect(() => {

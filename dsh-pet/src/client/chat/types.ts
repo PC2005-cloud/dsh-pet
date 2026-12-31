@@ -6,13 +6,15 @@
  */
 import type { EncodedImage } from '../../shared/chat/encode.ts';
 import type { Pet } from '../../shared/types.ts';
-import type { ChatMessageView, ChatRound, OrphanHistory } from './api.ts';
+import type { ChatEvent, ChatMessageView, ChatRound, OrphanHistory } from './api.ts';
 
 /** 面板的全部可渲染字段；一次性替换，避免多个 useState 各提交一半。 */
 export interface PanelData {
   readonly pets: Pet[];
   readonly petId: string;
   readonly messages: ChatMessageView[];
+  /** 宠物主动冒泡的消息（碎碎念 / 看屏幕 / 投喂 / 待办提醒），来自 messages.jsonl，按时间升序。 */
+  readonly events: readonly ChatEvent[];
   readonly draft: string;
   /** 待发送的图；undefined = 这一条是纯文字。 */
   readonly attachment: EncodedImage | undefined;

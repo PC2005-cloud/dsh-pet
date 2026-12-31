@@ -12,7 +12,10 @@ import {
   attachmentUrl,
   clearHistory,
   deleteRounds,
+  EVENTS_LIMIT,
   fetchChatConfig,
+  fetchEvents,
+  glanceShotUrl,
   groupRounds,
   memeUrl,
   memoryBoundaryIndex,
@@ -332,5 +335,60 @@ describe('personaText —— 面板显示哪一份人设', () => {
   test('非字符串的脏值 → 按没写处理，不把对象显示给用户', () => {
     assert.equal(personaText({ text: '对象' }, '条目人设'), '条目人设');
     assert.equal(personaText(undefined, 42), '');
+  });
+});
+
+describe('fetchEvents —— 冒泡消息（/history?events=1）', () => {
+  test('请求 events=1 + pet + limit；整形并丢弃坏条目', async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          messages: [
+            { ts: 10, kind: 'glance-auto', text: '你在看什么', shot: '2026-12-31_231049_auto.jpg' },
+            { ts: 15, kind: 'glance-manual', text: '空截图名', shot: '' },
+            { ts: 20, kind: 'whisper', text: '碎碎念', image: '表情', petId: 'main', action: 'x' },
+            { ts: 'bad', kind: 'whisper', text: '坏时间' },
+            { ts: 30, kind: '', text: '坏种类' },
+            { ts: 40, kind: 'todo', text: '' },
+            { ts: 50, kind: 'whisper', text: '空的配图', image: '' },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    const events = await fetchEvents('main', fetchImpl);
+    assert.equal(
+      calls[0],
+      '/dsh-pet-7340/history?events=1&pet=main&limit=' + String(EVENTS_LIMIT),
+    );
+    assert.deepEqual(events, [
+      { ts: 10, kind: 'glance-auto', text: '你在看什么', shot: '2026-12-31_231049_auto.jpg' },
+      { ts: 15, kind: 'glance-manual', text: '空截图名' },
+      { ts: 20, kind: 'whisper', text: '碎碎念', image: '表情' },
+      { ts: 50, kind: 'whisper', text: '空的配图' },
+    ]);
+  });
+
+  test('HTTP 失败或响应形状不对时抛错', async () => {
+    await assert.rejects(() => fetchEvents('main', (async () => new Response('{}', { status: 500 })) as typeof fetch));
+    await assert.rejects(
+      () => fetchEvents('main', (async () => new Response(JSON.stringify({ ok: false, messages: [] }))) as typeof fetch),
+    );
+    await assert.rejects(
+      () => fetchEvents('main', (async () => new Response(JSON.stringify({ ok: true }))) as typeof fetch),
+    );
+  });
+});
+
+describe('glanceShotUrl —— 看屏幕截图的取图地址', () => {
+  test('归档文件名编码进查询串', () => {
+    assert.equal(
+      glanceShotUrl('2026-12-31_231049_auto.jpg'),
+      '/dsh-pet-7340/glance-shot?name=2026-12-31_231049_auto.jpg',
+    );
+    assert.equal(glanceShotUrl('a b+中文.jpg'), '/dsh-pet-7340/glance-shot?name=a%20b%2B%E4%B8%AD%E6%96%87.jpg');
   });
 });

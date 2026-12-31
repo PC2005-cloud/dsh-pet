@@ -250,6 +250,7 @@ export function makeFactory(): (require: (mod: string) => any) => any {
           return () => {};
         }
       }, 'dsh-pet: sidebar chat tab');
+
     }
 
     module.exports = { apply, inject, name };

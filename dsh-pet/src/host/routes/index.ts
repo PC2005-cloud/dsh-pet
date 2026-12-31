@@ -18,12 +18,15 @@ import { handleConfigRoutes } from './config/index.ts';
 import { handleDesktopRoutes } from './desktop.ts';
 import { handleEnvironmentRoutes } from './environment.ts';
 import { handleFocusBrowserRoutes } from './focus-browser.ts';
+import { handleGlanceRoutes } from './glance.ts';
+import { handleHistoryRoutes } from './history.ts';
 import { handleInteractionRoutes } from './interaction.ts';
 import { handleMenuRoutes } from './menu.ts';
 import { handleMemoryRoutes } from './memory.ts';
 import { handleMotionRoutes } from './motion.ts';
 import { handlePlaybackRoutes } from './playback.ts';
 import { handleRevealRoutes } from './reveal.ts';
+import { handleScreenWatchRoutes } from './screen-watch.ts';
 import { handleSessionRoutes } from './session.ts';
 import { handleStateRoutes } from './state.ts';
 import { handleSleepRoutes } from './sleep.ts';
@@ -36,6 +39,7 @@ import type { PetRouteDeps, RouteHandler } from './types.ts';
 /** 处理器顺序：越靠前越先匹配；素材兜底必须在末尾。 */
 const HANDLERS: readonly RouteHandler[] = [
   handleConfigRoutes,
+  handleScreenWatchRoutes,
   handleDesktopRoutes,
   handleRevealRoutes,
   handleFocusBrowserRoutes,
@@ -46,6 +50,8 @@ const HANDLERS: readonly RouteHandler[] = [
   handleAnimDownloadRoutes,
   handleBalanceRoutes,
   handleEnvironmentRoutes,
+  handleGlanceRoutes,
+  handleHistoryRoutes,
   handleInteractionRoutes,
   handleMotionRoutes,
   handlePlaybackRoutes,

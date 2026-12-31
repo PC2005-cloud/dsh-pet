@@ -52,6 +52,11 @@ export const zh = {
   stampYesterday: '昨天',
   stampMonthDay: '{month}月{day}日',
   stampFullDate: '{year}年{month}月{day}日',
+  historyKindWhisper: '碎碎念',
+  historyKindGlanceAuto: '看屏幕·自动',
+  historyKindGlanceManual: '看屏幕·手动',
+  historyKindBroadcast: '投喂',
+  historyKindTodo: '待办提醒',
 };
 
 export type Key = keyof typeof zh;

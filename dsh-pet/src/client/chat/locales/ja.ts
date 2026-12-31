@@ -54,4 +54,9 @@ export const ja: Record<Key, string> = {
   stampYesterday: '昨日',
   stampMonthDay: '{month}月{day}日',
   stampFullDate: '{year}年{month}月{day}日',
+  historyKindWhisper: 'ひとりごと',
+  historyKindGlanceAuto: '画面覗き見・自動',
+  historyKindGlanceManual: '画面覗き見・手動',
+  historyKindBroadcast: '第三者メッセージ',
+  historyKindTodo: 'ToDoリマインド',
 };

@@ -145,7 +145,7 @@ test('桌面悬停按 G 启动指定位置选点，指针不在宠物上时不�
     S: {
       displayOfHotkey: () => undefined,
       isChatHotkey: () => false,
-      isCaptureHotkey: () => false,
+      isGlanceHotkey: () => false,
       isTodoHotkey: () => false,
       isNoteHotkey: () => false,
       isPickPositionHotkey: (e: { key: string }) => e.key.toLowerCase() === 'g',

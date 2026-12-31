@@ -46,6 +46,7 @@ import { makePetTabs } from './settings/pet-tabs.ts';
 import { createWriteFlow } from './settings/config/index.ts';
 import { createDefaults } from './settings/defaults.ts';
 import { makePhysicsCard } from './settings/physics-card.ts';
+import { makeScreenWatchCard } from './settings/screen-watch-card.ts';
 import { makeShortcutsCard } from './settings/shortcuts-card.ts';
 import { attachTipLayer } from './settings/tip-layer.ts';
 import type { ShortcutHost } from './app-shortcut.ts';
@@ -89,6 +90,7 @@ export function makePetConfigSection(
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
+  const ScreenWatchCard = makeScreenWatchCard(rt);
   const MenuCard = makeMenuCard(rt);
   const EnvironmentCard = makeEnvironmentCard(rt);
   const MemoryCard = makeMemoryCard(rt);
@@ -692,6 +694,8 @@ export function makePetConfigSection(
           defaults: defaultsGlobal,
           onReset: resetGlobal,
         }),
+        // 窥屏模式：独立读写 screen-watch.json，切换即生效（不随底部「保存」提交）。
+        h(ScreenWatchCard, {}),
         h(VoiceCard, {
           busy,
           enabled: voiceEnabled,
