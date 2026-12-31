@@ -125,7 +125,7 @@ export interface GlanceArchivedFile {
 /**
  * 按归档文件名找回工作区里的看屏幕截图（`GET /glance-shot?name=` 用）。
  *
- * 只认本功能写出的命名规则（`<日期>_<时分秒>[-序号]_<auto|manual>.<ext>`），
+ * 只认本功能写出的命名规则（`<日期>_<时分秒>_manual[-序号].<ext>`），
  * 名字必须是不带路径的纯文件名，目录取 `screen-watch.json` 的 `save.dir`（缺省回默认目录）。
  * 是否还允许归档不影响已存的图：关掉开关后旧历史里的图照样能看。
  *

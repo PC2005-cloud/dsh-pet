@@ -153,7 +153,7 @@ export interface PetRouteDeps {
     voiceTo?: VoiceTarget,
     kind?: 'whisper' | 'manual',
   ) => Promise<GeneratedReply>;
-  /** 看屏幕：把一帧已落盘的截图交给模型说一句（auto 可 [SKIP] 静默，manual 必说）；
+  /** 看屏幕（手动触发）：把一帧已落盘的截图交给模型说一句；
    *  成功写进 pets.<id>.say 气泡，不写对话记忆；shot 是这张截图在工作区的归档文件名（有归档时），
    *  记进消息历史供「桌宠对话」回看。 */
   readonly publishGlance: (
