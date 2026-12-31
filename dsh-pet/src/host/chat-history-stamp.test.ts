@@ -51,11 +51,17 @@ async function send(
 describe('generateChat —— 历史消息的时间前缀', () => {
   test('隔了两天的 user 消息 → 带 [月日 时:分] 前缀', async () => {
     const oldTs = Date.now() - 50 * 60 * 60 * 1000;
+    const old = new Date(oldTs);
+    // 刚跨年时「50 小时前」落在去年，前缀会带年份；期望值按 oldTs 实际年份拼，不写死无年份。
+    const yearPrefix = old.getFullYear() === new Date().getFullYear() ? '' : old.getFullYear() + '年';
     const sent = await send([
       { role: 'user', content: '睡觉了鲸鲸，午安', ts: oldTs },
       { role: 'assistant', content: '晚安～做个好梦', ts: oldTs },
     ]);
-    assert.match(textOf(sent, 0), /^\[\d{1,2}月\d{1,2}日 \d{2}:\d{2}\] 睡觉了鲸鲸，午安$/);
+    assert.match(
+      textOf(sent, 0),
+      new RegExp('^\\[' + yearPrefix + '\\d{1,2}月\\d{1,2}日 \\d{2}:\\d{2}\\] 睡觉了鲸鲸，午安$'),
+    );
   });
 
   test('assistant 历史消息不带前缀（模型会照抄自己那侧的格式）', async () => {
@@ -86,10 +92,11 @@ describe('generateChat —— 历史消息的时间前缀', () => {
 
   test('跨年的历史 → 前缀带年份', async () => {
     const year = new Date().getFullYear();
-    const lastYearTs = new Date(year - 1, 11, 31, 23, 59).getTime();
+    // 取 23:00 而不是 23:59：元旦凌晨的头半小时里 23:59 还在 30 分钟阈值内，不会被当成历史消息。
+    const lastYearTs = new Date(year - 1, 11, 31, 23, 0).getTime();
     const sent = await send([{ role: 'user', content: '新年快乐', ts: lastYearTs }]);
     assert.ok(
-      textOf(sent, 0).startsWith(`[${year - 1}年12月31日 23:59] 新年快乐`),
+      textOf(sent, 0).startsWith(`[${year - 1}年12月31日 23:00] 新年快乐`),
       `实际：${JSON.stringify(textOf(sent, 0))}`,
     );
   });

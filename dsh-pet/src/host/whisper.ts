@@ -15,6 +15,7 @@ import { PET_CALL_IDENTITY, PET_WHISPER_PURPOSE, noTextReason } from './llm-call
 import { selectReasoningEffort } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
 import { modelCandidates, modelLabel, type ModelRef } from './model-selection.ts';
+import type { PetImageRef } from './image-attachment.ts';
 
 /** 碎碎念触发来源：manual = 右键 / 命令 / HTTP，whisper = 自动周期。 */
 export type WhisperTrigger = 'manual' | 'whisper';
@@ -65,6 +66,8 @@ export interface WhisperRequest {
   preferred?: ModelRef;
   /** 功能指令（梦话传 SLEEP_TALK_INSTRUCTION）；缺省 = 碎碎念指令。 */
   instruction?: string;
+  /** 随话一起送给模型看的图片（「看屏幕」用）；与表情包配图不同，这是模型真正要读的图。 */
+  image?: PetImageRef;
 }
 
 /**
@@ -125,6 +128,9 @@ async function generateWith(
   const deadline = AbortSignal.timeout(WHISPER_TIMEOUT_MS);
   // 按当前模型声明选档：能关闭就关闭，否则取最低可用档；查询不到则不传。
   const reasoningEffort = await selectReasoningEffort(ctx, sel.provider, sel.model);
+  // 图片块排在文本块之后：指令先到、像素后到，模型更容易按指令去看图。
+  const content: Record<string, unknown>[] = [{ type: 'text', text: whisperInstructionOf(request) }];
+  if (request.image !== undefined) content.push({ type: 'image', attachment: request.image });
   const options = {
     provider: sel.provider,
     model: sel.model,
@@ -134,7 +140,7 @@ async function generateWith(
     purpose: PET_WHISPER_PURPOSE,
     messages: [
       createUserMessage({
-        content: [{ type: 'text', text: whisperInstructionOf(request) }],
+        content: content as unknown as Parameters<typeof createUserMessage>[0]['content'],
         source: { kind: 'user' },
       }),
     ],

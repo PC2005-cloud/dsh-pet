@@ -8,6 +8,7 @@
  */
 import { pickVoiceSurface } from '../surface.ts';
 import { pickReminder, reminderText } from '../todo/policy.ts';
+import { recordMessage } from '../message-history.ts';
 import type { TodoStore } from '../todo/store.ts';
 import type { LockStore } from '../lock.ts';
 import type { PollStateStore } from '../state.ts';
@@ -42,6 +43,8 @@ export interface TodoReminderTickDeps {
   hasListener?: () => boolean;
   /** 待办播报开关（成品配置的 `main.voiceTodoEnabled`）：关着就不写 `voiceTo`，只弹气泡。 */
   isVoiceTodoEnabled: () => boolean;
+  /** 插件数据根：给了就把这条提醒记进消息历史（会话历史页用）。 */
+  userRoot?: string;
 }
 
 /** 提醒循环的输入。 */
@@ -52,7 +55,7 @@ export type TodoReminderInput = {
   waiterCount: () => number;
 } & Pick<PetLookup, 'lock'> &
   Pick<PetLookup, 'sleep'> &
-  Pick<TodoReminderTickDeps, 'todos' | 'effectivePetList' | 'state' | 'log' | 'isVoiceTodoEnabled'>;
+  Pick<TodoReminderTickDeps, 'todos' | 'effectivePetList' | 'state' | 'log' | 'isVoiceTodoEnabled' | 'userRoot'>;
 /**
  * 挑一个承担这次提醒的宠物：优先网页端可见的，其次桌面端；被第三方占用的跳过。
  *
@@ -102,11 +105,19 @@ export async function tickTodoReminders(deps: TodoReminderTickDeps): Promise<voi
   // 播报开关关掉时干脆不写这个键（叶子不带 = 谁都不念），气泡照旧弹。
   const display = String(pets.find((pet) => String(pet.id ?? '') === speaker)?.display ?? '');
   const voiceTo = deps.isVoiceTodoEnabled() ? pickVoiceSurface(display) : null;
+  const text = reminderText(due.todo, now);
   deps.state.writePet(speaker, 'say', {
-    text: reminderText(due.todo, now),
+    text,
     duration: BUBBLE_DURATION_MS,
     ...(voiceTo ? { voiceTo } : {}),
   });
+  if (deps.userRoot !== undefined) {
+    recordMessage(
+      deps.userRoot,
+      { ts: now, petId: speaker, kind: 'todo', text },
+      (error) => deps.log.warn('[dsh-pet] 写入消息历史失败：' + (error instanceof Error ? error.message : String(error))),
+    );
+  }
   await deps.todos.markReminded(due.todo.id, now);
   // 只记 id 与剩余时长：待办正文是用户内容，不进日志。
   const remainingSec = due.todo.dueAt === null ? 0 : Math.round((due.todo.dueAt - now) / 1000);
@@ -119,7 +130,7 @@ export async function tickTodoReminders(deps: TodoReminderTickDeps): Promise<voi
  * @param deps - 宿主上下文与一拍所需的能力。
  */
 export function registerTodoReminders(deps: TodoReminderInput): void {
-  const { ctx, effectivePetList, isVoiceTodoEnabled, lock, log, sleep, state, todos, waiterCount } = deps;
+  const { ctx, effectivePetList, isVoiceTodoEnabled, lock, log, sleep, state, todos, userRoot, waiterCount } = deps;
 
   /** 一拍：失败只打日志，不让循环停摆。 */
   const tick = async (): Promise<void> => {
@@ -133,6 +144,7 @@ export function registerTodoReminders(deps: TodoReminderInput): void {
         log,
         state,
         todos,
+        ...(userRoot === undefined ? {} : { userRoot }),
       });
     } catch (error) {
       log.warn('[dsh-pet] 待办提醒失败：' + (error instanceof Error ? error.message : String(error)));

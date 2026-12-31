@@ -1,0 +1,176 @@
+/**
+ * GET /history 契约：聊天记录（memory.json）与 messages.jsonl 合并排序、搜索、before 分页、pet 过滤与参数校验。
+ */
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { MESSAGE_HISTORY_FILE } from '../message-history.ts';
+import type { PetRouteDeps, RouteInput } from './types.ts';
+import { handleHistoryRoutes } from './history.ts';
+
+type MemoryFixture = Record<string, Record<string, { messages: Record<string, unknown>[] }>>;
+
+const MEMORY: MemoryFixture = {
+  main: {
+    main: {
+      messages: [
+        { role: 'user', content: '你在干嘛', ts: 1000 },
+        { role: 'assistant', content: '在吃米饭呀', ts: 1000, meme: '就一碗', action: '端碗' },
+        { role: 'user', content: '帮我看看这个报错', ts: 2000 },
+        { role: 'assistant', content: '看起来是网络超时', ts: 2000 },
+      ],
+    },
+    other: {
+      messages: [
+        { role: 'user', content: 'hi', ts: 1500 },
+        { role: 'assistant', content: 'hello from other', ts: 1500 },
+      ],
+    },
+  },
+};
+
+function makeDeps(userRoot: string): PetRouteDeps {
+  return {
+    userRoot,
+    configPaths: {},
+    readMemory: async () => MEMORY,
+    requirePet: () => ({ ok: true, petId: 'main', entry: 'main', conf: {}, pet: { id: 'main' } }),
+  } as unknown as PetRouteDeps;
+}
+
+function get(query: string, method = 'GET'): RouteInput {
+  return { url: new URL('http://127.0.0.1/dsh-pet-7340/history?' + query), rest: 'history', method };
+}
+
+function jsonBody(result: Awaited<ReturnType<typeof handleHistoryRoutes>>): Record<string, unknown> {
+  assert.equal(result?.kind, 'json');
+  return (result as { obj: Record<string, unknown> }).obj;
+}
+
+async function withHistory<T>(stored: Record<string, unknown>[], fn: (deps: PetRouteDeps) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-pet-hist-'));
+  try {
+    await writeFile(join(dir, MESSAGE_HISTORY_FILE), stored.map((m) => JSON.stringify(m)).join('\n') + '\n');
+    return await fn(makeDeps(dir));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe('GET /history', () => {
+  test('合并聊天回复（带 context/配图/动作）与气泡消息，按时间升序；只收 assistant 回复', async () => {
+    const body = await withHistory(
+      [
+        { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕', shot: '2026-12-31_231049_manual.jpg' },
+        { ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿', image: '就一碗' },
+        { ts: 1800, petId: 'other', kind: 'whisper', text: '别的宠物' },
+      ],
+      async (deps) => jsonBody(await handleHistoryRoutes(deps, get('pet=main'))),
+    );
+    const messages = body.messages as Record<string, unknown>[];
+    assert.equal(body.ok, true);
+    assert.equal(body.hasMore, false);
+    assert.deepEqual(messages.map((m) => [m.ts, m.kind, m.text]), [
+      [1000, 'chat', '在吃米饭呀'],
+      [1500, 'glance-manual', '在看屏幕'],
+      [2000, 'chat', '看起来是网络超时'],
+      [2500, 'whisper', '有点饿'],
+    ]);
+    assert.equal(messages[0]?.context, '你在干嘛');
+    assert.equal(messages[0]?.image, '就一碗');
+    assert.equal(messages[0]?.action, '端碗');
+    assert.equal(messages[1]?.shot, '2026-12-31_231049_manual.jpg', '看屏幕截图归档名随历史原样返回');
+    assert.equal(messages[2]?.context, '帮我看看这个报错');
+    assert.equal(messages[3]?.image, '就一碗');
+    assert.equal(messages.some((m) => m.text === '你在干嘛'), false, 'user 消息不单列');
+  });
+
+  test('不传 pet：返回所有宠物的消息', async () => {
+    const body = await withHistory(
+      [{ ts: 1800, petId: 'other', kind: 'whisper', text: '别的宠物' }],
+      async (deps) => jsonBody(await handleHistoryRoutes(deps, get(''))),
+    );
+    const texts = (body.messages as Record<string, unknown>[]).map((m) => m.text);
+    assert.deepEqual(texts, ['在吃米饭呀', 'hello from other', '别的宠物', '看起来是网络超时']);
+  });
+
+  test('q 搜索：不区分大小写，匹配正文或 context（聊天里你那一句也能搜到）', async () => {
+    const body = await withHistory(
+      [{ ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿 Rice' }],
+      async (deps) => jsonBody(await handleHistoryRoutes(deps, get('pet=main&q=' + encodeURIComponent('报错')))),
+    );
+    assert.deepEqual((body.messages as Record<string, unknown>[]).map((m) => m.text), ['看起来是网络超时']);
+
+    const body2 = await withHistory(
+      [{ ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿 Rice' }],
+      async (deps) => jsonBody(await handleHistoryRoutes(deps, get('pet=main&q=rice'))),
+    );
+    assert.deepEqual((body2.messages as Record<string, unknown>[]).map((m) => m.text), ['有点饿 Rice']);
+  });
+
+  test('limit 取最新一段且 hasMore=true；before 取更早一段', async () => {
+    const stored = [
+      { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕' },
+      { ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿' },
+    ];
+    await withHistory(stored, async (deps) => {
+      const latest = jsonBody(await handleHistoryRoutes(deps, get('pet=main&limit=2')));
+      assert.deepEqual((latest.messages as Record<string, unknown>[]).map((m) => m.ts), [2000, 2500]);
+      assert.equal(latest.hasMore, true);
+
+      const older = jsonBody(
+        await handleHistoryRoutes(deps, get('pet=main&limit=2&before=' + String((latest.messages as Record<string, unknown>[])[0]!.ts))),
+      );
+      assert.deepEqual((older.messages as Record<string, unknown>[]).map((m) => m.ts), [1000, 1500]);
+      assert.equal(older.hasMore, false);
+    });
+  });
+
+  test('坏参数 → bad-request；POST → 405；非 history 路径 → undefined', async () => {
+    await withHistory([], async (deps) => {
+      assert.equal(jsonBody(await handleHistoryRoutes(deps, get('limit=0'))).reason, 'bad-request');
+      assert.equal(jsonBody(await handleHistoryRoutes(deps, get('limit=abc'))).reason, 'bad-request');
+      assert.equal(jsonBody(await handleHistoryRoutes(deps, get('limit=301'))).reason, 'bad-request');
+      assert.equal(jsonBody(await handleHistoryRoutes(deps, get('before=oops'))).reason, 'bad-request');
+      const wrongMethod = await handleHistoryRoutes(deps, get('', 'POST'));
+      assert.equal(wrongMethod?.kind, 'json');
+      assert.equal((wrongMethod as { status?: number }).status, 405);
+      const other = await handleHistoryRoutes(deps, {
+        url: new URL('http://127.0.0.1/dsh-pet-7340/chat'),
+        rest: 'chat',
+        method: 'GET',
+      });
+      assert.equal(other, undefined);
+    });
+  });
+
+  test('events=1：只返回气泡消息（碎碎念/看屏幕/投喂/待办），不含聊天回复与梦话', async () => {
+    const body = await withHistory(
+      [
+        { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕' },
+        { ts: 1600, petId: 'main', kind: 'sleep-talk', text: '梦话刷屏' },
+        { ts: 1700, petId: 'main', kind: 'whisper', text: '碎碎念' },
+        { ts: 1800, petId: 'main', kind: 'broadcast', text: '投喂' },
+        { ts: 1900, petId: 'main', kind: 'todo', text: '待办提醒' },
+        { ts: 2000, petId: 'main', kind: 'glance-manual', text: '手动看屏幕' },
+        { ts: 2100, petId: 'other', kind: 'whisper', text: '别的宠物' },
+      ],
+      async (deps) => jsonBody(await handleHistoryRoutes(deps, get('pet=main&events=1'))),
+    );
+    assert.equal(body.ok, true);
+    assert.deepEqual(
+      (body.messages as Record<string, unknown>[]).map((m) => [m.kind, m.text]),
+      [
+        ['glance-manual', '在看屏幕'],
+        ['whisper', '碎碎念'],
+        ['broadcast', '投喂'],
+        ['todo', '待办提醒'],
+        ['glance-manual', '手动看屏幕'],
+      ],
+    );
+    assert.equal(body.hasMore, false);
+  });
+});

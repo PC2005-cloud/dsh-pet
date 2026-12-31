@@ -818,3 +818,68 @@ describe('createChatMemory —— 并发', () => {
     }
   });
 });
+
+describe('createChatMemory —— 手动看屏幕时播放「东张西望」', () => {
+  test('手动看屏幕：生成前先写 anim 叶子，气泡带 anim:false，并记入冒泡历史', async () => {
+    const ws = tempWorkspace();
+    const records: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
+    try {
+      mkdirSync(ws.userRoot, { recursive: true });
+      const memory = createMemory('在研究代码呀', ws, undefined, { records });
+      const r = await memory.publishGlance('main', IMAGE, '2026-12-31_234752_manual.jpg');
+      assert.deepEqual(r, { ok: true, text: '在研究代码呀' });
+      assert.deepEqual(
+        records.map((one) => one.leaf),
+        ['anim', 'say'],
+        '先写动作再写气泡',
+      );
+      assert.equal(records[0]?.data.name, '东张西望');
+      assert.equal(records[0]?.data.playbackId, 'pb-main-东张西望');
+      assert.equal(records[1]?.data.text, '在研究代码呀');
+      assert.equal(records[1]?.data.anim, false, '气泡不联动碎碎念动画，不能顶掉东张西望');
+      // 消息历史是异步追加（不阻塞看屏幕回复）：轮询等它落盘，最多 1 秒。
+      const historyFile = join(ws.userRoot, 'messages.jsonl');
+      let raw = '';
+      for (let i = 0; i < 50; i += 1) {
+        try {
+          raw = readFileSync(historyFile, 'utf8');
+          if (raw.trim() !== '') break;
+        } catch {
+          /* 文件还没建出来，下一拍再看 */
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const lines = raw.trim().split('\n');
+      const stored = JSON.parse(lines[0] ?? '{}') as Record<string, unknown>;
+      assert.equal(stored.kind, 'glance-manual');
+      assert.equal(stored.text, '在研究代码呀');
+      assert.equal(stored.shot, '2026-12-31_234752_manual.jpg', '看屏幕回复记下截图归档名，回看时能配图');
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('动画池里没有「东张西望」：跳过动作，气泡照常写', async () => {
+    const ws = tempWorkspace({
+      animations: {
+        idle: ['待机'],
+        turn: ['转向'],
+        drag: ['拖拽'],
+        clicks: ['点击'],
+        moves: { default: { minDist: 100, maxDist: 300, margin: 100, leadSec: 0.2, tailSec: 0.2 }, actions: [{ name: '走动' }] },
+        categories: [],
+        events: { balance: ['余额A'], whisper: ['碎碎念A'], workStatus: ['工作A', '工作B'] },
+      },
+    });
+    const records: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
+    try {
+      const memory = createMemory('好呀', ws, undefined, { records });
+      const r = await memory.publishGlance('main', IMAGE);
+      assert.deepEqual(r, { ok: true, text: '好呀' });
+      assert.deepEqual(records.map((one) => one.leaf), ['say']);
+      assert.equal(records[0]?.data.anim, false);
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+});

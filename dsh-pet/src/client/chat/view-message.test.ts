@@ -7,10 +7,11 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { avatarNode, messageNode } from './view-message.ts';
+import { avatarNode, eventNode, messageNode } from './view-message.ts';
 import { ROUTE_PATH } from '../../shared/constants.ts';
 import type { ChatMessageView } from './api.ts';
 import type { ChatPanelRuntime } from './runtime.ts';
+import type { ChatPanelState } from './types.ts';
 import { zh } from './locales/zh.ts';
 
 interface Node {
@@ -74,5 +75,80 @@ describe('messageNode', () => {
     }) as unknown as Node;
     const avatar = (node.props.children as unknown[])[0] as Node;
     assert.equal(avatar.tag, 'svg');
+  });
+});
+
+describe('eventNode', () => {
+  const state = {
+    assetRoot: 'baimao',
+    avatarVersion: 2,
+    showImage: () => {},
+  } as unknown as ChatPanelState;
+  const rt = { h, t } as unknown as ChatPanelRuntime;
+
+  test('碎碎念 / 看屏幕等冒泡消息：宠物气泡 + 种类标签 + 时间', () => {
+    const node = eventNode(
+      rt,
+      state,
+      { ts: Date.now(), kind: 'glance-manual', text: '屏幕上是什么' },
+    ) as unknown as Node;
+    assert.equal(node.props.className, 'pet-chat-event');
+    assert.equal(node.props['data-kind'], 'glance-manual');
+    const [body, meta] = node.props.children as [Node, Node];
+    assert.equal(body.props.className, 'pet-chat-msg is-pet');
+    const bubble = (body.props.children as unknown[])[1] as Node;
+    const text = (bubble.props.children as unknown[])[0] as Node;
+    assert.equal(text.props.children, '屏幕上是什么');
+    assert.equal(meta.props.className, 'pet-chat-time is-pet pet-chat-event-meta');
+    const [kind, stamp] = meta.props.children as [Node, string];
+    assert.equal(kind.props.children, '看屏幕·手动');
+    assert.match(stamp, /^\d{2}:\d{2}:\d{2}$/);
+  });
+
+  test('配图走表情包地址；手动看屏幕 / 投喂 / 待办各有标签', () => {
+    const node = eventNode(
+      rt,
+      state,
+      { ts: 1, kind: 'whisper', text: '开饭了', image: '热米饭' },
+    ) as unknown as Node;
+    const body = (node.props.children as unknown[])[0] as Node;
+    const bubble = (body.props.children as unknown[])[1] as Node;
+    const imgBtn = (bubble.props.children as unknown[])[1] as Node;
+    const img = imgBtn.props.children as Node;
+    assert.match(decodeURIComponent(String(img.props.src)), /热米饭/);
+    const labelOf = (kind: string): unknown => {
+      const built = eventNode(rt, state, { ts: 1, kind, text: 'x' }) as unknown as Node;
+      const meta = (built.props.children as unknown[])[1] as Node;
+      const kindNode = (meta.props.children as unknown[])[0] as Node;
+      return kindNode.props.children;
+    };
+    assert.equal(labelOf('glance-manual'), '看屏幕·手动');
+    assert.equal(labelOf('whisper-manual'), '碎碎念');
+    assert.equal(labelOf('broadcast'), '投喂');
+    assert.equal(labelOf('todo'), '待办提醒');
+    assert.equal(labelOf('future-kind'), 'future-kind', '未知种类原样显示');
+  });
+
+  test('看屏幕回复带归档截图：气泡里显示截图缩略图，点开走大图预览', () => {
+    const shown: string[] = [];
+    const stateWithPreview = {
+      ...state,
+      showImage: (url: string) => shown.push(url),
+    } as unknown as ChatPanelState;
+    const node = eventNode(rt, stateWithPreview, {
+      ts: Date.now(),
+      kind: 'glance-manual',
+      text: '屏幕上是代码',
+      shot: '2026-12-31_234752_manual.jpg',
+    }) as unknown as Node;
+    const body = (node.props.children as unknown[])[0] as Node;
+    const bubble = (body.props.children as unknown[])[1] as Node;
+    const imgBtn = (bubble.props.children as unknown[])[1] as Node;
+    assert.equal(imgBtn.tag, 'button');
+    const img = imgBtn.props.children as Node;
+    assert.equal(img.tag, 'img');
+    assert.equal(img.props.src, '/dsh-pet-7340/glance-shot?name=2026-12-31_234752_manual.jpg');
+    (imgBtn.props.onClick as () => void)();
+    assert.deepEqual(shown, ['/dsh-pet-7340/glance-shot?name=2026-12-31_234752_manual.jpg']);
   });
 });

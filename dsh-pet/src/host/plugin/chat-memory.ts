@@ -23,6 +23,13 @@ import type { PetImageRef } from '../image-attachment.ts';
 import { limitPool, matchMeme, pickMeme, readMemePool, type MemeEntry } from '../memes.ts';
 import { generateWhisperReply } from '../whisper-provider.ts';
 import { generateWhisper, SLEEP_TALK_INSTRUCTION, type WhisperTrigger } from '../whisper.ts';
+import { recordMessage, type StoredPetMessage } from '../message-history.ts';
+import {
+  GLANCE_ANIMATION,
+  GLANCE_MANUAL_INSTRUCTION,
+  type GlanceGenerateResult,
+} from '../glance.ts';
+import { animationNames } from '../anim.ts';
 import { createMemoryOrphans } from './memory-orphans.ts';
 import { configuredModel } from '../model-selection.ts';
 import { pickVoiceSurface, type VoiceTarget } from '../surface.ts';
@@ -106,6 +113,13 @@ export type ChatMemoryInput = {
  */
 export function createChatMemory(deps: ChatMemoryInput) {
   const { ctx, configPaths, log, memeDirsFor, playback, state, userRoot } = deps;
+
+  /** 把她说出口的一句（非聊天来源）记进消息历史；写失败只告警，不影响说话本身。 */
+  const rememberSaid = (message: Omit<StoredPetMessage, 'ts'>): void => {
+    recordMessage(userRoot, message, (error) => {
+      log.warn('[dsh-pet] 写入消息历史失败：' + (error instanceof Error ? error.message : String(error)));
+    });
+  };
   // 命令「当前桌宠」（/pet 选择、/chat 使用）：全局单值不分会话；进程内内存，重启回默认第一只
   let activePetId = '';
 
@@ -318,6 +332,12 @@ export function createChatMemory(deps: ChatMemoryInput) {
       ...(result.image ? { image: result.image } : {}),
       ...(target ? { voiceTo: target } : {}),
     });
+    rememberSaid({
+      petId,
+      kind: kind === 'whisper' ? 'whisper' : 'whisper-manual',
+      text: result.text,
+      ...(result.image ? { image: result.image } : {}),
+    });
     // 成功也留一行：否则 logs.txt 里「没触发」与「触发了并且成功」无法区分。
     log.info(
       `[dsh-pet] 碎碎念生成成功 pet=${petId}，${result.text.length} 字` +
@@ -325,6 +345,54 @@ export function createChatMemory(deps: ChatMemoryInput) {
     );
     // 文本随返回值带出，且与刚写进叶子的是同一个变量：两条出口给同一份文本，不是一个真相两个版本
     return { ok: true, text: result.text, ...(result.image ? { image: result.image } : {}) };
+  };
+
+  /**
+   * 看屏幕：主人主动发起，把一帧已落盘的截图交给模型，让它按人设说一句。
+   *
+   * 只用内置生成（`generateWhisper` 的图片支路）：第三方 whisper provider 的接口不收图片。
+   * 不写对话记忆、不配表情包、不念语音——与碎碎念共用 pets.<id>.say 气泡链路。
+   */
+  const publishGlance = async (
+    petId: string,
+    image: PetImageRef,
+    shot?: string,
+  ): Promise<GlanceGenerateResult> => {
+    const cfg = readAllConfig(configPaths);
+    const found = findPetInstance(cfg, petId);
+    if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
+    // 每次看屏幕都先演「东张西望」：anim 叶子在生成前写，等模型回话的这几秒正好在张望。
+    // 配置里没有这段动画（自定义条目删掉了动作池）就跳过，不能因为少一段素材连看屏幕都不行。
+    if (animationNames(found.conf.animations).includes(GLANCE_ANIMATION)) {
+      const record = playback.create(petId, GLANCE_ANIMATION);
+      state.writePet(petId, 'anim', { name: GLANCE_ANIMATION, playbackId: record.playbackId });
+    } else {
+      log.warn(`[dsh-pet] 看屏幕：动画池里没有「${GLANCE_ANIMATION}」，本次只弹气泡`);
+    }
+    const system = petSystemPrompt(found, { env: await currentEnvironment() });
+    const result = await generateWhisper(ctx, {
+      system,
+      preferred: configuredModel(found.conf, 'whisperModel'),
+      instruction: GLANCE_MANUAL_INSTRUCTION,
+      image,
+    });
+    if (!result.ok) {
+      log.warn(
+        `[dsh-pet] 看屏幕生成失败 pet=${petId} reason=${result.reason}` +
+          (result.message ? ' ' + result.message : ''),
+      );
+      return result;
+    }
+    // 气泡不联动碎碎念动画（anim:false）：否则 say 叶子会把刚播的「东张西望」顶掉。
+    state.writePet(petId, 'say', { text: result.text, anim: false });
+    rememberSaid({
+      petId,
+      kind: 'glance-manual',
+      text: result.text,
+      ...(shot ? { shot } : {}),
+    });
+    log.info(`[dsh-pet] 看屏幕成功 pet=${petId}，${result.text.length} 字`);
+    return { ok: true, text: result.text };
   };
 
   /** 生成并写一句梦话：system 只用人设，功能指令在 whisper（与碎碎念同属代码常量）；不配图、不念、不换动画。
@@ -642,6 +710,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     readMemory,
     memoryRounds,
     publishWhisper,
+    publishGlance,
     publishSleepTalk,
     chatWithPet,
     deleteHistory,

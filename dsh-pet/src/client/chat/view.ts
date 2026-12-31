@@ -8,7 +8,7 @@ import { HISTORY_ROUNDS, memoryBoundaryIndex, MEMORY_LINE_ATTR } from './api.ts'
 import type { ChatPanelRuntime } from './runtime.ts';
 import type { ChatPanelState } from './types.ts';
 import { composerNode, confirmNode, orphansNode, personaNode, toolsNode } from './view-node.ts';
-import { roundNode } from './view-message.ts';
+import { eventNode, roundNode } from './view-message.ts';
 
 /** 宠物标签条：点击切换对话。 */
 function tabsNode(h: ChatPanelRuntime['h'], state: ChatPanelState): unknown {
@@ -71,16 +71,44 @@ function memoryLineNode(h: ChatPanelRuntime['h'], t: ChatPanelRuntime['t'], roun
   });
 }
 
-/** 消息列表：加载更早 + 记忆边界 + 空态提示或按轮渲染。 */
+/**
+ * 消息列表：加载更早 + 记忆边界 + 空态提示；聊天轮与冒泡消息（看屏幕/碎碎念等）按时间合并。
+ *
+ * 冒泡消息不参与「加载更早」的分页，只跟着当前窗口的起点走：更早的轮还在内存里时，
+ * 早于当前第一轮的冒泡消息先不显示，点「加载更早」把它们和更早的轮一起放出来。
+ */
 function listNode(rt: ChatPanelRuntime, state: ChatPanelState): unknown {
   const emptyText = state.loading ? rt.t('loading') : state.petId === '' ? rt.t('emptyNoPet') : rt.t('emptyNoChat');
-  const body =
-    state.rounds.length === 0
-      ? [rt.h('div', { key: 'empty', className: 'pet-chat-hint', children: emptyText })]
-      : state.rounds.map((round) => roundNode(rt, state, round));
-  const cut = memoryBoundaryIndex(state.rounds.length, state.memoryRounds);
-  if (cut !== null && state.memoryRounds !== undefined) {
-    body.splice(cut, 0, memoryLineNode(rt.h, rt.t, state.memoryRounds));
+  const rounds = state.rounds;
+  const cutoff = state.hasOlder && rounds.length > 0 ? rounds[0]!.ts : 0;
+  const events = state.events.filter((event) => event.ts >= cutoff);
+  if (rounds.length === 0 && events.length === 0) {
+    return rt.h('div', {
+      className: 'pet-chat-list',
+      ref: state.listRef,
+      children: [rt.h('div', { key: 'empty', className: 'pet-chat-hint', children: emptyText })],
+    });
+  }
+  const body: unknown[] = [];
+  const cut = memoryBoundaryIndex(rounds.length, state.memoryRounds);
+  let ei = 0;
+  for (let i = 0; i < rounds.length; i += 1) {
+    const round = rounds[i]!;
+    while (ei < events.length && events[ei]!.ts < round.ts) {
+      body.push(eventNode(rt, state, events[ei]!));
+      ei += 1;
+    }
+    if (cut !== null && i === cut && state.memoryRounds !== undefined) {
+      body.push(memoryLineNode(rt.h, rt.t, state.memoryRounds));
+    }
+    body.push(roundNode(rt, state, round));
+  }
+  while (ei < events.length) {
+    body.push(eventNode(rt, state, events[ei]!));
+    ei += 1;
+  }
+  if (cut !== null && cut >= rounds.length && state.memoryRounds !== undefined) {
+    body.push(memoryLineNode(rt.h, rt.t, state.memoryRounds));
   }
   return rt.h('div', {
     className: 'pet-chat-list',

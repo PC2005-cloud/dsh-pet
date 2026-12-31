@@ -38,6 +38,7 @@ export const ja: Record<Key, string> = {
   shortcutRowHold: '押して話す',
   shortcutRowHear: '音声入力',
   shortcutRowCapture: 'スクリーンショット',
+  shortcutRowGlance: '画面を見る',
   shortcutRowPaste: '画像を貼り付け',
   shortcutRowTodo: 'ToDo',
   shortcutRowNote: 'ノート',

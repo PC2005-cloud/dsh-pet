@@ -1,6 +1,6 @@
 /**
- * 看屏幕截图归档：每次 glance 把收到的截图另存一份到工作区目录（`screen-watch.json` 的 `save.*`），
- * 文件名 `<YYYY-MM-DD>_<HHMMSS>_<auto|manual>.<ext>`；截图保留到用户自己删。
+ * 看屏幕截图归档：每次手动看屏幕把收到的截图另存一份到工作区目录（`screen-watch.json` 的 `save.*`），
+ * 文件名 `<YYYY-MM-DD>_<HHMMSS>_manual.<ext>`；截图保留到用户自己删。
  * 另提供 discardGlanceAttachment：模型读完这一帧后，把本次 glance 在 DSH 附件库落下的对象删掉，
  * 避免附件库（DSH 从不自动清理）无限累积截图。
  * @module dsh-pet/src/host/glance-archive
@@ -10,8 +10,8 @@ import { basename, join } from 'node:path';
 import type { PetImageRef, PetImageSink } from './image-attachment.ts';
 import { SCREEN_WATCH_FILE_NAME, screenWatchSaveOf } from './screen-watch-config.ts';
 
-/** 本功能写出的归档文件名规则：<日期>_<时分秒>[_序号]_<auto|manual>.<ext>。 */
-const ARCHIVE_NAME = /^\d{4}-\d{2}-\d{2}_\d{6}(?:-\d+)?_(?:auto|manual)\.(?:jpg|jpeg|png|webp|gif)$/i;
+/** 本功能写出的归档文件名规则：<日期>_<时分秒>[_序号]_manual.<ext>。 */
+const ARCHIVE_NAME = /^\d{4}-\d{2}-\d{2}_\d{6}_manual(?:-\d+)?\.(?:jpg|jpeg|png|webp|gif)$/i;
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -75,7 +75,6 @@ export interface GlanceArchiveResult {
 export async function archiveGlanceShot(opts: {
   userRoot: string;
   bytes: Uint8Array;
-  trigger: 'auto' | 'manual';
   now?: Date;
 }): Promise<GlanceArchiveResult> {
   let raw: string | undefined;
@@ -89,7 +88,7 @@ export async function archiveGlanceShot(opts: {
   const now = opts.now ?? new Date();
   await mkdir(conf.dir, { recursive: true });
   const ext = archiveExtOf(opts.bytes);
-  const base = archiveStamp(now) + '_' + opts.trigger;
+  const base = archiveStamp(now) + '_manual';
   let path = '';
   let name = '';
   for (let i = 0; i < 50; i += 1) {

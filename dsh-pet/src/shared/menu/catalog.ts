@@ -10,6 +10,7 @@ export const MENU_ORDER = [
   'todo',
   'note',
   'whisper',
+  'glance',
   'chat',
   'meme',
   'sleep',
@@ -34,6 +35,7 @@ export const MENU_LABELS: Readonly<Record<MenuItemId, string>> = {
   todo: '待办事项',
   note: '笔记',
   whisper: '碎碎念',
+  glance: '看屏幕',
   chat: '对话',
   meme: '配图',
   sleep: '睡觉 / 起来',
@@ -46,4 +48,4 @@ export const MENU_LABELS: Readonly<Record<MenuItemId, string>> = {
 };
 
 /** 只有桌面端才有的项：网页端不显示，但可以在设置页里决定它们在桌面端的位置。 */
-export const MENU_DESKTOP_ONLY: ReadonlySet<MenuItemId> = new Set<MenuItemId>(['open-site', 'reload']);
+export const MENU_DESKTOP_ONLY: ReadonlySet<MenuItemId> = new Set<MenuItemId>(['open-site', 'reload', 'glance']);

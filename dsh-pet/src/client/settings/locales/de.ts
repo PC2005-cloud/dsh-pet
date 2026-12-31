@@ -38,6 +38,7 @@ export const de: Record<Key, string> = {
   shortcutRowHold: 'Zum Sprechen halten',
   shortcutRowHear: 'Spracheingabe',
   shortcutRowCapture: 'Bildschirmfoto',
+  shortcutRowGlance: 'Auf den Bildschirm schauen',
   shortcutRowPaste: 'Bild einfügen',
   shortcutRowTodo: 'Aufgaben',
   shortcutRowNote: 'Notizen',

@@ -592,4 +592,22 @@ export const PANEL_CSS = `
 .pet-chat-tip.is-on {
   opacity: 1;
 }
+
+/* 冒泡消息（看屏幕 / 碎碎念 / 投喂 / 待办提醒）：和聊天回复一样头像是左对齐气泡，下面跟种类标签 + 时间 */
+.pet-chat-event {
+  display: flex;
+  flex-direction: column;
+  gap: ${px(SIZE.gapTight)};
+}
+
+.pet-chat-event-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 ${px(SIZE.gapTight)};
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: ${px(SIZE.pill)};
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.5;
+  white-space: nowrap;
+}
 `;

@@ -38,6 +38,7 @@ export const zh = {
   shortcutRowHold: '按住说话',
   shortcutRowHear: '语音输入',
   shortcutRowCapture: '截图',
+  shortcutRowGlance: '看屏幕',
   shortcutRowPaste: '粘贴图片',
   shortcutRowTodo: '待办事项',
   shortcutRowNote: '笔记',

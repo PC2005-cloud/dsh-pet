@@ -108,11 +108,12 @@ function previewOf(source: CanvasImageSource, width: number, height: number): st
  * @param canvas - 已按目标尺寸画好的画布（文件与截屏共用这条）。
  * @returns 载荷与预览；压不进预算时抛错。
  */
-export function encodeCanvas(canvas: HTMLCanvasElement): EncodedImage {
+export function encodeCanvas(canvas: HTMLCanvasElement, qualities: readonly number[] = IMAGE_QUALITIES): EncodedImage {
   const { width, height } = canvas;
   const previewUrl = previewOf(canvas, width, height);
-  const floor = IMAGE_QUALITIES[IMAGE_QUALITIES.length - 1];
-  for (const quality of IMAGE_QUALITIES) {
+  const ladder = qualities.length > 0 ? qualities : IMAGE_QUALITIES;
+  const floor = ladder[ladder.length - 1];
+  for (const quality of ladder) {
     const dataUrl = canvas.toDataURL('image/jpeg', quality);
     const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
     const bytes = attachmentBytes(base64);

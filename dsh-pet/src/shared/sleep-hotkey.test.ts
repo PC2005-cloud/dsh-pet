@@ -39,7 +39,7 @@ describe('isSleepHotkey —— 裸按 Z 才切换', () => {
     assert.equal(isSleepHotkey(ev({ target: input(true) })), false);
   });
 
-  test('其它键不命中，S 已经让给截图', () => {
+  test('其它键不命中，S 已经让给看屏幕', () => {
     assert.equal(isSleepHotkey(ev({ key: 'd' })), false);
     assert.equal(isSleepHotkey(ev({ key: 's' })), false);
   });

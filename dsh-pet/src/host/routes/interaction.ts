@@ -6,6 +6,7 @@
  * @module dsh-pet/src/host/routes/interaction
  */
 import { readAllConfig } from '../config.ts';
+import { recordMessage } from '../message-history.ts';
 import { normalizeSurface, voiceTargetOfSurface } from '../surface.ts';
 import {
   decideBroadcast,
@@ -157,6 +158,16 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
         anim: d.anim,
         ...(speak && voiceTo ? { voiceTo } : {}),
       });
+      recordMessage(
+        deps.userRoot,
+        {
+          petId: d.petId,
+          kind: 'broadcast',
+          text: d.text,
+          ...(typeof d.image === 'string' && d.image !== '' ? { image: d.image } : {}),
+        },
+        (error) => deps.log.warn('[dsh-pet] 写入消息历史失败：' + (error instanceof Error ? error.message : String(error))),
+      );
       return okResult({ ok: true });
     } catch (e) {
       // 配置读取失败等（安装损坏）→ 显式失败，不静默

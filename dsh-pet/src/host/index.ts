@@ -294,6 +294,7 @@ export function apply(ctx: any): void {
     sleep,
     state,
     todos,
+    userRoot,
     waiterCount: () => state.waiterCount(),
   });
 

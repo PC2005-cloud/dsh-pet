@@ -246,6 +246,58 @@ export async function fetchHistory(petId: string): Promise<ChatMessageView[]> {
   return toChatMessages(await res.json());
 }
 
+/** 一条「冒泡」消息（碎碎念 / 看屏幕 / 投喂 / 待办提醒）：来自 messages.jsonl，不是聊天记忆。 */
+export interface ChatEvent {
+  readonly ts: number;
+  readonly kind: string;
+  readonly text: string;
+  /** 表情包配图名（碎碎念/投喂），只是名字。 */
+  readonly image?: string;
+  /** 看屏幕截图在工作区的归档文件名（看屏幕回复才有），回看时按它取图。 */
+  readonly shot?: string;
+}
+
+/** 冒泡消息一次最多取多少条（宿主 /history 的 limit 上限）。 */
+export const EVENTS_LIMIT = 300;
+
+/** 看屏幕截图归档文件名 → 宿主取图地址（`GET /glance-shot?name=`）。 */
+export function glanceShotUrl(name: string): string {
+  return ROUTE_PATH + '/glance-shot?name=' + encodeURIComponent(name);
+}
+
+/**
+ * 读某只宠物的冒泡消息（`/history?events=1`，最新最多 300 条，按时间升序）。
+ *
+ * @param petId - 宠物 id。
+ * @param fetchImpl - 注入的 fetch；测试用，缺省用全局 fetch。
+ * @returns 冒泡消息；坏条目丢弃。
+ * @throws 请求失败或响应形状不对时。
+ */
+export async function fetchEvents(petId: string, fetchImpl: typeof fetch = fetch): Promise<ChatEvent[]> {
+  const url =
+    ROUTE_PATH + '/history?events=1&pet=' + encodeURIComponent(petId) + '&limit=' + String(EVENTS_LIMIT);
+  const res = await fetchImpl(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('history HTTP ' + res.status);
+  const body = (await res.json()) as { ok?: unknown; messages?: unknown };
+  if (body.ok !== true || !Array.isArray(body.messages)) throw new Error('history bad response');
+  const out: ChatEvent[] = [];
+  for (const raw of body.messages) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const m = raw as Record<string, unknown>;
+    if (typeof m.ts !== 'number' || !Number.isFinite(m.ts)) continue;
+    if (typeof m.kind !== 'string' || m.kind === '') continue;
+    if (typeof m.text !== 'string' || m.text === '') continue;
+    out.push({
+      ts: m.ts,
+      kind: m.kind,
+      text: m.text,
+      ...(typeof m.image === 'string' && m.image !== '' ? { image: m.image } : {}),
+      ...(typeof m.shot === 'string' && m.shot !== '' ? { shot: m.shot } : {}),
+    });
+  }
+  return out;
+}
+
 /**
  * 发一句给某只宠物。
  *

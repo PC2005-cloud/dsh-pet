@@ -66,6 +66,7 @@ function stateOf(overrides: Partial<ChatPanelState> = {}): ChatPanelState {
     pets: [],
     petId: 'main',
     messages: [],
+    events: [],
     draft: '',
     attachment: undefined,
     busy: false,

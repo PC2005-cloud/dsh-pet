@@ -56,6 +56,8 @@ Object.assign(PetSprite.prototype, {
       // 「笔记」紧跟待办：两者是同一件事的两面（什么时候做什么 / 这件事怎么做的）。
       { label: S.MENU_LABELS.note, action: 'note', hint: S.NOTE_HOTKEY_HINT },
       { label: S.MENU_LABELS.whisper, action: 'whisper' },
+      // 「看屏幕」：主人主动让她看一眼当前屏幕并说一句（桌面专属；宿主 /glance manual）。
+      { label: S.MENU_LABELS.glance, action: 'glance', hint: S.GLANCE_HOTKEY_HINT },
       { label: S.MENU_LABELS.chat, action: 'chat', hint: S.CHAT_HOTKEY_HINT },
     ];
     // 「配图」：与浏览器端同一份分支（纳入对话的配图 / 其他），点一张就用它说一句；没有可用图时
@@ -164,6 +166,11 @@ Object.assign(PetSprite.prototype, {
     if (leaf.action === 'whisper') {
       // leaf.image 只在「配图」菜单的子项上出现：指定这一句用哪张图，其余入口不带（仍随机抽图）。
       this.showWhisperFromMenu(leaf.image); // 立即让 host 强制新生成一句并展示（绕过节流；展示路径与周期触发一致）
+      return;
+    }
+    if (leaf.action === 'glance') {
+      // 主人主动「看屏幕」：截当前屏 → 压小 → POST /glance（manual）。回复走同一套 say 气泡。
+      void this.glanceFromMenu();
       return;
     }
     if (leaf.action === 'chat') {
@@ -336,26 +343,62 @@ Object.assign(PetSprite.prototype, {
     };
   },
 
-  /** 截图快捷键：弹窗开着就把图塞进当前弹窗，没开就带着图打开；截不到也开弹窗把原因写出来。 */
-  async screenshotFromShortcut() {
-    let encoded;
+  /**
+   * 「看屏幕」菜单 / 悬停 S 键（主人主动）：截宠物所在屏 → 缩到长边 1280 的 JPEG → POST /glance。
+   * 成功时回复由宿主写进 say，经 /state 长轮询回来弹气泡（与碎碎念同一展示链路）；
+   * 失败给一句短提示，不静默。截图本身不落本地文件，只经宿主附件服务交给模型。
+   */
+  async glanceFromMenu() {
+    if (this.glanceBusy) return;
+    this.glanceBusy = true;
+    // 先给一句等待提示；真正的回复到达后会顶掉这条气泡。睡觉时这条可能被状态机压住，不影响后续。
+    this.showWhisper('让我看看…', undefined, undefined, 20000, false);
     try {
-      encoded = await this.captureEncoded();
-    } catch (error) {
-      const reason = '截屏失败：' + (error && error.message ? error.message : error);
-      if (this.chatMount) {
-        this.chatMount.flash(reason);
-        return;
+      const shot = await this.shrinkShotForGlance(await this.captureEncoded(), 1280, 0.68);
+      const url = BASE + '/glance?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop';
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ attachment: { mediaType: shot.mediaType, data: shot.base64 } }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || result.ok === false) {
+        const reason = result && (result.message || result.reason) ? result.message || result.reason : 'HTTP ' + response.status;
+        throw new Error(String(reason));
       }
-      this.showChatFromMenu();
-      if (this.chatMount) this.chatMount.flash(reason);
-      return;
+      console.info('[dsh-pet] 看屏幕已生成 pet=' + this.pet.id + ' ' + String(result.text || '').length + ' 字');
+    } catch (error) {
+      const reason = error && error.message ? error.message : String(error);
+      console.warn('[dsh-pet] 看屏幕失败 pet=' + this.pet.id + '：' + reason);
+      this.showWhisper('看屏幕失败了：' + reason.slice(0, 60), undefined, undefined, 10000, false);
+    } finally {
+      this.glanceBusy = false;
     }
-    if (this.chatMount) {
-      this.chatMount.setEncoded(encoded);
-      return;
-    }
-    this.showChatFromMenu(undefined, encoded);
+  },
+
+  /** 把截屏（完整 JPEG base64）缩到长边 maxSide 的 JPEG；本身不超限就原样用。 */
+  async shrinkShotForGlance(encoded, maxSide, quality) {
+    const longest = Math.max(encoded.width || 0, encoded.height || 0);
+    if (longest > 0 && longest <= maxSide) return { base64: encoded.base64, mediaType: encoded.mediaType };
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('截图解不开'));
+      img.src = encoded.previewUrl;
+    });
+    const w0 = img.naturalWidth || img.width;
+    const h0 = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxSide / Math.max(w0, h0));
+    const w = Math.max(1, Math.round(w0 * scale));
+    const h = Math.max(1, Math.round(h0 * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) throw new Error('没有画布');
+    ctx2d.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    return { base64: dataUrl.slice(dataUrl.indexOf(',') + 1), mediaType: 'image/jpeg' };
   },
 
   showChatFromMenu(image, encoded) {

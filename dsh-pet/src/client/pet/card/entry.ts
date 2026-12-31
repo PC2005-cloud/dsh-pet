@@ -7,12 +7,16 @@
 import {
   CHAT_HOTKEY_HINT,
   createHearHold,
-  isCaptureHotkey,
+  isGlanceHotkey,
   mountChatDialog,
   type ChatDialogMount,
   type EncodedImage,
 } from '../../../shared/chat/index.ts';
-import { captureDisplayFrame } from '../../../shared/chat/capture.ts';
+import {
+  GLANCE_FRAME_MAX_SIDE,
+  GLANCE_FRAME_QUALITIES,
+  captureDisplayFrame,
+} from '../../../shared/chat/capture.ts';
 import { displayOfHotkey } from '../../../shared/display-hotkey.ts';
 import { SLEEP_HOTKEY_HINT, isSleepHotkey } from '../../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT, isTodoHotkey } from '../../../shared/todo/hotkey.ts';
@@ -282,6 +286,43 @@ export function createCardEntry(rt: CardEntryRuntime) {
       void captureInto();
     };
 
+    /** 看屏幕是否正在进行：浏览器抓屏要弹系统选择器，连按 S 不能叠出多个。 */
+    const glanceBusyRef = useRef(false);
+    /**
+     * 看屏幕（悬停 S 键）：抓一帧桌面压到 1280 → POST /glance → 评论经 /state 回来弹气泡。
+     * 抓屏被取消或接口失败只记日志，不弹对话弹窗。
+     */
+    const glance = (): void => {
+      if (glanceBusyRef.current) return;
+      glanceBusyRef.current = true;
+      void (async () => {
+        const petId = cfgRef.current.id;
+        try {
+          const encoded = await captureDisplayFrame({
+            maxSide: GLANCE_FRAME_MAX_SIDE,
+            qualities: GLANCE_FRAME_QUALITIES,
+          });
+          const url = ROUTE_PATH + '/glance?pet=' + encodeURIComponent(petId) + '&surface=web';
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ attachment: { mediaType: encoded.mediaType, data: encoded.base64 } }),
+          });
+          const result = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!response.ok || !result || result.ok === false) {
+            const fallback = result && (result.message || result.reason) ? result.message || result.reason : 'HTTP ' + response.status;
+            throw new Error(String(fallback));
+          }
+          console.info('[dsh-pet] 看屏幕已生成 pet=' + petId + ' ' + String(result.text || '').length + ' 字');
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          console.warn('[dsh-pet] 看屏幕失败 pet=' + petId + '：' + reason);
+        } finally {
+          glanceBusyRef.current = false;
+        }
+      })();
+    };
+
     // 悬停标记：快捷键与拖拽都只在"鼠标停在这只宠物上"时生效，避免和页面其它交互抢事件。
     const hoverRef = useRef(false);
     const startPickPositionRef = useRef<() => void>(() => {});
@@ -320,6 +361,8 @@ export function createCardEntry(rt: CardEntryRuntime) {
     openChatWithImageRef.current = openChatWithImage;
     const screenshotRef = useRef<() => void>(screenshot);
     screenshotRef.current = screenshot;
+    const glanceRef = useRef<() => void>(glance);
+    glanceRef.current = glance;
     // 全局快捷键要能遥控这一只：登记开关窗、开关录音、截图与指定位置，卸载时摘掉。
     // 句柄里全走 ref，卡片重渲染不会让登记表拿到过期闭包；cfgRef 本身也是稳定引用，列进依赖只为满足规则。
     useEffect(
@@ -337,7 +380,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
         }),
       [cfgRef],
     );
-    // 悬停键共用一次挂载：L 开对话、按住 M 说话、S 截图、Z 切换睡/醒、D 开关待办、N 笔记、G 指定位置、1-4 切显示位置。
+    // 悬停键共用一次挂载：L 开对话、按住 M 说话、S 看屏幕、Z 切换睡/醒、D 开关待办、N 笔记、G 指定位置、1-4 切显示位置。
     // 全部只在鼠标停在这只宠物上时生效；按住说话另有一条——焦点在宠物自己的弹窗里也算，
     // 但在弹窗输入框里打字时不算（否则拼音里的 m 会被当成开录，见 createHearHold）。
     useEffect(() => {
@@ -370,9 +413,9 @@ export function createCardEntry(rt: CardEntryRuntime) {
           switchDisplayRef.current(display);
           return;
         }
-        if (isCaptureHotkey(e)) {
+        if (isGlanceHotkey(e)) {
           e.preventDefault();
-          screenshotRef.current();
+          glanceRef.current();
           return;
         }
         if (isSleepHotkey(e)) {

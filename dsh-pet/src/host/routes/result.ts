@@ -16,6 +16,7 @@ export type ResultReason =
   | 'bad-request'
   | 'download-failed'
   | 'generate-error'
+  | 'glance-busy'
   | 'install-failed'
   | 'internal-error'
   | 'invalid-json'

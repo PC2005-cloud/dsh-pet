@@ -10,7 +10,7 @@
  */
 import type { FunctionComponent } from 'react';
 import { HEAR_HOTKEY_HINT } from '../../shared/chat/hear-hold.ts';
-import { CAPTURE_HOTKEY_HINT, CHAT_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
+import { CHAT_HOTKEY_HINT, GLANCE_HOTKEY_HINT } from '../../shared/chat/hotkey.ts';
 import { DISPLAY_HOTKEY_HINTS } from '../../shared/display-hotkey.ts';
 import { PICK_POSITION_HOTKEY_HINT } from '../../shared/pick-position-hotkey.ts';
 import { SLEEP_HOTKEY_HINT } from '../../shared/sleep-hotkey.ts';
@@ -93,7 +93,7 @@ export function makeShortcutsCard(rt: SettingsRuntime, ctx: ShortcutHost): Funct
           children: [
             row('shortcutRowChat', CHAT_HOTKEY_HINT),
             row('shortcutRowHold', HEAR_HOTKEY_HINT),
-            row('shortcutRowCapture', CAPTURE_HOTKEY_HINT),
+            row('shortcutRowGlance', GLANCE_HOTKEY_HINT),
             row('shortcutRowPaste', PASTE_KEYCAP),
             row('shortcutRowTodo', TODO_HOTKEY_HINT),
             row('shortcutRowNote', NOTE_HOTKEY_HINT),

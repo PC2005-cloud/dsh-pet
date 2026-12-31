@@ -38,6 +38,7 @@ export const ru: Record<Key, string> = {
   shortcutRowHold: 'Удерживать для речи',
   shortcutRowHear: 'Голосовой ввод',
   shortcutRowCapture: 'Снимок экрана',
+  shortcutRowGlance: 'Посмотреть на экран',
   shortcutRowPaste: 'Вставить изображение',
   shortcutRowTodo: 'Задачи',
   shortcutRowNote: 'Заметки',

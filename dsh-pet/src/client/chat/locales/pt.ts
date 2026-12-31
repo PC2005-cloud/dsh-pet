@@ -54,4 +54,8 @@ export const pt: Record<Key, string> = {
   stampYesterday: 'Ontem',
   stampMonthDay: '{day}/{month}',
   stampFullDate: '{day}/{month}/{year}',
+  historyKindWhisper: 'Sussurro',
+  historyKindGlanceManual: 'Olhada · manual',
+  historyKindBroadcast: 'Mensagem externa',
+  historyKindTodo: 'Lembrete de tarefa',
 };
