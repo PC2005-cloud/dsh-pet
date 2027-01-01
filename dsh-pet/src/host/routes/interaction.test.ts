@@ -11,11 +11,11 @@ import type { GeneratedReply, PetRouteDeps, RouteInput } from './types.ts';
 
 /** 造一份只满足 /whisper 分支的依赖：宠物定位恒命中，生成行为由调用方给。 */
 function harness(whisper: (petId: string, image?: string) => Promise<GeneratedReply>) {
-  const calls: { petId: string; image?: string; voiceTo?: string }[] = [];
+  const calls: { petId: string; image?: string; voiceTo?: string; kind?: string }[] = [];
   const deps = {
     requirePet: () => ({ ok: true, petId: 'main', entry: 'main', conf: {}, pet: {} }),
-    publishWhisper: (petId: string, image?: string, voiceTo?: string) => {
-      calls.push({ petId, image, voiceTo });
+    publishWhisper: (petId: string, image?: string, voiceTo?: string, kind?: string) => {
+      calls.push({ petId, image, voiceTo, kind });
       return whisper(petId, image);
     },
   } as unknown as PetRouteDeps;
@@ -54,7 +54,7 @@ describe('handleInteractionRoutes —— /whisper 的指定配图', () => {
     const result = await call('?pet=main&image=' + encodeURIComponent('大的要来啦'));
     assert.deepEqual(
       calls,
-      [{ petId: 'main', image: '大的要来啦', voiceTo: undefined }],
+      [{ petId: 'main', image: '大的要来啦', voiceTo: undefined, kind: undefined }],
       '图名必须原样透传，不解码错位',
     );
     assert.equal((result as { obj: { image?: string } }).obj.image, '大的要来啦');
@@ -63,7 +63,7 @@ describe('handleInteractionRoutes —— /whisper 的指定配图', () => {
   test('不带 ?image=：生成函数收到 undefined（随机/纯文本那条老路径）', async () => {
     const { calls, call } = harness(async () => ({ ok: true, text: '好呀' }));
     await call('?pet=main');
-    assert.deepEqual(calls, [{ petId: 'main', image: undefined, voiceTo: undefined }]);
+    assert.deepEqual(calls, [{ petId: 'main', image: undefined, voiceTo: undefined, kind: undefined }]);
   });
 
   test('图不在池内：unknown-image 原样透出，不糊成 generate-error', async () => {
@@ -73,5 +73,19 @@ describe('handleInteractionRoutes —— /whisper 的指定配图', () => {
     assert.equal((result as { status: number }).status, 200, '业务失败沿用「HTTP 200 + 失败实体」');
     assert.equal(body.ok, false);
     assert.equal(body.reason, 'unknown-image', '调用方按 reason 分支，不能被归一化掉');
+  });
+});
+
+describe('handleInteractionRoutes —— /whisper 的来源参数', () => {
+  test('kind=whisper 原样透传；缺省或 manual 交给生成层默认的手动语义', async () => {
+    const auto = harness(async () => ({ ok: true, text: '好' }));
+    await auto.call('?pet=main&kind=whisper');
+    assert.equal(auto.calls[0]?.kind, 'whisper');
+
+    for (const query of ['?pet=main', '?pet=main&kind=manual', '?pet=main&kind=unknown']) {
+      const manual = harness(async () => ({ ok: true, text: '好' }));
+      await manual.call(query);
+      assert.equal(manual.calls[0]?.kind, undefined, query + ' 不应被当成周期来源');
+    }
   });
 });

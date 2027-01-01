@@ -45,7 +45,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 
 | 接口 | 功能 |
 | --- | --- |
-| `POST /dsh-pet-7340/whisper?pet=` | 让桌宠**生成**一句碎碎念并写进气泡 |
+| `POST /dsh-pet-7340/whisper?pet=` | 让桌宠**生成**一句碎碎念并写进气泡；周期触发可带 `kind=whisper` 标记来源 |
 | `POST /dsh-pet-7340/broadcast?pet=` | **第三方投喂**（需锁）：把给定文本写进气泡 |
 | `POST /dsh-pet-7340/bubble/clear?pet=` | **清空气泡**（需锁） |
 | `POST /dsh-pet-7340/chat?pet=` | 对桌宠说一句话并生成回复，同时写入对话记忆 |
@@ -166,12 +166,15 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
     "balance": {…}, "workStatus": {…}, "notify": {…}, "config": {…}, "menu": {…}, "focusSession": {…}, "env": {…}
   },
   "pets": {                   // 每只宠物各自一份；键是宠物 id（可含点号，勿切分）
-    "main": { "say": {…}, "anim": {…}, "position": {…}, "throw": {…}, "lock": {…}, "sleep": {…} }
+    "main": { "say": {…}, "anim": {…}, "position": {…}, "throw": {…}, "lock": {…}, "sleep": {…}, "whisper": {…} }
   }
 }
 ```
 
 每个 `{…}` 是一个叶子 `{ counter, data }`：**`counter` 变了就表示它更新了**（唯一判据）。
+
+`pets.<id>.whisper` 是周期碎碎念的触发指令，`data` 为 `{ surface: "web" | "desktop" }`；
+只有目标显示端收到后调用 `/whisper`（带 `kind=whisper`）。它是事件，首拉只记基线，不重放。
 
 **长轮询**：`?since=<上次的顶层 counter>&timeout=<ms>`（成对必填，上限 10s）。有字段改变就
 **立刻返回**，否则一直挂到 `timeout` 到点；返回体与不带参数时一样。

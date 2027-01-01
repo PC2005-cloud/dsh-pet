@@ -23,6 +23,7 @@ import {
   readSay,
   readSleep,
   readThrow,
+  readWhisperTrigger,
   resolveLeafPath,
   takeChanged,
   type PollState,
@@ -112,8 +113,8 @@ describe('resolveLeafPath —— 路径解析成落点（分发规则的唯一�
     }
   });
 
-  test('pets 的五类叶子各自带上宠物 id', () => {
-    for (const name of ['say', 'anim', 'position', 'throw', 'lock'] as const) {
+  test('pets 的叶子各自带上宠物 id', () => {
+    for (const name of ['say', 'anim', 'position', 'throw', 'lock', 'whisper'] as const) {
       assert.deepEqual(resolveLeafPath('pets.main.' + name), { where: 'pet', name, petId: 'main' });
     }
   });
@@ -549,5 +550,18 @@ describe('readEnv —— 环境叶子解析', () => {
       readEnv({ counter: 1, data: { petId: 'main', ts: 1, weather: { ...DATA.weather, temperatureC: '冷' } } }),
       null,
     );
+  });
+});
+
+describe('readWhisperTrigger —— 周期碎碎念触发叶子', () => {
+  test('web / desktop 原样取出目标端', () => {
+    assert.deepEqual(readWhisperTrigger({ counter: 1, data: { surface: 'web' } }), { surface: 'web' });
+    assert.deepEqual(readWhisperTrigger({ counter: 1, data: { surface: 'desktop' } }), { surface: 'desktop' });
+  });
+
+  test('缺目标端、非法值或 data 非对象 → null', () => {
+    for (const data of [{}, { surface: 'both' }, { surface: 'any' }, { surface: '' }, null, 'web', 1]) {
+      assert.equal(readWhisperTrigger({ counter: 1, data }), null, JSON.stringify(data) + ' 应被跳过');
+    }
   });
 });

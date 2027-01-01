@@ -14,6 +14,7 @@ import { readMenuItems } from '../../shared/menu.ts';
 import {
   fetchState,
   flattenCounters,
+  postAction,
   readAnim,
   readBalance,
   readEnv,
@@ -22,6 +23,7 @@ import {
   readSay,
   readSleep,
   readThrow,
+  readWhisperTrigger,
   readWorkStatus,
   resolveLeafPath,
   takeChanged,
@@ -273,6 +275,16 @@ export function createPetMulti(
             if (!said) return;
             sayRef.current[petId] = { ...said, seq: (sayRef.current[petId]?.seq ?? 0) + 1 };
             setSayTick((t) => t + 1);
+            return;
+          }
+          case 'whisper': {
+            const hit = readWhisperTrigger(leaf);
+            if (!hit || hit.surface !== 'web') return;
+            void postAction(
+              ROUTE_PATH + '/whisper?pet=' + encodeURIComponent(petId) + '&surface=web&kind=whisper',
+            ).then((ok) => {
+              if (!ok) console.warn('[dsh-pet] 周期碎碎念触发请求失败 pet=' + petId);
+            });
             return;
           }
           case 'anim': {

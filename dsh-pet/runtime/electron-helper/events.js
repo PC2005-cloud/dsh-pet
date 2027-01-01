@@ -386,6 +386,20 @@ function applySayLeaf(petId, leaf) {
   }
 }
 
+/** 周期碎碎念触发叶子 → 桌面端调用 /whisper；带 kind=whisper 让生成侧沿用自动语音开关。 */
+function applyWhisperLeaf(petId, leaf) {
+  const hit = S.readWhisperTrigger(leaf);
+  if (!hit || hit.surface !== 'desktop') return;
+  if (!sprites.some((s) => s.pet.id === petId)) return;
+  S.postAction(WHISPER_URL + '?pet=' + encodeURIComponent(petId) + '&surface=desktop&kind=whisper')
+    .then((ok) => {
+      if (!ok) console.warn('[dsh-pet] 周期碎碎念触发请求失败 pet=' + petId);
+    })
+    .catch((error) => {
+      console.warn('[dsh-pet] 周期碎碎念触发请求异常', error);
+    });
+}
+
 /** 工作状态叶子 → 各宠物切档位动画 + 气泡（含回到空闲：state=null 用于收起常驻气泡） */
 function applyWorkStatusLeaf(leaf) {
   const snap = S.toWorkStatus(leaf.data);
@@ -506,6 +520,8 @@ async function pollStateOnce() {
       else if (change.path.startsWith('pets.') && change.path.endsWith('.say')) {
         // 宠物 id 允许含点号：按前缀/后缀切片，绝不 split('.')
         applySayLeaf(change.path.slice('pets.'.length, -'.say'.length), change.leaf);
+      } else if (change.path.startsWith('pets.') && change.path.endsWith('.whisper')) {
+        applyWhisperLeaf(change.path.slice('pets.'.length, -'.whisper'.length), change.leaf);
       } else if (change.path.startsWith('pets.') && change.path.endsWith('.anim')) {
         // 点播动画：同样按前缀/后缀切片（counter 每次写入都递增，连点两次也会分发两次）
         applyAnimLeaf(change.path.slice('pets.'.length, -'.anim'.length), change.leaf);

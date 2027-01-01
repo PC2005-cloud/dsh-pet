@@ -6,7 +6,7 @@
  */
 import { findPetInstance, flattenPetList, readAllConfig } from '../config.ts';
 import { PAGE_VISIBLE_TTL_MS } from '../page-visibility.ts';
-import { isDisplayed } from '../surface.ts';
+import { isDisplayed, pickVoiceSurface, type VoiceTarget } from '../surface.ts';
 import { automaticWhisperSchedule, shouldSkipForHiddenPage } from '../whisper-policy.ts';
 import { clampPeriodSec } from './period.ts';
 import type { BalancePoll } from './balance-poll.ts';
@@ -18,10 +18,10 @@ import type { HostContext } from './context.ts';
 /** 梦话周期的兜底值（秒）：配置里 eventsRefreshSec.sleepTalk 缺失/非法时用它。 */
 const SLEEP_TALK_DEFAULT_SEC = 60;
 
-/** 错峰队列里相邻两只之间的间隔（ms）：同拍到点的宠物依次开口，才会错开冒泡与语音。 */
-const WHISPER_STAGGER_MS = 10_000;
+/** 错峰队列里相邻两条触发之间的间隔（ms）：只用于错开前端显示，不等待上一只生成完成。 */
+const WHISPER_STAGGER_MS = 15_000;
 
-/** 错峰队列上限：6 只 × 10s = 60s，正好覆盖最短周期，队列不会追着拍跑。 */
+/** 错峰队列上限：宠物多、周期短时宁可这一拍少触发几句，也不让队列无限增长。 */
 const WHISPER_QUEUE_MAX = 6;
 
 /** 轮询循环的输入。 */
@@ -34,12 +34,12 @@ export type LoopsInput = {
   Pick<PetLookup, 'lock'> &
   Pick<PetLookup, 'sleep'> &
   Pick<HostSetup, 'log'> &
-  Pick<ChatMemory, 'publishWhisper'> &
   Pick<ChatMemory, 'publishSleepTalk'> &
   Pick<BalancePoll, 'refreshBalance'> &
   Pick<HostSetup, 'standaloneAiPolicy'> &
   Pick<BalancePoll, 'whisperPeriodSec'> &
-  Pick<HostSetup, 'pageVisibility'>;
+  Pick<HostSetup, 'pageVisibility'> &
+  Pick<HostSetup, 'state'>;
 
 /** 注册轮询循环；返回的清理函数由 ctx.effect 收集。 */
 export function registerLoops(deps: LoopsInput): void {
@@ -51,11 +51,11 @@ export function registerLoops(deps: LoopsInput): void {
     lock,
     log,
     pageVisibility,
-    publishWhisper,
     publishSleepTalk,
     refreshBalance,
     sleep,
     standaloneAiPolicy,
+    state,
     whisperPeriodSec,
   } = deps;
 
@@ -121,37 +121,25 @@ export function registerLoops(deps: LoopsInput): void {
   ctx.effect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    /** 待发布的宠物（FIFO）；一次只发一只，两只之间隔 {@link WHISPER_STAGGER_MS}。 */
-    const pending: string[] = [];
-    /** 队列内相邻两只之间的等待句柄；与拍定时器分开计，两者都要在卸载时清掉。 */
+    /** 待触发的宠物（FIFO）：记下目标端，两条之间隔 {@link WHISPER_STAGGER_MS}。 */
+    const pending: { petId: string; surface: VoiceTarget }[] = [];
+    /** 队列内相邻两条触发之间的等待句柄；与拍定时器分开计，两者都要在卸载时清掉。 */
     let drainTimer: ReturnType<typeof setTimeout> | null = null;
 
-    /** 是否已经有一只正在生成；同一时刻只允许一只，否则两只仍会同时写出气泡。 */
-    let pumping = false;
-
     /**
-     * 从队列取下一只发布，等它写完再隔一个间隔发下一只。
+     * 从队列取下一只写触发状态，再隔一个间隔写下一条。
      *
-     * 间隔从「文字真的写进状态」算起，而不是从发起点算：单次生成耗时在 3–15 秒之间波动，
-     * 从发起点算的固定间隔会被慢的那只吃掉，两只又撞到一起。
+     * 间隔从上一条触发写进状态算起，不等待模型生成：这里只负责错开前端的显示时机。
      */
-    async function pump(): Promise<void> {
-      if (disposed || pumping || drainTimer !== null) return;
-      const petId = pending.shift();
-      if (petId === undefined) return;
-      pumping = true;
-      try {
-        // kind=whisper 让生成侧按 voiceWhisperEnabled 决定要不要带 voiceTo。
-        await publishWhisper(petId, undefined, undefined, 'whisper');
-      } catch {
-        // 单只失败不挡住后面的宠物：原因已经由 publishWhisper 记过日志。
-      } finally {
-        pumping = false;
-      }
+    function pump(): void {
+      if (disposed || drainTimer !== null) return;
+      const next = pending.shift();
+      if (next === undefined) return;
+      state.writePet(next.petId, 'whisper', { surface: next.surface });
       if (disposed || pending.length === 0) return;
       drainTimer = setTimeout(() => {
         drainTimer = null;
-        void pump();
+        pump();
       }, WHISPER_STAGGER_MS);
     }
 
@@ -193,7 +181,8 @@ export function registerLoops(deps: LoopsInput): void {
           // 放在 min 之前：不可见的宠物也不该把整拍的周期拖住。不推进 lastWhisperAt——
           // 与占用锁同一口径，重新可见后下一拍立刻补一句。
           const display = String(pet.display ?? '');
-          if (!isDisplayed(display)) {
+          const surface = pickVoiceSurface(display);
+          if (surface === null) {
             skipped.push(petId + ': display=none');
             continue;
           }
@@ -232,10 +221,10 @@ export function registerLoops(deps: LoopsInput): void {
           due += 1;
           // 在调度时记：排队不改变周期语义，单只仍然每 sec 秒一句。
           lastWhisperAt.set(petId, now);
-          log.info(`[dsh-pet] 碎碎念到点 pet=${petId}（周期 ${sec}s），入队待发`);
-          pending.push(petId);
+          log.info(`[dsh-pet] 碎碎念到点 pet=${petId}（周期 ${sec}s），入队待触发`);
+          pending.push({ petId, surface });
         }
-        void pump(); // 本拍到点的宠物开始逐只发布
+        pump(); // 本拍到点的宠物开始逐条写触发
         if (Number.isFinite(min)) next = min;
         // 每拍一行汇总：调度是否还在跑、下一拍多久、为什么跳过，全在这一行里（300s 一条，量可忽略）
         log.info(

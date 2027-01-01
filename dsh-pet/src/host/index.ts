@@ -271,11 +271,11 @@ export function apply(ctx: any): void {
     lock,
     log,
     pageVisibility: setup.pageVisibility,
-    publishWhisper,
     publishSleepTalk,
     refreshBalance,
     sleep,
     standaloneAiPolicy,
+    state,
     whisperPeriodSec,
   });
 

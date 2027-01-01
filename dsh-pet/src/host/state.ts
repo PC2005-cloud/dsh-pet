@@ -24,11 +24,11 @@ export interface StateLeaf {
 export type SectionName = 'balance' | 'workStatus' | 'notify' | 'config' | 'menu' | 'focusSession' | 'env';
 
 /** 每宠物段（say = 要说的话；anim = 要播的动画名；position = 要挪到的位置；throw = 要给的初速度；
- *  lock = 占用锁状态；sleep = 睡觉状态）。
- *  say / anim / position / throw 是 host → 前端的指令：前端读到即执行，不往它们写任何东西。
+ *  lock = 占用锁状态；sleep = 睡觉状态；whisper = 周期碎碎念触发与目标端）。
+ *  say / anim / position / throw / whisper 是 host → 前端的指令：前端读到即执行，不往它们写任何东西。
  *  `lock` / `sleep` 是状态不是指令：前端读它决定要不要冻结或播睡姿，并按叶子里的值自己收尾——
  *  宿主侧没有定时器（见 ./lock、./sleep）。 */
-export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'lock' | 'sleep';
+export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'lock' | 'sleep' | 'whisper';
 
 /** S 的完整形态（GET /state 的响应体）。
  *  `counter` 是整份 S 的版本号 = 最后一次写入的编号，顶层而非叶子：调用方拿它当 `?since=` 回传。 */
@@ -149,6 +149,7 @@ export class PollStateStore {
         throw: emptyLeaf(),
         lock: emptyLeaf(),
         sleep: emptyLeaf(),
+        whisper: emptyLeaf(),
       };
       this.pets.set(petId, entry);
     }

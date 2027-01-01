@@ -73,7 +73,7 @@ ctx.get('petApi7340').progress('main');
 | --- | --- | --- |
 | `counter` | number | 整份状态的版本号；任意叶子被写入都递增 |
 | `sections` | `Record<SectionName, StateLeaf>` | 全局段：`balance` / `workStatus` / `notify` / `config` / `menu` |
-| `pets` | `Record<petId, Record<PetLeafName, StateLeaf>>` | 每只宠物的叶子：`say` / `anim` / `position` / `throw` / `lock` |
+| `pets` | `Record<petId, Record<PetLeafName, StateLeaf>>` | 每只宠物的叶子：`say` / `anim` / `position` / `throw` / `lock` / `sleep` / `whisper` |
 
 每个叶子都是 `{ counter, data }`：`counter` 变了就说明这一项变过，`data` 是它当前的值（`null` = 还没写过）。
 

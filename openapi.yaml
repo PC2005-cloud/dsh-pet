@@ -123,7 +123,8 @@ paths:
               "anim":     { "counter": 1755000000004, "data": { "name": "东张西望" } },
               "position": { "counter": 1755000000005, "data": { "x": 0.5, "y": 0.35, "mode": "spring" } },
               "throw":    { "counter": 1755000000006, "data": { "angle": 45, "power": 1 } },
-              "lock":     { "counter": 1755000000007, "data": { "locked": false } }
+              "lock":     { "counter": 1755000000007, "data": { "locked": false } },
+              "whisper":  { "counter": 1755000000008, "data": { "surface": "desktop" } }
             }
           }
         }
@@ -132,10 +133,13 @@ paths:
         **约定与注意事项**：
 
         - `sections` 是**全局**段，所有端共享一份；`pets.<id>` 是**每只宠物**各自一份。
-        - `pets.<id>` 的五个槽位（`say` / `anim` / `position` / `throw` / `lock`）**是一起建的**：
-          只要该宠物被写过任意一个叶子，五个键就都存在；没写过的那个是
+        - `pets.<id>` 的七个槽位（`say` / `anim` / `position` / `throw` / `lock` / `sleep` / `whisper`）**是一起建的**：
+          只要该宠物被写过任意一个叶子，七个键就都存在；没写过的那个是
           `{ "counter": 0, "data": null }`。而**从没被写过任何叶子**的宠物，整个条目都不出现在
           `pets` 里。
+        - `pets.<id>.whisper` 是**周期碎碎念的触发指令**：`data` 为 `{ "surface": "web" | "desktop" }`，
+          只有目标显示端收到后调用 `POST /whisper?...&kind=whisper`。它是事件，首拉只记基线、不重放；
+          生成结果仍写在 `pets.<id>.say`，本叶子不会写入对话内容。
         - `position` / `throw` 是**运动指令**（宿主 → 渲染端），与 `anim` 同族：渲染端读到就执行，
           **不往回写**。它们是 `POST /position` 与 `POST /throw` 的落点，本身不含"宠物现在在哪"
           这类状态。
@@ -556,6 +560,9 @@ paths:
 
         - `whisperEnabled` 配置**不门控本端点**：那个字段只关自动周期碎碎念，
           手动/接口触发始终可用，不受它影响。
+        - `?kind=whisper` 标记这次调用来自周期触发：路由只把已有来源参数透传下去，
+          语音是否播放改由 `voiceWhisperEnabled` 决定，第三方碎碎念实现也会收到 `kind: "whisper"`。
+          缺省或其他值仍按手动处理；本端点不因这个参数重新检查周期调度闸门。
         - 生成失败时**不写 S**（不会伪造文案、也不会弹错误气泡），宿主打一条 `console.warn`，
           本端点返回 `{ ok: false, reason: 'generate-error' }`。
         - 若该宠物条目开启了 `whisperImageEnabled` 且表情包池非空，
@@ -574,6 +581,14 @@ paths:
             指定本次使用的表情包名称（= 该宠物所属条目 `memes` 的键，不含扩展名）。
             给了就只用这张；不在池内（名称写错，或图片文件已被删除）返回 `unknown-image`。
             缺省 = 按 `whisperImageEnabled` 随机抽一张，或纯文本。
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: |
+            调用来源。只有精确传 `whisper` 时按周期来源处理；缺省或其他值均按手动处理。
+            只影响已有的语音开关与第三方碎碎念实现的入参，不改变生成流程与返回结构。
           schema:
             type: string
       responses:
@@ -4192,7 +4207,7 @@ components:
           description: 每只宠物各自一份；键是宠物 id（**可含点号，勿切分**）
           additionalProperties:
             type: object
-            required: [say, anim, position, throw, lock, sleep]
+            required: [say, anim, position, throw, lock, sleep, whisper]
             properties:
               say:
                 $ref: "#/components/schemas/SayLeaf"
@@ -4206,6 +4221,8 @@ components:
                 $ref: "#/components/schemas/LockLeaf"
               sleep:
                 $ref: "#/components/schemas/SleepLeaf"
+              whisper:
+                $ref: "#/components/schemas/WhisperLeaf"
       examples:
         typical:
           summary: 一只有余额与碎碎念的宠物
@@ -4771,6 +4788,31 @@ components:
             - $ref: "#/components/schemas/Say"
             - $ref: "#/components/schemas/SayClear"
             - type: "null"
+
+    WhisperLeaf:
+      type: object
+      required: [counter, data]
+      properties:
+        counter:
+          $ref: "#/components/schemas/Counter"
+        data:
+          description: |
+            周期碎碎念的触发指令；`null` = 从未写过。
+            **这是指令不是状态上报**：宿主写、指定显示端读到后调用 `/whisper`，渲染端不往回写。
+          oneOf:
+            - $ref: "#/components/schemas/WhisperTrigger"
+            - type: "null"
+
+    WhisperTrigger:
+      type: object
+      required: [surface]
+      properties:
+        surface:
+          type: string
+          enum: [web, desktop]
+          description: |
+            这一次由哪一端响应：`web` = 网页端，`desktop` = 桌面 helper。
+            宿主按 `pickVoiceSurface(display)` 选定（桌面优先）；其他显示端忽略这条触发。
 
     SleepLeaf:
       type: object
