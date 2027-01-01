@@ -14,6 +14,9 @@ import { generateChat } from './chat.ts';
 
 const PROVIDER = { provider: 'current', model: 'main-model' };
 
+/** 固定“现在”：历史前缀是否带年份取决于日历，测试不能跟着真实日期跨年。 */
+const FIXED_NOW = new Date(2026, 10, 2, 12, 0).getTime();
+
 /** 造一个假 ctx，把每次 stream 的完整参数记进 options。 */
 function fakeCtx() {
   const options: Record<string, unknown>[] = [];
@@ -49,8 +52,9 @@ async function send(
 }
 
 describe('generateChat —— 历史消息的时间前缀', () => {
-  test('隔了两天的 user 消息 → 带 [月日 时:分] 前缀', async () => {
-    const oldTs = Date.now() - 50 * 60 * 60 * 1000;
+  test('隔了两天的 user 消息 → 带 [月日 时:分] 前缀', async (t) => {
+    t.mock.method(Date, 'now', () => FIXED_NOW);
+    const oldTs = FIXED_NOW - 50 * 60 * 60 * 1000;
     const sent = await send([
       { role: 'user', content: '睡觉了鲸鲸，午安', ts: oldTs },
       { role: 'assistant', content: '晚安～做个好梦', ts: oldTs },
@@ -58,8 +62,9 @@ describe('generateChat —— 历史消息的时间前缀', () => {
     assert.match(textOf(sent, 0), /^\[\d{1,2}月\d{1,2}日 \d{2}:\d{2}\] 睡觉了鲸鲸，午安$/);
   });
 
-  test('assistant 历史消息不带前缀（模型会照抄自己那侧的格式）', async () => {
-    const oldTs = Date.now() - 50 * 60 * 60 * 1000;
+  test('assistant 历史消息不带前缀（模型会照抄自己那侧的格式）', async (t) => {
+    t.mock.method(Date, 'now', () => FIXED_NOW);
+    const oldTs = FIXED_NOW - 50 * 60 * 60 * 1000;
     const sent = await send([
       { role: 'user', content: '睡觉了鲸鲸，午安', ts: oldTs },
       { role: 'assistant', content: '晚安～做个好梦', ts: oldTs },
@@ -67,8 +72,9 @@ describe('generateChat —— 历史消息的时间前缀', () => {
     assert.equal(textOf(sent, 1), '晚安～做个好梦');
   });
 
-  test('阈值内（30 分钟内）的连续对话 → 不加前缀', async () => {
-    const recent = Date.now() - 5 * 60 * 1000;
+  test('阈值内（30 分钟内）的连续对话 → 不加前缀', async (t) => {
+    t.mock.method(Date, 'now', () => FIXED_NOW);
+    const recent = FIXED_NOW - 5 * 60 * 1000;
     const sent = await send([
       { role: 'user', content: '在吗', ts: recent },
       { role: 'assistant', content: '在的', ts: recent },
@@ -77,19 +83,21 @@ describe('generateChat —— 历史消息的时间前缀', () => {
     assert.equal(textOf(sent, 1), '在的');
   });
 
-  test('本轮用户输入永不加前缀（它就是“现在”，由【当下】交代）', async () => {
-    const oldTs = Date.now() - 50 * 60 * 60 * 1000;
+  test('本轮用户输入永不加前缀（它就是“现在”，由【当下】交代）', async (t) => {
+    t.mock.method(Date, 'now', () => FIXED_NOW);
+    const oldTs = FIXED_NOW - 50 * 60 * 60 * 1000;
     const sent = await send([{ role: 'assistant', content: '晚安', ts: oldTs }]);
     const messages = sent.messages as { content: { text?: string }[] }[];
     assert.equal(textOf(sent, messages.length - 1), '鲸鲸，你今天干了什么？');
   });
 
-  test('跨年的历史 → 前缀带年份', async () => {
-    const year = new Date().getFullYear();
-    const lastYearTs = new Date(year - 1, 11, 31, 23, 59).getTime();
+  test('跨年的历史 → 前缀带年份', async (t) => {
+    const newYearNow = new Date(2027, 0, 1, 0, 30).getTime();
+    t.mock.method(Date, 'now', () => newYearNow);
+    const lastYearTs = new Date(2026, 11, 31, 23, 59).getTime();
     const sent = await send([{ role: 'user', content: '新年快乐', ts: lastYearTs }]);
     assert.ok(
-      textOf(sent, 0).startsWith(`[${year - 1}年12月31日 23:59] 新年快乐`),
+      textOf(sent, 0).startsWith('[2026年12月31日 23:59] 新年快乐'),
       `实际：${JSON.stringify(textOf(sent, 0))}`,
     );
   });
