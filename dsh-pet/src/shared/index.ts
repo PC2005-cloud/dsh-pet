@@ -14,6 +14,7 @@ export * from './displays.ts';
 export * from './motion.ts';
 export * from './balance/index.ts';
 export * from './whisper.ts';
+export * from './whisper-send.ts';
 export * from './config.ts';
 export * from './fonts.ts';
 export * from './notify.ts';

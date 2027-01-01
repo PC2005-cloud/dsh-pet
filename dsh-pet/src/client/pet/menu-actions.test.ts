@@ -8,6 +8,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createMenuActions, type MenuActionDeps } from './menu-actions.ts';
+import type { EncodedImage } from '../../shared/chat/encode.ts';
 import type { MenuLeaf } from '../../shared/menu.ts';
 import type { Animations } from '../../shared/types.ts';
 
@@ -130,15 +131,27 @@ describe('createMenuActions —— 点播动画', () => {
 });
 
 describe('createMenuActions —— 配图碎碎念', () => {
-  /** 临时接管全局 fetch（postAction 走它），返回被请求的 URL 列表。 */
-  function captureFetch(): { urls: string[]; restore: () => void } {
+  const SHOT: EncodedImage = {
+    base64: 'QUJD',
+    mediaType: 'image/jpeg',
+    bytes: 3,
+    width: 2,
+    height: 2,
+    resized: true,
+    previewUrl: 'data:image/jpeg;base64,QUJD',
+  };
+
+  /** 临时接管全局 fetch（postAction 走它），返回被请求的 URL 与请求体。 */
+  function captureFetch(): { urls: string[]; bodies: Array<string | undefined>; restore: () => void } {
     const urls: string[] = [];
+    const bodies: Array<string | undefined> = [];
     const original = globalThis.fetch;
-    globalThis.fetch = (async (input: unknown) => {
+    globalThis.fetch = (async (input: unknown, init?: unknown) => {
       urls.push(String(input));
+      bodies.push((init as { body?: string } | undefined)?.body);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    }) as typeof globalThis.fetch;
-    return { urls, restore: () => (globalThis.fetch = original) };
+    }) as unknown as typeof globalThis.fetch;
+    return { urls, bodies, restore: () => (globalThis.fetch = original) };
   }
 
   test('点具体的图：请求带上编码后的图名，仍走手动碎碎念端点', async () => {
@@ -165,6 +178,73 @@ describe('createMenuActions —— 配图碎碎念', () => {
     }
     assert.equal(captured.urls.length, 1);
     assert.doesNotMatch(captured.urls[0] ?? '', /image=/, '没点名具体图就不该带 image 参数');
+  });
+
+  test('截图开关关闭：不调用截图函数，请求不带请求体', async () => {
+    const captured = captureFetch();
+    let captures = 0;
+    try {
+      harness({
+        whisperScreenshotEnabled: () => false,
+        captureScreenshot: async () => {
+          captures += 1;
+          return SHOT;
+        },
+      }).actions.run({ label: '大的要来啦', action: 'whisper', image: '大的要来啦' } as MenuLeaf);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      captured.restore();
+    }
+    assert.equal(captures, 0, '开关关闭时不得捕获屏幕');
+    assert.equal(captured.urls.length, 1);
+    assert.equal(captured.bodies[0], undefined);
+    assert.match(captured.urls[0] ?? '', /image=/, '截图与指定表情包配图互不影响');
+  });
+
+  test('截图开启且成功：请求体带 attachment，同时保留指定配图参数', async () => {
+    const captured = captureFetch();
+    let captures = 0;
+    try {
+      harness({
+        whisperScreenshotEnabled: () => true,
+        captureScreenshot: async () => {
+          captures += 1;
+          return SHOT;
+        },
+      }).actions.run({ label: '大的要来啦', action: 'whisper', image: '大的要来啦' } as MenuLeaf);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      captured.restore();
+    }
+    assert.equal(captures, 1);
+    assert.equal(captured.urls.length, 1);
+    assert.match(captured.urls[0] ?? '', /image=/, '指定表情包仍是输出配图，不会被截图替代');
+    assert.deepEqual(JSON.parse(captured.bodies[0] ?? 'null'), {
+      attachment: { mediaType: 'image/jpeg', data: 'QUJD' },
+    });
+  });
+
+  test('截图失败：记录警告并改发无图请求，不阻止这次碎碎念', async () => {
+    const captured = captureFetch();
+    const warnings: string[] = [];
+    try {
+      harness({
+        whisperScreenshotEnabled: () => true,
+        captureScreenshot: async () => {
+          throw new Error('用户取消了');
+        },
+        warn: (message) => warnings.push(message),
+      }).actions.run({ label: '碎碎念', action: 'whisper' } as MenuLeaf);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      captured.restore();
+    }
+    assert.equal(captured.urls.length, 1);
+    assert.equal(captured.bodies[0], undefined);
+    assert.ok(
+      warnings.some((message) => message.includes('截图失败') && message.includes('用户取消了')),
+      warnings.join('\n'),
+    );
   });
 
   test('查询天气：POST /environment，带 pet、surface=any 与 fresh=1', async () => {

@@ -237,6 +237,7 @@ export function createCardRuntime(rt: PetRuntime) {
       stopMove: motion.stopMove,
       stopThrow: () => motion.flight.stop(),
       tryMove: motion.walk.tryMove,
+      whisperScreenshotEnabled: () => cfgRef.current.whisperScreenshotEnabled === true,
       warn: (message) => console.warn(message),
     });
     const menuActions = menuActionsRef.current;

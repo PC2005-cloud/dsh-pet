@@ -41,6 +41,7 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
         sleepEndTexts: conf.sleepEndTexts as string[] | undefined,
         sleepRefuseTexts: conf.sleepRefuseTexts as string[] | undefined,
         whisperModel: conf.whisperModel as ModelSelection | undefined,
+        whisperScreenshotEnabled: conf.whisperScreenshotEnabled as boolean | undefined,
         chatModel: conf.chatModel as ModelSelection | undefined,
         // 表情包三件套：右键「配图」菜单要按配置里的清单与顺序分组，客户端不读磁盘，
         // 所以只能在拍平时一并带出；文件是否存在由宿主在生成时校验（见 host/memes 的池判定）。

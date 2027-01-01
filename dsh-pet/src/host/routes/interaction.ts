@@ -6,6 +6,7 @@
  * @module dsh-pet/src/host/routes/interaction
  */
 import { readAllConfig } from '../config.ts';
+import type { PetImageRef } from '../image-attachment.ts';
 import { normalizeSurface, voiceTargetOfSurface } from '../surface.ts';
 import {
   decideBroadcast,
@@ -17,11 +18,12 @@ import {
 } from '../broadcast.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import type { RouteResult } from '../http.ts';
+import { admitImage } from './image-admission.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
 
 /** 会话交互领域：未命中返回 undefined，命中返回应答。 */
 export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
-  const { configPaths, lock, lockBlocked, memeDirsFor, publishWhisper, requirePet, sleep, state, surfaceBlocked } =
+  const { configPaths, lock, lockBlocked, log, memeDirsFor, publishWhisper, requirePet, sleep, state, surfaceBlocked } =
     deps;
   const { body, method, rest, url } = input;
 
@@ -78,6 +80,7 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
   // 缺省仍按手动处理，不在这里重新校验周期闸门。
   // ?image= 指定这一次用哪张图（右键「配图」菜单点了具体某张）：不在池内 → unknown-image，
   // 由 publishWhisper 判定，这里只搬运。
+  // 请求体可选 `attachment`（与 /chat 同形）：显示端按配置截到的当前屏幕，图片准入失败不阻断文本碎碎念。
   if (rest === 'whisper') {
     if (method !== 'POST') return methodNotAllowed();
     try {
@@ -89,11 +92,31 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
       // both / any 不足以指定一端，留空交给生成函数按 display 推导。
       const want = normalizeSurface(url.searchParams.get('surface'));
       const kind = url.searchParams.get('kind') === 'whisper' ? 'whisper' : undefined;
+      let screenshot: PetImageRef | undefined;
+      if (body !== undefined && body.trim() !== '') {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          return invalidJson();
+        }
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const attachment = (parsed as Record<string, unknown>).attachment;
+          if (attachment !== undefined) {
+            const admitted = await admitImage(deps, attachment);
+            if (admitted.ok) screenshot = admitted.ref;
+            else log.warn('[dsh-pet] 碎碎念截图不可用，退回纯文本：' + admitted.message);
+          }
+        }
+      }
       const r = await publishWhisper(
         who.petId,
         url.searchParams.get('image') ?? undefined,
         want === null ? undefined : voiceTargetOfSurface(want),
-        kind,
+        {
+          ...(kind === undefined ? {} : { kind }),
+          ...(screenshot === undefined ? {} : { screenshot }),
+        },
       );
       if (r.ok) return okResult({ ok: true, text: r.text, ...(r.image ? { image: r.image } : {}) });
       // 真实 reason 原样透出（独立模式是 `provider-missing`，见 ./whisper 的联合体）——

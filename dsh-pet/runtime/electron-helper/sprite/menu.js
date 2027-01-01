@@ -281,21 +281,23 @@ Object.assign(PetSprite.prototype, {
   // 「碎碎念」菜单：POST 动作让宿主立即新生成一句（写进 S）。动作不回文本，文本随版本号变化由
   // 挂着的长轮询送达。手动触发不受 whisperEnabled 限制（该字段只关自动周期）。
   // image 给了就只用这张（「配图」菜单点的是具体某张）：不在池内宿主回 unknown-image，本端只记日志。
+  // 截图开关开启时复用现有截屏函数；截图或请求失败由 S.requestWhisper 统一降级/告警。
   showWhisperFromMenu(image) {
     // surface 必填：本窗口就是桌面端
     // 桌面窗口是 file://，语音接口得走 bridge 绝对地址；念不念由 say.voiceTo 决定，
     // 本端身份在启动时已经 S.setSurface('desktop') 登记过。
     S.setVoiceBase(BASE);
-    // 图名是配置里的中文键，必须编码（可能含空格与全角字符）
-    const pic = image ? '&image=' + encodeURIComponent(image) : '';
-    S.postAction(WHISPER_URL + '?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop' + pic)
-      .then((ok) => {
-        if (!ok)
-          console.warn('[dsh-pet] 菜单碎碎念：生成动作未成功 pet=' + this.pet.id + (image ? ' image=' + image : ''));
-      })
-      .catch((e) => {
-        console.warn('[dsh-pet] 菜单碎碎念异常', e);
-      });
+    S.requestWhisper({
+      url: WHISPER_URL,
+      petId: this.pet.id,
+      surface: 'desktop',
+      ...(image === undefined ? {} : { image }),
+      screenshotEnabled: this.pet.whisperScreenshotEnabled === true,
+      capture: () => this.captureEncoded(),
+      warn: (message) => console.warn(message),
+    }).catch((e) => {
+      console.warn('[dsh-pet] 菜单碎碎念异常', e);
+    });
   },
 
   // 「对话」菜单：最简输入框（shared 组件）——回车发送后弹窗消失，回复用碎碎念同款显示（说话动画 +

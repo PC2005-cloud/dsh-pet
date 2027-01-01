@@ -13,6 +13,7 @@ import type { ConfigPaths } from '../config.ts';
 import type { EnvironmentFacts } from '../environment.ts';
 import type { RouteResult } from '../http.ts';
 import type { PetImageRef } from '../image-attachment.ts';
+import type { PublishWhisperOptions } from '../plugin/chat-memory.ts';
 import type { LockStore } from '../lock.ts';
 import type { FileLogger } from '../log-file.ts';
 import type { MenuRegistry } from '../menu.ts';
@@ -144,13 +145,13 @@ export interface PetRouteDeps {
   readonly refreshBalance: (manual?: boolean, petId?: string, provider?: string) => Promise<void>;
   /** 查此刻的环境（城市 + 天气）；fresh 为真时跳过缓存强制重查。 */
   readonly environment: (opts?: { fresh?: boolean; city?: string }) => Promise<EnvironmentFacts>;
-  /** 生成一条碎碎念；image 给了就用这张图（需在池内），缺省 = 按配置随机抽一张或纯文本。
-   *  voiceTo 由带 `?surface=` 的路由传请求面；kind=whisper 时按 voiceWhisperEnabled 决定要不要念。 */
+  /** 生成一条碎碎念；image 给了就用这张表情包（需在池内），缺省 = 按配置随机抽一张或纯文本。
+   *  voiceTo 由带 `?surface=` 的路由传请求面；options.kind=whisper 时按 voiceWhisperEnabled 决定要不要念。 */
   readonly publishWhisper: (
     petId: string,
     image?: string,
     voiceTo?: VoiceTarget,
-    kind?: 'whisper' | 'manual',
+    options?: PublishWhisperOptions,
   ) => Promise<GeneratedReply>;
   /** 读取对话记忆文件。 */
   readonly readMemory: () => Promise<Record<string, Record<string, { messages: ChatMemoryMessage[] }>>>;

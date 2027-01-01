@@ -142,6 +142,8 @@ export interface Pet {
   workStatusTexts?: string[][];
   /** 全局默认：碎碎念单独指定的服务商 + 模型；provider 与 model 都为空 = 跟随当前对话的模型 */
   whisperModel?: ModelSelection;
+  /** 条目级：碎碎念是否附带当前屏幕截图作为可选参考；缺省按关闭处理 */
+  whisperScreenshotEnabled?: boolean;
   /** 全局默认：对话单独指定的服务商 + 模型，都为空 = 跟随当前对话的模型 */
   chatModel?: ModelSelection;
   /** 全局默认：字体（种类 / 字号 / 是否随宠物大小缩放） */

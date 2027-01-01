@@ -101,6 +101,12 @@ export type ChatMemoryInput = {
   Pick<HostSetup, 'state'> &
   Pick<HostSetup, 'userRoot'>;
 
+/** 碎碎念生成的附加选项：来源控制语音与第三方语义，截图由宿主按配置门控。 */
+export interface PublishWhisperOptions {
+  readonly kind?: WhisperTrigger;
+  readonly screenshot?: PetImageRef;
+}
+
 /**
  * 创建对话与记忆。
  */
@@ -250,7 +256,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
 
   /** 生成并返回某宠物的一句碎碎念（周期调度、菜单手动触发与命令行共用）：人设取它自己的 whisperPrompt，
    *  没写回落到所属条目；成功写进 S 的 pets.<id>.say——碎碎念 / 命令气泡 / 对话回复在前端是同一条
-   *  展示链路，所以共用一个叶子。配图开关开启时从表情包池随机抽 1 张。
+   *  展示链路，所以共用一个叶子。配图开关开启时从表情包池随机抽 1 张；截图开关开启且本次已有截图时，
+   *  把该截图作为可选视觉参考送入生成。
    *  失败带回真实 reason（含 unknown-pet / unknown-image），成功带回生成的文本——调用方不必再拉一拍 /state。
    *
    *  @param petId - 目标宠物实例 id。
@@ -258,14 +265,15 @@ export function createChatMemory(deps: ChatMemoryInput) {
    *  不在池内返回 unknown-image；缺省 = 按开关随机抽或纯文本。
    *  @param voiceTo - 这一句该由哪一端念；缺省按它自己的 display 推导（桌面优先，见 {@link pickVoiceSurface}）。
    *  路由层带 `?surface=` 的会显式传请求面，其余调用点留空即可。
-   *  @param kind - 这次生成的来源：`whisper` = 周期调度，受 `voiceWhisperEnabled` 管；`manual` = 菜单、
-   *  斜杠命令、路由主动触发，不看那个开关（用户主动点的就是这一句）。缺省 `manual`。
+   *  @param options - 生成来源与截图：`kind=whisper` = 周期调度，受 `voiceWhisperEnabled` 管；
+   *  `manual` = 菜单、斜杠命令、路由主动触发，不看那个开关。缺省 `manual`。截图仅在条目开启
+   *  `whisperScreenshotEnabled` 时采用。
    */
   const publishWhisper = async (
     petId: string,
     image?: string,
     voiceTo?: VoiceTarget,
-    kind: WhisperTrigger = 'manual',
+    options: PublishWhisperOptions = {},
   ): Promise<
     | { ok: true; text: string; image?: string }
     | { ok: false; reason: 'provider-missing' | 'generate-error' | 'unknown-pet' | 'unknown-image'; message?: string }
@@ -275,6 +283,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 宠物可能在「校验那次读」与这里之间被删（配置随时会变，两次读之间就是窗口）：
     // 明确失败、不生成不写 S——写下去就是一只已不存在宠物的幽灵叶子（常驻到进程重启）。
     if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
+    const { kind = 'manual', screenshot: suppliedScreenshot } = options;
+    const screenshot = found.conf.whisperScreenshotEnabled === true ? suppliedScreenshot : undefined;
     // 每一类语音由自己的开关决定：周期调度看 voiceWhisperEnabled，手动触发（右键菜单、
     // 斜杠命令）看 voiceEnabled。叶子不带 voiceTo = 谁都不念，气泡照旧弹。
     const whisperVoiceOn = cfg.main?.voiceWhisperEnabled === true;
@@ -296,7 +306,12 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const result = await generateWhisperReply({
       provider,
       ctx,
-      request: { system, meme, preferred: configuredModel(found.conf, 'whisperModel') },
+      request: {
+        system,
+        meme,
+        preferred: configuredModel(found.conf, 'whisperModel'),
+        ...(screenshot === undefined ? {} : { screenshot }),
+      },
       petId,
       kind,
     });

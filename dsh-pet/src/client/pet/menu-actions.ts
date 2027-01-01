@@ -7,8 +7,11 @@
 import { isNoMirrorAnimation, isSleepAllowedAction } from '../../shared/menu.ts';
 import type { MenuLeaf } from '../../shared/menu.ts';
 import { ROUTE_PATH } from '../../shared/constants.ts';
+import { type EncodedImage } from '../../shared/chat/encode.ts';
+import { captureDisplayFrame } from '../../shared/chat/capture.ts';
 import type { Animations } from '../../shared/types.ts';
 import { postAction } from '../../shared/state.ts';
+import { requestWhisper } from '../../shared/whisper-send.ts';
 import { setMenuClick } from '../menu-service.ts';
 
 /** 菜单派发的依赖。 */
@@ -53,6 +56,10 @@ export interface MenuActionDeps {
   say?: (text: string) => void;
   /** 睡觉拒绝台词池（条目级配置）。缺省 = 静默拒绝，不弹文字。 */
   sleepRefuseTexts?: () => string[];
+  /** 这只宠物当前是否开启碎碎念屏幕截图；缺省 = 关闭。 */
+  whisperScreenshotEnabled?: () => boolean;
+  /** 截图实现；缺省用浏览器现有截图函数，测试可注入。 */
+  captureScreenshot?: () => Promise<EncodedImage>;
 }
 
 /** 睡着时仍然放行的菜单动作由 shared/menu 的 isSleepAllowedAction 判定（两端共用一份）。 */
@@ -177,8 +184,15 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
       console.info('[dsh-pet] 菜单触发碎碎念 pet=' + petId + (leaf.image ? ' image=' + leaf.image : ''));
       // 「配图」菜单点的是具体某张 → 带名称让宿主用这张（不在池内宿主会回 unknown-image）；
       // 其余入口不带，仍按配置随机抽图。名称可能含空格与中文，必须编码。
-      const pic = leaf.image ? '&image=' + encodeURIComponent(leaf.image) : '';
-      fireAction(ROUTE_PATH + '/whisper?pet=' + encodeURIComponent(petId) + '&surface=web' + pic, '碎碎念手动触发');
+      // 截图开启时先调同一截图函数；截图或后续请求失败都只记警告，不阻断纯文本碎碎念。
+      void requestWhisper({
+        petId,
+        surface: 'web',
+        ...(leaf.image === undefined ? {} : { image: leaf.image }),
+        screenshotEnabled: deps.whisperScreenshotEnabled?.() === true,
+        capture: deps.captureScreenshot ?? captureDisplayFrame,
+        warn: deps.warn,
+      });
       return;
     }
     if (leaf.action === 'chat') {

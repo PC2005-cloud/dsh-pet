@@ -240,7 +240,7 @@ describe('createChatMemory —— 指定配图的碎碎念', () => {
         'main',
         undefined,
         undefined,
-        'whisper',
+        { kind: 'whisper' },
       );
       assert.equal('voiceTo' in (offRecords[0]?.data ?? {}), false, '开关关着时周期碎碎念不该写 voiceTo');
 
@@ -253,12 +253,9 @@ describe('createChatMemory —— 指定配图的碎碎念', () => {
     const on = tempWorkspace({ voiceWhisperEnabled: true, voiceEnabled: true });
     const onRecords: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
     try {
-      await createMemory('一句', on, undefined, { records: onRecords }).publishWhisper(
-        'main',
-        undefined,
-        undefined,
-        'whisper',
-      );
+      await createMemory('一句', on, undefined, { records: onRecords }).publishWhisper('main', undefined, undefined, {
+        kind: 'whisper',
+      });
       assert.equal(onRecords[0]?.data.voiceTo, 'desktop', '开关打开后周期碎碎念照常带 voiceTo');
 
       await createMemory('一句', on, undefined, { records: onRecords }).publishWhisper('main');

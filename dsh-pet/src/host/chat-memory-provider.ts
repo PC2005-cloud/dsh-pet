@@ -96,6 +96,8 @@ export interface WhisperProviderInput {
   readonly instruction: string;
   /** 核心已经抽中的配图；未配图时缺省。 */
   readonly meme?: NonNullable<WhisperRequest['meme']>;
+  /** 本次附带的当前屏幕截图（可选视觉参考）；未开启或截图失败时缺省。 */
+  readonly screenshot?: NonNullable<WhisperRequest['screenshot']>;
   /** 用户给碎碎念指定的模型；没指定时缺省。 */
   readonly preferred?: NonNullable<WhisperRequest['preferred']>;
 }

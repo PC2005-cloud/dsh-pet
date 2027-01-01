@@ -18,6 +18,7 @@ import {
   type WhisperProviderInput,
 } from './chat-memory-provider.ts';
 import type { ConfigPaths } from './config.ts';
+import type { PetImageRef } from './image-attachment.ts';
 import { generateWhisperReply, type WhisperReplyInput } from './whisper-provider.ts';
 import type { WhisperRequest } from './whisper.ts';
 
@@ -38,6 +39,13 @@ function fakeCtx(reply = '内置说的', captured?: Record<string, unknown>[]) {
 
 /** 最小请求：显式指令，避免每个用例重复书写。 */
 const REQUEST: WhisperRequest = { system: '人设', instruction: '随便说一句，20 字以内。' };
+const SHOT: PetImageRef = {
+  attachmentId: 'sha256:' + 'a'.repeat(64),
+  mediaType: 'image/jpeg',
+  bytes: 3,
+  width: 2,
+  height: 2,
+};
 
 /** 临时工作区：配置与记忆隔离，默认配置指向仓库内的正式文件。 */
 function tempWorkspace(overlay: Record<string, unknown> = {}) {
@@ -262,7 +270,7 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
         data: { text: '这一句', image: '可爱', voiceTo: 'desktop' },
       });
 
-      const auto = await memory.publishWhisper('main', undefined, undefined, 'whisper');
+      const auto = await memory.publishWhisper('main', undefined, undefined, { kind: 'whisper' });
       assert.deepEqual(auto, { ok: true, text: '这一句' });
       assert.deepEqual(
         inputs.map((item) => item.kind),
@@ -274,6 +282,32 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
       assert.equal(existsSync(join(ws.userRoot, 'memory.json')), false, '碎碎念不写对话记忆');
     } finally {
       rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：按条目开关决定截图是否进入第三方入参与可选指令；system 人设不变', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '这一句' };
+      },
+    });
+    const off = tempWorkspace(withProvider('say'));
+    const on = tempWorkspace({ ...withProvider('say'), whisperScreenshotEnabled: true });
+    try {
+      await makeMemory(off).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
+      await makeMemory(on).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
+      assert.equal(inputs[0]?.screenshot, undefined, '开关关闭时宿主忽略传入截图');
+      assert.ok(!inputs[0]?.instruction.includes('【屏幕截图】'), '无图时不追加截图参考说明');
+      assert.deepEqual(inputs[1]?.screenshot, SHOT, '开关开启时截图随请求进入第三方入参');
+      assert.ok(inputs[1]?.instruction.includes('【屏幕截图】'), '带图时在功能指令里给出可选参考');
+      assert.ok(!inputs[1]?.system.includes('【屏幕截图】'), 'system 人设不受本次截图影响');
+    } finally {
+      rmSync(off.dir, { recursive: true, force: true });
+      rmSync(on.dir, { recursive: true, force: true });
     }
   });
 

@@ -58,6 +58,11 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `POST /dsh-pet-7340/environment` | **查环境**：城市 + 天气 |
 | `POST /dsh-pet-7340/page-visible` | 渲染端上报页面是否可见（**内部通道**） |
 
+`POST /whisper` 可选 JSON 请求体 `{ "attachment": { "mediaType", "data" } }` 可携带当前屏幕截图，图片准入与
+`/chat` 相同，失败或当前模式没有附件服务时退回纯文本生成。截图只作模型的可选参考，不展示在气泡、不写进
+对话记忆；是否截图由显示端按条目配置 `whisperScreenshotEnabled` 决定，宿主再按同一开关最终门控。响应里的
+`image` 仍只表示表情包配图，截图与 `whisperImageEnabled` / `?image=` 互不依赖。
+
 ## 四、让它做动作
 
 | 接口 | 功能 |

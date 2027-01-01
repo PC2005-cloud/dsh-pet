@@ -386,18 +386,23 @@ function applySayLeaf(petId, leaf) {
   }
 }
 
-/** 周期碎碎念触发叶子 → 桌面端调用 /whisper；带 kind=whisper 让生成侧沿用自动语音开关。 */
+/** 周期碎碎念触发叶子 → 桌面端调用 /whisper；开关开启时复用现有截屏函数，失败退回纯文本。 */
 function applyWhisperLeaf(petId, leaf) {
   const hit = S.readWhisperTrigger(leaf);
   if (!hit || hit.surface !== 'desktop') return;
-  if (!sprites.some((s) => s.pet.id === petId)) return;
-  S.postAction(WHISPER_URL + '?pet=' + encodeURIComponent(petId) + '&surface=desktop&kind=whisper')
-    .then((ok) => {
-      if (!ok) console.warn('[dsh-pet] 周期碎碎念触发请求失败 pet=' + petId);
-    })
-    .catch((error) => {
-      console.warn('[dsh-pet] 周期碎碎念触发请求异常', error);
-    });
+  const sprite = sprites.find((s) => s.pet.id === petId);
+  if (!sprite) return;
+  S.requestWhisper({
+    url: WHISPER_URL,
+    petId,
+    surface: 'desktop',
+    kind: 'whisper',
+    screenshotEnabled: sprite.pet.whisperScreenshotEnabled === true,
+    capture: () => sprite.captureEncoded(),
+    warn: (message) => console.warn(message),
+  }).catch((error) => {
+    console.warn('[dsh-pet] 周期碎碎念触发请求异常', error);
+  });
 }
 
 /** 工作状态叶子 → 各宠物切档位动画 + 气泡（含回到空闲：state=null 用于收起常驻气泡） */

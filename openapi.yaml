@@ -571,6 +571,12 @@ paths:
           名称不在池内则返回 `unknown-image`，**不会静默换成另一张**。
         - 模型选择：条目配置的 `whisperModel` 优先；留空则跟随当前对话的模型。
           指定模型生成失败时会**自动回落到当前对话的模型**重试一次。
+        - 可选 JSON 请求体 `{ "attachment": { "mediaType", "data" } }` 可随本次碎碎念附带当前屏幕截图，
+          图片准入与 `/chat` 相同（由宿主附件服务保存为图片引用）。截图只作为模型的可选视觉参考：
+          不展示在气泡、不写进对话记忆；开启 `whisperScreenshotEnabled` 的显示端负责截图并随请求传入，
+          宿主再按同一开关最终门控，关闭时忽略传入截图。截图缺失、形状或大小不合法、当前模式无附件服务
+          或保存失败都只记警告并退回无图生成，不丢这句碎碎念；只有请求体不是合法 JSON 才按协议错误返回。
+          截图与 `whisperImageEnabled` / `?image=` 的表情包配图相互独立；响应里的 `image` 仍只表示表情包。
       parameters:
         - $ref: "#/components/parameters/PetIdQuery"
         - $ref: "#/components/parameters/SurfaceQuery"
@@ -591,6 +597,36 @@ paths:
             只影响已有的语音开关与第三方碎碎念实现的入参，不改变生成流程与返回结构。
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                attachment:
+                  type: object
+                  required: [mediaType, data]
+                  description: |
+                    可选：当前屏幕截图。仅作模型的可选视觉参考，不展示在气泡、不写进对话记忆。
+                    形状、base64、大小或附件落盘失败会退回无图生成；只有请求体不是合法 JSON 才返回 `invalid-json`。
+                  properties:
+                    mediaType:
+                      type: string
+                      enum: [image/png, image/jpeg, image/webp, image/gif]
+                      description: 图片媒体类型；与解码后的真实类型不符时由附件服务拒绝。
+                    data:
+                      type: string
+                      description: |
+                        图片字节的 canonical base64。**不接受** `data:` URL 前缀；
+                        含非法字符、非规范填充或超出部署上限时退回无图生成。
+            examples:
+              withScreenshot:
+                summary: 带一张当前屏幕截图触发碎碎念
+                value:
+                  attachment:
+                    mediaType: image/jpeg
+                    data: "<base64 编码的 JPEG 字节>"
       responses:
         "200":
           description: |

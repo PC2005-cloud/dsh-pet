@@ -1,6 +1,6 @@
 /**
  * 第三方碎碎念生成适配：调用选中对话实现的可选 `whisper` 节点，未提供时回到内置生成。
- * 只负责构造入参、超时与结果校验；人设、配图、气泡与语音仍由碎碎念骨架负责。
+ * 只负责构造入参、超时与结果校验；人设、配图、截图、气泡与语音仍由碎碎念骨架负责。
  * @module dsh-pet/src/host/whisper-provider
  */
 import type { ChatGenerateInput } from './chat.ts';
@@ -40,6 +40,7 @@ function providerInputFor(input: WhisperReplyInput): WhisperProviderInput {
     system: request.system,
     instruction: whisperInstructionOf(request),
     ...(request.meme === undefined ? {} : { meme: request.meme }),
+    ...(request.screenshot === undefined ? {} : { screenshot: request.screenshot }),
     ...(request.preferred === undefined ? {} : { preferred: request.preferred }),
   };
 }

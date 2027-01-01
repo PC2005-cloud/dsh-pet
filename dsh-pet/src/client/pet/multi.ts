@@ -7,6 +7,7 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { petBridge } from '../settings/bridge.ts';
 import { flattenConfigPets, isWebVisible } from '../../shared/config.ts';
+import { captureDisplayFrame } from '../../shared/chat/capture.ts';
 import { decideBalanceNotice } from '../../shared/balance/index.ts';
 import { ROUTE_PATH } from '../../shared/constants.ts';
 import { readFocusSession } from '../../shared/focus-session.ts';
@@ -14,7 +15,6 @@ import { readMenuItems } from '../../shared/menu.ts';
 import {
   fetchState,
   flattenCounters,
-  postAction,
   readAnim,
   readBalance,
   readEnv,
@@ -28,6 +28,7 @@ import {
   resolveLeafPath,
   takeChanged,
 } from '../../shared/state.ts';
+import { requestWhisper } from '../../shared/whisper-send.ts';
 import { fontStackOf } from '../../shared/fonts.ts';
 import type { Pet } from '../../shared/types.ts';
 import type { BalanceState } from '../../shared/balance/index.ts';
@@ -280,10 +281,16 @@ export function createPetMulti(
           case 'whisper': {
             const hit = readWhisperTrigger(leaf);
             if (!hit || hit.surface !== 'web') return;
-            void postAction(
-              ROUTE_PATH + '/whisper?pet=' + encodeURIComponent(petId) + '&surface=web&kind=whisper',
-            ).then((ok) => {
-              if (!ok) console.warn('[dsh-pet] 周期碎碎念触发请求失败 pet=' + petId);
+            // 截图能力属于显示端：读最新拍平配置决定是否调用现成的纵向截图函数。
+            const screenshotEnabled =
+              petBridge.current.find((pet) => pet.id === petId)?.whisperScreenshotEnabled === true;
+            void requestWhisper({
+              petId,
+              surface: 'web',
+              kind: 'whisper',
+              screenshotEnabled,
+              capture: captureDisplayFrame,
+              warn: (message) => console.warn(message),
             });
             return;
           }
