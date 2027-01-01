@@ -142,6 +142,9 @@ export const pt: Record<Key, string> = {
   clickSoundToggleHint: 'Reproduz um som ao clicar no pet.',
   whisperImageToggle: 'Imagens no sussurro',
   whisperImageToggleHint: 'Anexa aleatoriamente um meme a cada sussurro.',
+  whisperScreenshotToggle: 'Capturas de tela nos sussurros',
+  whisperScreenshotToggleHint:
+    'Anexa uma captura da tela atual como referência a cada sussurro. Desativado por padrão.',
   chatImageToggle: 'Imagens na conversa',
   chatImageToggleHint: 'Na conversa, a IA escolhe um meme conforme o contexto.',
   chatAnimationToggle: 'Ações na conversa',

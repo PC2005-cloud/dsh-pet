@@ -1,6 +1,6 @@
 /**
  * 「AI 模型与对话上下文」卡：碎碎念 / 对话各自的模型（条目级），对话历史条数与配图张数上限（全局默认），
- * 以及三个与对话相关的开关（碎碎念配图 / 对话配图 / 对话动作联动）。
+ * 以及四个与对话相关的开关（碎碎念配图 / 碎碎念屏幕截图 / 对话配图 / 对话动作联动）。
  * 长期记忆的实现选择与它的连接参数在 ./memory-card，不在这张卡里。
  * 都与全局开关同语义：只改本地状态，随「保存」整包写入；宿主生成时优先用模型，失败自动回落。
  * 候选清单拉取失败只在这里提示一行，不阻塞已有配置值的显示与保存。
@@ -16,13 +16,14 @@ import { makeUiKit, numberInputProps } from './ui.ts';
 /** 两个模型字段的键名。 */
 export type ModelFieldKey = 'whisperModel' | 'chatModel';
 
-/** 三个对话开关的键名，与成品配置的字段名一致。 */
-export type ChatFlagKey = 'whisperImageEnabled' | 'chatImageEnabled' | 'chatAnimationEnabled';
+/** 四个对话开关的键名，与成品配置的字段名一致。 */
+export type ChatFlagKey =
+  'whisperImageEnabled' | 'whisperScreenshotEnabled' | 'chatImageEnabled' | 'chatAnimationEnabled';
 
-/** 三个对话开关的当前值。 */
+/** 四个对话开关的当前值。 */
 export type ChatFlagValues = Record<ChatFlagKey, boolean>;
 
-/** 模型卡的默认值切片：两个模型、两个上限与三个对话开关。 */
+/** 模型卡的默认值切片：两个模型、两个上限与四个对话开关。 */
 export interface ModelCardDefaults {
   readonly whisperModel: ModelSelection;
   readonly chatModel: ModelSelection;
@@ -34,6 +35,7 @@ export interface ModelCardDefaults {
 /** 对话开关的展示顺序与文案键。 */
 const CHAT_TOGGLES: Array<{ key: ChatFlagKey; label: string }> = [
   { key: 'whisperImageEnabled', label: 'whisperImageToggle' },
+  { key: 'whisperScreenshotEnabled', label: 'whisperScreenshotToggle' },
   { key: 'chatImageEnabled', label: 'chatImageToggle' },
   { key: 'chatAnimationEnabled', label: 'chatAnimationToggle' },
 ];
@@ -144,7 +146,7 @@ export function makeModelCard(
           ],
         }),
         h('div', {
-          className: 'dsh-pet-cfg__grid3',
+          className: 'dsh-pet-cfg__grid4',
           children: CHAT_TOGGLES.map((toggle) =>
             toggleCell(toggle.label, props.values[toggle.key], busy, (value) => props.onFlagChange(toggle.key, value)),
           ),

@@ -140,6 +140,9 @@ export const ja: Record<Key, string> = {
   clickSoundToggleHint: 'ペットをクリックすると効果音を再生します。',
   whisperImageToggle: 'ひとりごとの画像',
   whisperImageToggleHint: 'ひとりごとのときにミーム画像をランダムに1枚添えます。',
+  whisperScreenshotToggle: 'ひとりごとのスクリーンショット',
+  whisperScreenshotToggleHint:
+    'ひとりごとのときに、現在の画面のスクリーンショットを参考として添えます。既定ではオフです。',
   chatImageToggle: 'チャットの画像',
   chatImageToggleHint: 'チャット時に AI が文脈に合わせてミーム画像を1枚選びます。',
   chatAnimationToggle: 'チャットのアクション',

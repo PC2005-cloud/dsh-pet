@@ -7,7 +7,7 @@
 //     写了就取代所属条目顶层那一份，留空则跟随条目（设置页有输入框）
 //   · 全局默认（本文件是默认值；用户在 main-config.jsonc 里写一次就对**所有宠物**生效，
 //     含 pet/<名>-config.json 定义的种类；种类文件自己写了则覆盖自己那份）：
-//     physics / font / confineToScreen / whisperImageEnabled / chatImageEnabled / chatAnimationEnabled /
+//     physics / font / confineToScreen / whisperImageEnabled / whisperScreenshotEnabled / chatImageEnabled / chatAnimationEnabled /
 //     chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
@@ -77,6 +77,10 @@
   // 碎碎念本身是"随口一句"，没有上下文可选，所以按随机抽（与对话的 AI 选图策略不同）。
   // 必填布尔值；缺失即配置错误。改动后刷新或重启生效。
   "whisperImageEnabled": true,
+  // ===================== 碎碎念：屏幕截图开关（全局默认，所有宠物共用；种类文件顶层可覆盖） =====================
+  // 控制碎碎念是否附带当前屏幕截图作为模型参考；默认关闭，避免未经用户明确开启就发送屏幕内容。
+  // 与 whisperImageEnabled（随机表情包配图）相互独立，不能互相替代。
+  "whisperScreenshotEnabled": false,
   // ===================== 表情包：对话配图开关（全局默认，所有宠物共用；种类文件顶层可覆盖） =====================
   // 开启后，对话生成时把全部表情包（名称 + 描述）交给模型，由它按当前语境选 1 张；
   // 模型不选或选了不存在的图则不配图（对话配图是可选点缀，不强制每句都带）。

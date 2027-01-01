@@ -254,6 +254,8 @@ export interface ClientConfig {
   showInTaskbar: boolean;
   /** 碎碎念配图开关：true = 每次从表情包池随机抽 1 张连同文本显示（碎碎念无上下文，故随机） */
   whisperImageEnabled: boolean;
+  /** 碎碎念屏幕截图开关：true = 碎碎念生成时附带当前屏幕截图作为模型参考；默认 false */
+  whisperScreenshotEnabled: boolean;
   /** 对话配图开关：true = 把表情包清单交模型按语境选 1 张（可不选），false = 纯文本 */
   chatImageEnabled: boolean;
   /** 对话动作联动开关：true = 把 categories 下的动作清单交模型按语境挑一个当场表演，false = 纯文字 */

@@ -45,6 +45,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     automationSilent: false,
     menu: [],
     whisperImageEnabled: true,
+    whisperScreenshotEnabled: false,
     chatImageEnabled: true,
     chatAnimationEnabled: true,
     confineToScreen: true,

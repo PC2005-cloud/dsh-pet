@@ -134,6 +134,8 @@ export const zh = {
   clickSoundToggleHint: '点击宠物时播放音效。',
   whisperImageToggle: '碎碎念配图',
   whisperImageToggleHint: '碎碎念时随机附带一张表情包。',
+  whisperScreenshotToggle: '碎碎念屏幕截图',
+  whisperScreenshotToggleHint: '碎碎念时附带当前屏幕截图作为参考。默认关闭。',
   chatImageToggle: '对话配图',
   chatImageToggleHint: '对话时由 AI 按语境选择一张表情包。',
   chatAnimationToggle: '对话动作联动',

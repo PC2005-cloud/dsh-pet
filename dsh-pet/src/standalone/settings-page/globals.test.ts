@@ -129,3 +129,27 @@ describe('独立模式 全局开关 —— 显示任务栏', () => {
     assert.ok(ids.includes('g-show-in-taskbar'), '全局卡片必须包含显示任务栏开关');
   });
 });
+
+describe('独立模式 全局开关 —— 碎碎念屏幕截图', () => {
+  test('读取：缺省关闭，显式 true 原样带出', () => {
+    const api = probe();
+    assert.equal(api.pickGlobals({}).whisperScreenshotEnabled, false);
+    assert.equal(api.pickGlobals({ whisperScreenshotEnabled: true }).whisperScreenshotEnabled, true);
+  });
+
+  test('保存体带上 whisperScreenshotEnabled 的当前草稿值', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ whisperScreenshotEnabled: true });
+    api.state.pets = { main: [] };
+    assert.equal(api.petsBody().whisperScreenshotEnabled, true);
+  });
+
+  test('全局卡片渲染碎碎念屏幕截图开关', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({});
+    const ids = walk(api.globalFlagsCard())
+      .map((item) => item.attrs.id)
+      .filter(Boolean);
+    assert.ok(ids.includes('g-whisper-screenshot'), '全局卡片必须包含碎碎念屏幕截图开关');
+  });
+});

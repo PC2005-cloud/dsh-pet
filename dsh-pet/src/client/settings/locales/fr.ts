@@ -145,6 +145,9 @@ export const fr: Record<Key, string> = {
   clickSoundToggleHint: "Joue un son lorsqu'on clique sur le compagnon.",
   whisperImageToggle: 'Images des murmures',
   whisperImageToggleHint: 'Joint un mème aléatoire à chaque murmure.',
+  whisperScreenshotToggle: "Captures d'écran des murmures",
+  whisperScreenshotToggleHint:
+    "Joint une capture de l'écran actuel comme référence à chaque murmure. Désactivé par défaut.",
   chatImageToggle: 'Images de discussion',
   chatImageToggleHint: "L'IA choisit un mème adapté au contexte lors de la discussion.",
   chatAnimationToggle: 'Actions en discussion',

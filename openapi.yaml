@@ -2110,7 +2110,7 @@ paths:
 
         - **只白名单字段会被保留**：`pets[]` 的 `id`/`name`/`size`/`sizePercent`/`balanceEnabled`/
           `whisperEnabled`/`workStatusEnabled`/`fixedEnabled`/`display`/`position`，以及顶层
-          `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`nameTooltipEnabled`/`whisperImageEnabled`/`chatImageEnabled`/
+          `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`nameTooltipEnabled`/`whisperImageEnabled`/`whisperScreenshotEnabled`/`chatImageEnabled`/
           `chatAnimationEnabled`/`confineToScreen`/`trayEnabled`/`showInTaskbar`/`voiceEnabled`/`voiceName`/`voiceWhisperEnabled`/
           `voiceTodoEnabled`/`voiceNotifyEnabled`/`physics`/`font`/`whisperModel`/`chatModel`/`chatMemoryRounds`/
           `chatImageLimit`。
@@ -2156,6 +2156,7 @@ paths:
                   notificationsEnabled: true
                   notifyWhenFocused: false
                   whisperImageEnabled: true
+                  whisperScreenshotEnabled: false
                   chatImageEnabled: true
       responses:
         "200":
@@ -5165,6 +5166,12 @@ components:
             照样播报工作状态语音；缺键按 `false` 处理，旧配置行为不变。
         whisperImageEnabled:
           type: boolean
+        whisperScreenshotEnabled:
+          type: boolean
+          description: |
+            碎碎念屏幕截图开关（全局默认）：开启后碎碎念生成时附带当前屏幕截图作为模型参考，
+            默认 `false`、避免在用户未开启时发送屏幕内容。与 `whisperImageEnabled`（随机表情包配图）相互独立。
+            设置页「AI 模型与对话上下文」卡的对应开关写的就是它。
         chatImageEnabled:
           type: boolean
         chatAnimationEnabled:
@@ -5276,6 +5283,9 @@ components:
           $ref: "#/components/schemas/ModelSelection"
         whisperImageEnabled:
           type: boolean
+        whisperScreenshotEnabled:
+          type: boolean
+          description: 碎碎念屏幕截图开关（全局默认，默认 false；与随机表情包配图独立）
         chatImageEnabled:
           type: boolean
         chatAnimationEnabled:

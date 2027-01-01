@@ -231,6 +231,8 @@ export function topFieldValid(key: string, value: unknown): boolean {
       return typeof value === 'boolean';
     case 'whisperImageEnabled':
       return typeof value === 'boolean';
+    case 'whisperScreenshotEnabled':
+      return typeof value === 'boolean';
     case 'voiceEnabled':
       // 语音播报开关（全局布尔）：只决定念不念，不影响气泡与记忆
       return typeof value === 'boolean';

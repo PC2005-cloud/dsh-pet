@@ -26,6 +26,7 @@ function globalFlagsCard() {
     toggleRow('g-name-tip', '悬浮显示名字', '鼠标移到宠物身上时弹出名字提示；关掉后只留宠物本体。', g.nameTooltipEnabled, (value) => setGlobal('nameTooltipEnabled', value)),
     toggleRow('g-auto-silent', '自动化任务静默', '定时任务触发的轮次完全静默：不显示工作状态、不播报、不弹通知；手动消息不受影响。', g.automationSilent, (value) => setGlobal('automationSilent', value)),
     toggleRow('g-whisper-image', '碎碎念配图', '碎碎念时允许模型挑一张表情包。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
+    toggleRow('g-whisper-screenshot', '碎碎念屏幕截图', '碎碎念时附带当前屏幕截图作为参考。默认关闭。', g.whisperScreenshotEnabled, (value) => setGlobal('whisperScreenshotEnabled', value)),
     toggleRow('g-chat-image', '对话配图', '对话时把表情包清单交给模型按语境选图。', g.chatImageEnabled, (value) => setGlobal('chatImageEnabled', value)),
     toggleRow('g-chat-anim', '对话动作联动', '对话时让模型挑一个动作当场表演。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
     toggleRow('g-confine', '锁定在当前屏幕', '抛掷与自主漫游只在当前所在的这块屏幕里活动。', g.confineToScreen, (value) => setGlobal('confineToScreen', value)),

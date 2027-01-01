@@ -108,6 +108,8 @@ export function saveUserConfig(
   if (mn !== undefined && !topFieldValid('menu', mn)) return null;
   const wie = o.whisperImageEnabled;
   if (wie !== undefined && typeof wie !== 'boolean') return null;
+  const wse = o.whisperScreenshotEnabled;
+  if (wse !== undefined && typeof wse !== 'boolean') return null;
   const cie = o.chatImageEnabled;
   if (cie !== undefined && typeof cie !== 'boolean') return null;
   // 对话动作联动开关（全局布尔）：与上面几个开关同一套语义——传了必须是布尔，没传走透传保留
@@ -221,6 +223,7 @@ export function saveUserConfig(
   if (aus !== undefined) outConfig.automationSilent = aus;
   if (mn !== undefined) outConfig.menu = mn;
   if (wie !== undefined) outConfig.whisperImageEnabled = wie;
+  if (wse !== undefined) outConfig.whisperScreenshotEnabled = wse;
   if (cie !== undefined) outConfig.chatImageEnabled = cie;
   if (cae !== undefined) outConfig.chatAnimationEnabled = cae;
   if (cts !== undefined) outConfig.confineToScreen = cts;
@@ -258,6 +261,7 @@ export function saveUserConfig(
   if (aus !== undefined) bodyOwned.add('automationSilent');
   if (mn !== undefined) bodyOwned.add('menu');
   if (wie !== undefined) bodyOwned.add('whisperImageEnabled');
+  if (wse !== undefined) bodyOwned.add('whisperScreenshotEnabled');
   if (cie !== undefined) bodyOwned.add('chatImageEnabled');
   if (cae !== undefined) bodyOwned.add('chatAnimationEnabled');
   if (cts !== undefined) bodyOwned.add('confineToScreen');

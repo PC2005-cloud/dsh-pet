@@ -229,6 +229,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       automationSilent: false,
       menu: [],
       whisperImageEnabled: false,
+      whisperScreenshotEnabled: true,
       chatImageEnabled: false,
       chatAnimationEnabled: false,
       confineToScreen: false,
@@ -280,6 +281,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'voiceWhisperEnabled',
       'whisperImageEnabled',
       'whisperModel',
+      'whisperScreenshotEnabled',
     ]);
   });
 
@@ -289,6 +291,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       notificationsEnabled: false,
       clickSoundEnabled: true,
       whisperImageEnabled: true,
+      whisperScreenshotEnabled: true,
       chatImageEnabled: true,
       chatAnimationEnabled: true,
       confineToScreen: true,
@@ -306,6 +309,7 @@ describe('buildSaveBody —— 请求体字段', () => {
     assert.equal(body.chatMemoryRounds, 0);
     assert.deepEqual(body.physics, { gravity: 3 });
     assert.equal(body.notificationsEnabled, false);
+    assert.equal(body.whisperScreenshotEnabled, true);
     assert.equal(body.alwaysOnTop, false);
     assert.equal(body.showInTaskbar, false);
   });

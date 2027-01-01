@@ -227,6 +227,8 @@ export function makePetConfigSection(
     const [menu, setMenu] = useState<readonly string[]>([]);
     // 表情包配图开关（全局）：切换只改本地状态，随「保存」一起提交。
     const [whisperImage, setWhisperImage] = useState(false);
+    // 碎碎念屏幕截图开关（全局）：默认关闭；这里只保存设置，是否使用由生成侧决定。
+    const [whisperScreenshot, setWhisperScreenshot] = useState(false);
     const [chatImage, setChatImage] = useState(false);
     // 对话动作联动开关（全局）：同上，随「保存」一起提交；初值仅占位，加载成功后由成品值覆盖。
     const [chatAnimation, setChatAnimation] = useState(true);
@@ -302,6 +304,7 @@ export function makePetConfigSection(
         if (patch.automationSilent !== undefined) setAutomationSilent(patch.automationSilent);
         if (patch.menu !== undefined) setMenu(patch.menu);
         if (patch.whisperImageEnabled !== undefined) setWhisperImage(patch.whisperImageEnabled);
+        if (patch.whisperScreenshotEnabled !== undefined) setWhisperScreenshot(patch.whisperScreenshotEnabled);
         if (patch.chatImageEnabled !== undefined) setChatImage(patch.chatImageEnabled);
         if (patch.chatAnimationEnabled !== undefined) setChatAnimation(patch.chatAnimationEnabled);
         if (patch.confineToScreen !== undefined) setConfineScreen(patch.confineToScreen);
@@ -390,6 +393,7 @@ export function makePetConfigSection(
     };
     const chatFlags: ChatFlagValues = {
       whisperImageEnabled: whisperImage,
+      whisperScreenshotEnabled: whisperScreenshot,
       chatImageEnabled: chatImage,
       chatAnimationEnabled: chatAnimation,
     };
@@ -407,6 +411,7 @@ export function makePetConfigSection(
       showInTaskbar: setShowInTaskbar,
       trayEnabled: setTrayEnabled,
       whisperImageEnabled: setWhisperImage,
+      whisperScreenshotEnabled: setWhisperScreenshot,
       chatImageEnabled: setChatImage,
       chatAnimationEnabled: setChatAnimation,
     };
@@ -442,6 +447,7 @@ export function makePetConfigSection(
         automationSilent,
         menu,
         whisperImageEnabled: whisperImage,
+        whisperScreenshotEnabled: whisperScreenshot,
         chatImageEnabled: chatImage,
         chatAnimationEnabled: chatAnimation,
         confineToScreen: confineScreen,
@@ -551,7 +557,7 @@ export function makePetConfigSection(
     // 外观与字体卡
     const resetFont = (next: FontConfig): void => resetCard(() => setFont(next), { font: next });
 
-    // 对话与模型卡：两个模型、两个上限与三个对话开关
+    // 对话与模型卡：两个模型、两个上限与四个对话开关
     const resetModel = (next: ModelCardDefaults): void => {
       resetCard(
         () => {
@@ -647,6 +653,7 @@ export function makePetConfigSection(
             chatImageLimit: defaults.chatImageLimit ?? chatImageLimit,
             flags: {
               whisperImageEnabled: defaults.whisperImageEnabled ?? chatFlags.whisperImageEnabled,
+              whisperScreenshotEnabled: defaults.whisperScreenshotEnabled ?? chatFlags.whisperScreenshotEnabled,
               chatImageEnabled: defaults.chatImageEnabled ?? chatFlags.chatImageEnabled,
               chatAnimationEnabled: defaults.chatAnimationEnabled ?? chatFlags.chatAnimationEnabled,
             },

@@ -30,6 +30,8 @@ export interface MainConfigPatch {
   /** 一级右键菜单的选显与顺序；缺省或空数组表示默认。 */
   menu?: readonly string[];
   whisperImageEnabled?: boolean;
+  /** 碎碎念屏幕截图开关；缺省表示这次响应里没有可信值。 */
+  whisperScreenshotEnabled?: boolean;
   chatImageEnabled?: boolean;
   /** 对话动作联动开关；缺省表示这次响应里没有可信值。 */
   chatAnimationEnabled?: boolean;
@@ -128,6 +130,9 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
     patch.menu = main.menu.filter((item): item is string => typeof item === 'string');
   }
   if (typeof main.whisperImageEnabled === 'boolean') patch.whisperImageEnabled = main.whisperImageEnabled;
+  if (typeof main.whisperScreenshotEnabled === 'boolean') {
+    patch.whisperScreenshotEnabled = main.whisperScreenshotEnabled;
+  }
   if (typeof main.chatImageEnabled === 'boolean') patch.chatImageEnabled = main.chatImageEnabled;
   if (typeof main.chatAnimationEnabled === 'boolean') patch.chatAnimationEnabled = main.chatAnimationEnabled;
   if (typeof main.confineToScreen === 'boolean') patch.confineToScreen = main.confineToScreen;

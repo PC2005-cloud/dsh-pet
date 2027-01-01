@@ -133,6 +133,23 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     );
   });
 
+  test('碎碎念屏幕截图开关：布尔原样带出，缺失或非布尔不进补丁', () => {
+    assert.equal(
+      readMainConfig({ main: { pets: [], whisperScreenshotEnabled: true } })?.whisperScreenshotEnabled,
+      true,
+    );
+    assert.equal(
+      readMainConfig({ main: { pets: [], whisperScreenshotEnabled: false } })?.whisperScreenshotEnabled,
+      false,
+    );
+    assert.equal('whisperScreenshotEnabled' in (readMainConfig({ main: { pets: [] } }) ?? {}), false);
+    assert.equal(
+      'whisperScreenshotEnabled' in (readMainConfig({ main: { pets: [], whisperScreenshotEnabled: 'yes' } }) ?? {}),
+      false,
+      '非布尔当作没写',
+    );
+  });
+
   test('条目人设原样带出，供「留空时跟随什么」的预览', () => {
     assert.equal(readMainConfig({ main: { pets: [], whisperPrompt: '条目人设' } })?.entryPrompt, '条目人设');
   });

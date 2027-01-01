@@ -2,7 +2,7 @@
  * 「AI 模型与对话上下文」卡（src/client/settings/model-card.ts）的契约测试。
  *
  * 两条契约：
- *   1. 三个对话开关的勾选态来自 `values`，切换回传的是配置字段名（键名错位会静默写坏别的开关）；
+ *   1. 四个对话开关的勾选态来自 `values`，切换回传的是配置字段名（键名错位会静默写坏别的开关）；
  *   2. 忙时全部控件禁用，模型选择器也拿到同一个 busy。
  */
 import { describe, test } from 'node:test';
@@ -30,11 +30,12 @@ function flatten(node: unknown): Node[] {
 
 const allOff: ChatFlagValues = {
   whisperImageEnabled: false,
+  whisperScreenshotEnabled: false,
   chatImageEnabled: false,
   chatAnimationEnabled: false,
 };
 
-/** 三个对话开关的框：数字输入的 props 里没有 checked，据此区分。 */
+/** 四个对话开关的框：数字输入的 props 里没有 checked，据此区分。 */
 const toggles = (tree: unknown): Node[] =>
   flatten(tree).filter((node) => node.tag === 'input' && node.props.checked !== undefined);
 
@@ -58,15 +59,20 @@ function props(values: ChatFlagValues, over: Record<string, unknown> = {}): Reco
 }
 
 describe('ModelCard —— 对话开关', () => {
-  test('三个开关都在，勾选态来自 values', () => {
+  test('四个开关都在，勾选态来自 values', () => {
     const tree = ModelCard(
-      props({ whisperImageEnabled: true, chatImageEnabled: false, chatAnimationEnabled: true }) as never,
+      props({
+        whisperImageEnabled: true,
+        whisperScreenshotEnabled: true,
+        chatImageEnabled: false,
+        chatAnimationEnabled: true,
+      }) as never,
     );
     const found = toggles(tree);
-    assert.equal(found.length, 3, '应该有三个对话开关');
+    assert.equal(found.length, 4, '应该有四个对话开关');
     assert.deepEqual(
       found.map((box) => box.props.checked),
-      [true, false, true],
+      [true, true, false, true],
     );
   });
 
@@ -80,7 +86,7 @@ describe('ModelCard —— 对话开关', () => {
     }
     assert.deepEqual(
       seen.map(([key]) => key),
-      ['whisperImageEnabled', 'chatImageEnabled', 'chatAnimationEnabled'],
+      ['whisperImageEnabled', 'whisperScreenshotEnabled', 'chatImageEnabled', 'chatAnimationEnabled'],
     );
     assert.ok(
       seen.every(([, value]) => value === true),
@@ -104,7 +110,12 @@ describe('ModelCard —— 恢复默认', () => {
     chatModel: { provider: 'p', model: 'm-chat' },
     chatMemory: 10,
     chatImageLimit: 20,
-    flags: { whisperImageEnabled: true, chatImageEnabled: true, chatAnimationEnabled: false },
+    flags: {
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: false,
+      chatImageEnabled: true,
+      chatAnimationEnabled: false,
+    },
   };
 
   /** 标题行右侧动作组里的按钮。 */
@@ -116,7 +127,7 @@ describe('ModelCard —— 恢复默认', () => {
     return button;
   }
 
-  test('点击回传两个模型、两个上限与三个开关的默认值', () => {
+  test('点击回传两个模型、两个上限与四个开关的默认值', () => {
     const seen: unknown[] = [];
     const tree = ModelCard(props(allOff, { defaults: DEFAULTS, onReset: (next: unknown) => seen.push(next) }) as never);
     (resetButton(tree).props.onClick as () => void)();

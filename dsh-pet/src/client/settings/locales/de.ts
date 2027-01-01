@@ -142,6 +142,9 @@ export const de: Record<Key, string> = {
   clickSoundToggleHint: 'Spielt einen Sound, wenn das Pet angeklickt wird.',
   whisperImageToggle: 'Flüstern-Bilder',
   whisperImageToggleHint: 'Hängt an einen Flüstersatz ein zufälliges Meme an.',
+  whisperScreenshotToggle: 'Flüstern-Bildschirmfotos',
+  whisperScreenshotToggleHint:
+    'Hängt jedem Flüstersatz ein aktuelles Bildschirmfoto als Referenz bei. Standardmäßig deaktiviert.',
   chatImageToggle: 'Chat-Bilder',
   chatImageToggleHint: 'Die KI wählt im Chat passend zum Kontext ein Meme aus.',
   chatAnimationToggle: 'Chat-Aktionen',

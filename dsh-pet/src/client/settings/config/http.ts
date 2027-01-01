@@ -43,6 +43,8 @@ export interface SaveFields {
   /** 一级右键菜单的选显与顺序；空数组 = 默认（全显示、原顺序）。 */
   menu: readonly string[];
   whisperImageEnabled: boolean;
+  /** 碎碎念屏幕截图开关：开启后碎碎念生成时附带当前屏幕截图作为模型参考。 */
+  whisperScreenshotEnabled: boolean;
   chatImageEnabled: boolean;
   /** 对话动作联动开关。 */
   chatAnimationEnabled: boolean;
@@ -107,6 +109,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     automationSilent: fields.automationSilent,
     menu: fields.menu,
     whisperImageEnabled: fields.whisperImageEnabled,
+    whisperScreenshotEnabled: fields.whisperScreenshotEnabled,
     chatImageEnabled: fields.chatImageEnabled,
     chatAnimationEnabled: fields.chatAnimationEnabled,
     confineToScreen: fields.confineToScreen,

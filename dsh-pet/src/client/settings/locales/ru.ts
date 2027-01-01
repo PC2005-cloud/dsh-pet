@@ -143,6 +143,9 @@ export const ru: Record<Key, string> = {
   clickSoundToggleHint: 'Воспроизводить звук при клике по питомцу.',
   whisperImageToggle: 'Картинки к шёпоту',
   whisperImageToggleHint: 'Случайно добавлять картинку-мем к шёпоту.',
+  whisperScreenshotToggle: 'Скриншоты для шёпота',
+  whisperScreenshotToggleHint:
+    'Добавляет к каждому шёпоту снимок текущего экрана как контекст. По умолчанию выключено.',
   chatImageToggle: 'Картинки к чату',
   chatImageToggleHint: 'В чате ИИ выбирает картинку-мем по контексту.',
   chatAnimationToggle: 'Действия в чате',

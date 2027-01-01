@@ -904,6 +904,39 @@ describe('readAllConfig —— 表情包开关合并（缺失取默认 / 非法�
   });
 });
 
+describe('saveUserConfig / readAllConfig —— 碎碎念屏幕截图开关', () => {
+  test('保存：随请求体写入；未传不凭空造字段；非布尔整体拒绝', () => {
+    const out = saveOnce({ pets: PETS, whisperScreenshotEnabled: true });
+    assert.equal(out?.whisperScreenshotEnabled, true);
+    assert.equal('whisperScreenshotEnabled' in (saveOnce({ pets: PETS }) ?? {}), false);
+    assert.equal(saveOnce({ pets: PETS, whisperScreenshotEnabled: 'yes' }), null);
+  });
+
+  test('保存：请求体传了覆盖磁盘旧值；未传时旧值透传保留', () => {
+    const out = saveOnce(
+      { pets: PETS, whisperScreenshotEnabled: true },
+      { pets: PETS, whisperScreenshotEnabled: false },
+    );
+    assert.equal(out?.whisperScreenshotEnabled, true);
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, whisperScreenshotEnabled: true });
+    assert.equal(kept?.whisperScreenshotEnabled, true);
+  });
+
+  test('读取：内置默认 false；用户层可改 true；非法值回退内置默认', () => {
+    assert.equal(readAllConfig(withBase({ whisperScreenshotEnabled: false })).main.whisperScreenshotEnabled, false);
+    assert.equal(
+      readAllConfig(withBase({ whisperScreenshotEnabled: false }, { whisperScreenshotEnabled: true })).main
+        .whisperScreenshotEnabled,
+      true,
+    );
+    assert.equal(
+      readAllConfig(withBase({ whisperScreenshotEnabled: false }, { whisperScreenshotEnabled: 'yes' })).main
+        .whisperScreenshotEnabled,
+      false,
+    );
+  });
+});
+
 describe('saveUserConfig —— 抛掷锁定开关（白名单 + 透传保留）', () => {
   test('随请求体写入', () => {
     const out = saveOnce({ pets: PETS, confineToScreen: true });
@@ -1623,6 +1656,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
   const BASE_FULL: Record<string, unknown> = {
     ...BASE,
     whisperImageEnabled: true,
+    whisperScreenshotEnabled: false,
     chatImageEnabled: true,
     chatAnimationEnabled: true,
     chatImageLimit: 0,
@@ -1679,6 +1713,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
         animationWeights: { idle: 40, turn: 2, move: 3 },
         confineToScreen: true,
         whisperImageEnabled: false,
+        whisperScreenshotEnabled: true,
         chatImageEnabled: false,
         chatAnimationEnabled: false,
         chatImageLimit: 4,
@@ -1695,6 +1730,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     assert.deepEqual(pig.animationWeights, { idle: 40, turn: 2, move: 3 }, 'animationWeights 应继承用户层');
     assert.equal(pig.confineToScreen, true);
     assert.equal(pig.whisperImageEnabled, false);
+    assert.equal(pig.whisperScreenshotEnabled, true, 'whisperScreenshotEnabled 应继承用户层');
     assert.equal(pig.chatImageEnabled, false);
     assert.equal(pig.chatAnimationEnabled, false, 'chatAnimationEnabled 应继承用户层');
     assert.equal(pig.chatImageLimit, 4, 'chatImageLimit 应继承用户层');
@@ -1715,6 +1751,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
         confineToScreen: true,
         chatMemoryRounds: 9,
         whisperImageEnabled: false,
+        whisperScreenshotEnabled: true,
       },
       pack: {
         ...PACK,
@@ -1723,6 +1760,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
         chatMemoryRounds: 2,
         chatImageLimit: 6,
         whisperImageEnabled: true,
+        whisperScreenshotEnabled: false,
       },
     });
     const pig = out.pig;
@@ -1731,6 +1769,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     assert.equal(pig.chatMemoryRounds, 2, '种类自己写了 chatMemoryRounds → 用自己那份');
     assert.equal(pig.chatImageLimit, 6, '种类自己写了 chatImageLimit → 用自己那份');
     assert.equal(pig.whisperImageEnabled, true, '种类自己写了开关 → 用自己那份');
+    assert.equal(pig.whisperScreenshotEnabled, false, '种类自己写了屏幕截图开关 → 用自己那份');
     assert.equal(pig.confineToScreen, true, '种类没写 → 仍继承用户层');
     assert.deepEqual(pig.chatModel, { provider: '', model: '' }, '种类没写 → 继承用户层（这里与默认同值）');
   });
@@ -1762,6 +1801,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     assert.deepEqual(pig.physics, BASE_FULL.physics);
     assert.equal(pig.confineToScreen, BASE_FULL.confineToScreen);
     assert.equal(pig.whisperImageEnabled, BASE_FULL.whisperImageEnabled);
+    assert.equal(pig.whisperScreenshotEnabled, BASE_FULL.whisperScreenshotEnabled);
     assert.deepEqual(pig.chatModel, BASE_FULL.chatModel);
   });
 

@@ -139,6 +139,9 @@ export const en: Record<Key, string> = {
   clickSoundToggleHint: 'Play a sound when the pet is clicked.',
   whisperImageToggle: 'Whisper images',
   whisperImageToggleHint: 'Attach a random meme to each whisper.',
+  whisperScreenshotToggle: 'Whisper screenshots',
+  whisperScreenshotToggleHint:
+    'Include a screenshot of the current screen as context for each whisper. Off by default.',
   chatImageToggle: 'Chat images',
   chatImageToggleHint: 'Let the AI pick a meme that fits the conversation.',
   chatAnimationToggle: 'Chat actions',

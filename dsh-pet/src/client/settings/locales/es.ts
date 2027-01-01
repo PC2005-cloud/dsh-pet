@@ -147,6 +147,9 @@ export const es: Record<Key, string> = {
   clickSoundToggleHint: 'Reproduce un sonido al hacer clic en la mascota.',
   whisperImageToggle: 'Imágenes en susurros',
   whisperImageToggleHint: 'Adjunta una imagen aleatoria a cada susurro.',
+  whisperScreenshotToggle: 'Capturas en susurros',
+  whisperScreenshotToggleHint:
+    'Adjunta una captura de la pantalla actual como referencia a cada susurro. Desactivado de forma predeterminada.',
   chatImageToggle: 'Imágenes en el chat',
   chatImageToggleHint: 'En el chat, la IA elige una imagen según el contexto.',
   chatAnimationToggle: 'Acciones en el chat',

@@ -21,6 +21,7 @@ const defaults = {
     pets: [pet],
     notificationsEnabled: true,
     whisperImageEnabled: false,
+    whisperScreenshotEnabled: false,
     chatImageEnabled: false,
     confineToScreen: false,
     physics: {
@@ -42,6 +43,7 @@ const customized = {
     ...defaults.main,
     notificationsEnabled: false,
     whisperImageEnabled: true,
+    whisperScreenshotEnabled: true,
     chatImageEnabled: true,
     confineToScreen: true,
     chatMemoryRounds: 19,
