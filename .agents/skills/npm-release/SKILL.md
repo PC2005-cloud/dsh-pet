@@ -15,6 +15,8 @@ user-invocable: true
 
 一次发版从头走到尾：改版本声明 → 跑全套发布前校验 → 提交 → 用脚本发 npm → 推送 → 建 GitHub Release。
 
+默认只发布完整版；用户没有明确要求时，不发布无动画版（轻包 / no-anim）。
+
 每一步有副作用，改文件和提交推送之前都要先在文字里说清「改什么、达成什么、怎么验」，再用 `ask_user_question` 等用户确认。
 
 ## 前提
@@ -78,7 +80,9 @@ npm run test:scripts
 
 ## 第四步：发布 npm
 
-两次发布都在仓库根执行，都只通过 `publish.mjs`，不要直接 `npm publish` 或手工改 dist-tag。
+所有发布都在仓库根执行，都只通过 `publish.mjs`，不要直接 `npm publish` 或手工改 dist-tag。
+
+**默认只发完整版。** 用户没有明确说「发无动画版」「发轻包」或「发布 no-anim」时，不运行无动画版发布命令，也不主动询问是否顺带发布轻包。
 
 ### 完整版（latest）
 
@@ -88,13 +92,13 @@ node dsh-pet/scripts/publish.mjs
 
 脚本会自己核对 npmjs 登录、检查该版本是否已被占用、跑一遍 `prepack`（build + typecheck/lint/cycles/runtime/format + prepack-check + openapi），最后上传。输出 `+ dsh-pet@x.y.z` 就是发布成功。
 
-### 无动画版（no-anim）
+### 无动画版（no-anim，仅在用户明确要求时发布）
 
 ```bash
 node dsh-pet/scripts/publish.mjs --no-anim
 ```
 
-- 新版本发版时先发完整版、再发无动画版；无动画版只剔除 `assets/webm`，下载动画时依赖同版本的完整包已在 npm。
+- 只有用户明确要求时才发无动画版；新版本发无动画版时先发完整版、再发无动画版；无动画版只剔除 `assets/webm`，下载动画时依赖同版本的完整包已在 npm。
 - 不改 `package.json.version`：脚本自动派生 `<版本>-no-anim`；同一主版本已发布过时顺延 `<版本>-no-anim.1`、`.2`，发布到 `no-anim` 标签，`latest` 始终是完整版。
 - 输出 `+ dsh-pet@x.y.z-no-anim` 就是发布成功；带序号时以实际输出的版本号为准。
 - 只补发无动画版时，确认对应完整版本已在 npm；这只补无动画包，不会更新完整版。
@@ -126,6 +130,7 @@ gh release create v{版本} \
 
 ## 守则
 
+- 默认只发完整版，不主动发无动画版（轻包）；只有用户明确要求才发。
 - 改版本、提交、推送这三件事各自都要用户确认，一次都不能省。
 - 更新日志只按用户给的清单写，一条对一条；想补充、想调区、想改写，都放在对话里说，不往正文里塞。
 - 校验必须真跑，没跑过的步骤不许写成「已验证」。
