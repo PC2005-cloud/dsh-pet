@@ -105,6 +105,7 @@ export const zh = {
   notesFile: '笔记数据（标题、正文、分类、置顶/归档与关联待办；删掉等于清空笔记）',
   animationDir: '动画素材目录（可自定义/扩充动画）',
   memesDir: '表情包目录（可自定义/扩充配图）',
+  soundsDir: '点击音效目录（可自定义音效）',
   logFile: '日志文件（排障用，可清空）',
   logFileNote:
     '桌面版没有控制台，插件的运行日志（启动、桌面宠物崩溃/重启、错误与告警）全部写进这一个文件；反馈问题请附上它。单文件上限 1 MB，写满只留最新的 512 KB。',
@@ -132,6 +133,10 @@ export const zh = {
   automationSilentToggleHint: '定时任务触发时保持静默，不影响手动消息。',
   clickSoundToggle: '点击音效',
   clickSoundToggleHint: '点击宠物时播放音效。',
+  clickSoundGroupClick: '点击',
+  clickSoundGroupBroadcast: '播报',
+  clickSoundSelectLabel: '音效',
+  clickSoundSelectHint: '把 .wav / .mp3 / .ogg / .m4a 放进点击音效目录，刷新本页后即可选择。',
   clickSoundVolumeLabel: '点击音效音量',
   clickSoundVolumeHint: '点击音效音量：0 为静音，0.5 为默认，1 为最大。不影响语音播报。',
   whisperImageToggle: '碎碎念配图',

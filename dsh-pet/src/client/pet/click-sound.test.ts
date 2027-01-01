@@ -6,15 +6,17 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { playClickSound, setClickSoundEnabled, setClickSoundVolume } from './click-sound.ts';
+import { playClickSound, setClickSoundEnabled, setClickSoundName, setClickSoundVolume } from './click-sound.ts';
 
 /** 假 Audio：记录构造与播放次数。 */
 class FakeAudio {
   static constructed = 0;
   static plays = 0;
   static volumes: number[] = [];
+  static instances: FakeAudio[] = [];
   private currentVolume = 0;
   currentTime = 0;
+  url: string;
 
   get volume(): number {
     return this.currentVolume;
@@ -25,8 +27,10 @@ class FakeAudio {
     FakeAudio.volumes.push(value);
   }
 
-  constructor() {
+  constructor(url?: string) {
     FakeAudio.constructed += 1;
+    this.url = String(url ?? '');
+    FakeAudio.instances.push(this);
   }
 
   play(): Promise<void> {
@@ -55,6 +59,7 @@ function withFakeAudio(run: (clock: Clock) => void): void {
   FakeAudio.constructed = 0;
   FakeAudio.plays = 0;
   FakeAudio.volumes = [];
+  FakeAudio.instances = [];
   (globalThis as { Audio?: unknown }).Audio = FakeAudio;
   Date.now = () => clock.now;
   try {
@@ -63,6 +68,7 @@ function withFakeAudio(run: (clock: Clock) => void): void {
     (globalThis as { Audio?: unknown }).Audio = previousAudio;
     Date.now = previousNow;
     setClickSoundVolume(0.5);
+    setClickSoundName('click-duck.wav');
     setClickSoundEnabled(false);
   }
 }
@@ -113,6 +119,7 @@ describe('playClickSound —— 点击音效', () => {
       Date.now = previousNow;
       setClickSoundEnabled(false);
       setClickSoundVolume(0.5);
+      setClickSoundName('click-duck.wav');
     }
   });
 
@@ -138,6 +145,24 @@ describe('playClickSound —— 点击音效', () => {
         playClickSound();
         assert.equal(FakeAudio.volumes[FakeAudio.volumes.length - 1], 0.5, String(invalid) + ' 应回落默认音量');
       }
+    });
+  });
+
+  test('自定义音效文件名生成对应地址；切换文件名时换 Audio 实例，非法名回落内置', () => {
+    withFakeAudio((clock) => {
+      setClickSoundEnabled(true);
+      setClickSoundName('meow.mp3');
+      playClickSound();
+      assert.match(FakeAudio.instances[0]?.url ?? '', /\/sound\/meow\.mp3$/);
+      clock.now += 200;
+      setClickSoundName('猫叫.wav');
+      playClickSound();
+      assert.equal(FakeAudio.instances.length, 2, '切换音效应新建 Audio');
+      assert.match(FakeAudio.instances[1]?.url ?? '', /\/sound\/%E7%8C%AB%E5%8F%AB\.wav$/);
+      clock.now += 200;
+      setClickSoundName('../evil.mp3');
+      playClickSound();
+      assert.match(FakeAudio.instances[2]?.url ?? '', /\/sound\/click-duck\.wav$/);
     });
   });
 });

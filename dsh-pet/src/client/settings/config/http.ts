@@ -17,6 +17,8 @@ export interface ConfigMeta {
   animations: string;
   /** 用户表情包目录（加图不必改包）。 */
   memes?: string;
+  /** 用户点击音效目录（把自己复制的音频放这里）。 */
+  sounds?: string;
   /** 待办数据文件（一份用户级数据，不分宠物）。 */
   todos?: string;
   /** 笔记数据文件（同样是用户级数据，与待办各存一个文件）。 */
@@ -38,6 +40,8 @@ export interface SaveFields {
   clickSoundEnabled: boolean;
   /** 点击音效音量：0–1，默认 0.5；与语音音量独立。 */
   clickSoundVolume: number;
+  /** 点击音效文件名；只用文件名，不带路径。 */
+  clickSoundName: string;
   /** 悬浮显示名字：与 clickSoundEnabled 同为全局布尔，只读 main 条目。 */
   nameTooltipEnabled: boolean;
   /** 自动化任务静默：与 nameTooltipEnabled 同为全局布尔，只读 main 条目。 */
@@ -108,6 +112,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     notifyWhenFocused: fields.notifyWhenFocused,
     clickSoundEnabled: fields.clickSoundEnabled,
     clickSoundVolume: fields.clickSoundVolume,
+    clickSoundName: fields.clickSoundName,
     nameTooltipEnabled: fields.nameTooltipEnabled,
     automationSilent: fields.automationSilent,
     menu: fields.menu,
@@ -204,6 +209,23 @@ export async function loadModelCatalog(): Promise<ModelCatalogGroup[] | null> {
     const body = (await response.json()) as { providers?: unknown };
     if (!body || !Array.isArray(body.providers)) return null;
     return body.providers as ModelCatalogGroup[];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读取点击音效可选文件名。
+ *
+ * @returns 内置在前、用户新增在后的纯文件名；读不到时返回 `null`，下拉框仍保留当前值。
+ */
+export async function loadClickSoundFiles(): Promise<string[] | null> {
+  try {
+    const response = await fetch(ROUTE_PATH + '/sound/list');
+    if (!response.ok) return null;
+    const body = (await response.json()) as { files?: unknown };
+    if (!body || !Array.isArray(body.files)) return null;
+    return body.files.filter((name): name is string => typeof name === 'string');
   } catch {
     return null;
   }

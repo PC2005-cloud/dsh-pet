@@ -108,6 +108,7 @@ export const ja: Record<Key, string> = {
     'ノートデータ（タイトル、本文、カテゴリ、ピン留め/アーカイブ状態、関連 ToDo。削除するとノートがすべて消えます）',
   animationDir: 'アニメーション素材ディレクトリ（アニメーションをカスタマイズ / 追加できます）',
   memesDir: 'ミーム画像ディレクトリ（画像をカスタマイズ / 追加できます）',
+  soundsDir: 'クリック音ディレクトリ（音声を追加できます）',
   logFile: 'ログファイル（トラブルシューティング用。消去しても問題ありません）',
   logFileNote:
     'デスクトップ版にはコンソールがないため、プラグインの実行ログ（起動、デスクトップペットのクラッシュ / 再起動、エラーと警告）はすべてこの1つのファイルに書き込まれます。問題を報告する際はこのファイルを添付してください。1ファイルあたり最大 1 MB で、いっぱいになると最新の 512 KB だけが残ります。',
@@ -138,6 +139,11 @@ export const ja: Record<Key, string> = {
   automationSilentToggleHint: 'スケジュールタスクの起動時は無音にし、手動のメッセージには影響しません。',
   clickSoundToggle: 'クリック音',
   clickSoundToggleHint: 'ペットをクリックすると効果音を再生します。',
+  clickSoundGroupClick: 'クリック',
+  clickSoundGroupBroadcast: '読み上げ',
+  clickSoundSelectLabel: '効果音',
+  clickSoundSelectHint:
+    'クリック音ディレクトリに .wav / .mp3 / .ogg / .m4a を置き、このページを再読み込みすると選べます。',
   clickSoundVolumeLabel: 'クリック音の音量',
   clickSoundVolumeHint: 'クリック音の音量：0 は消音、0.5 が既定、1 が最大。音声読み上げには影響しません。',
   whisperImageToggle: 'ひとりごとの画像',

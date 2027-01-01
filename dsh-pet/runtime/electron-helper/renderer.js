@@ -50,6 +50,8 @@ async function loadConfig() {
     clickSoundEnabled: (merged && merged.main && merged.main.clickSoundEnabled) === true,
     // 点击音效音量（全局一份，只读 main 条目；缺省由播放处回落到默认 0.5）
     clickSoundVolume: merged && merged.main ? merged.main.clickSoundVolume : undefined,
+    // 点击音效文件名（全局一份，只读 main 条目；缺省由共享规则回落到内置音效）
+    clickSoundName: merged && merged.main ? merged.main.clickSoundName : undefined,
     // 悬浮名字提示（全局一份，只读 main 条目；缺键按 true 处理 = 旧配置行为不变）
     nameTooltipEnabled: (merged && merged.main && merged.main.nameTooltipEnabled) !== false,
     // 字体（全局一份，合并器已填内置默认）：字体族在此注入全局变量，字号由每只宠物按自己的尺寸算

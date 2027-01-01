@@ -42,6 +42,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     notifyWhenFocused: false,
     clickSoundEnabled: true,
     clickSoundVolume: 0.5,
+    clickSoundName: 'click-duck.wav',
     nameTooltipEnabled: true,
     automationSilent: false,
     menu: [],

@@ -12,6 +12,7 @@ import { limitedVoiceId } from '../host/voice/types.ts';
 import { VOICES, DEFAULT_VOICE } from '../host/voice/voices.ts';
 import { LOGO_URL } from '../shared/avatar.ts';
 import { PET_DISPLAYS } from '../shared/config.ts';
+import { DEFAULT_CLICK_SOUND_NAME } from '../shared/click-sound.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
 import { DEFAULT_FONT, FONT_PRESETS } from '../shared/fonts.ts';
 import { POWERCONTEXT_MEMORY_ID } from '../shared/memory.ts';
@@ -46,6 +47,7 @@ export const settingsScript = [
       provider: EDGE_PROVIDER.name,
     })),
     defaultVoice: limitedVoiceId(EDGE_PROVIDER_ID, DEFAULT_VOICE),
+    defaultClickSoundName: DEFAULT_CLICK_SOUND_NAME,
     fonts: FONT_PRESETS.map((preset) => preset.id),
     displays: PET_DISPLAYS,
     corners: [...CORNER_SET],

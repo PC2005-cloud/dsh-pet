@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
+import { clickSoundUrl } from '../shared/click-sound.ts';
 
 const sprite = readFileSync(new URL('../../runtime/electron-helper/sprite.js', import.meta.url), 'utf8');
 
 function fixture(base: string, enabled: boolean | undefined = true, failure?: 'construct' | 'play' | 'reject') {
   let now = 1000;
   const sounds: Array<{ url: string; plays: number; currentTime: number; volume: number }> = [];
-  const config: { clickSoundEnabled: boolean | undefined; clickSoundVolume?: number } = {
+  const config: { clickSoundEnabled: boolean | undefined; clickSoundVolume?: number; clickSoundName?: string } = {
     clickSoundEnabled: enabled,
   };
   const controls = runInNewContext(sprite + '\n({ play: playClickSound })', {
@@ -17,6 +18,7 @@ function fixture(base: string, enabled: boolean | undefined = true, failure?: 'c
     ORIGIN: 'http://127.0.0.1:3080',
     config,
     navigator: { platform: 'Win32' },
+    S: { clickSoundUrl },
     Date: { now: () => now },
     Audio: class {
       url: string;
@@ -89,6 +91,18 @@ test('click sound volume comes from clickSoundVolume, with invalid values fallin
   audio.config.clickSoundVolume = 1.5;
   audio.play();
   assert.equal(audio.sounds[0]?.volume, 0.5);
+});
+
+test('click sound name builds /sound/<file> and switches the audio element', () => {
+  const audio = fixture('dsh-pet-bridge://dsh-pet/dsh-pet-7340');
+  audio.config.clickSoundName = 'meow.mp3';
+  audio.play();
+  assert.equal(audio.sounds[0]?.url, 'dsh-pet-bridge://dsh-pet/dsh-pet-7340/sound/meow.mp3');
+  audio.advance(100);
+  audio.config.clickSoundName = '猫叫.wav';
+  audio.play();
+  assert.equal(audio.sounds.length, 2);
+  assert.equal(audio.sounds[1]?.url, 'dsh-pet-bridge://dsh-pet/dsh-pet-7340/sound/%E7%8C%AB%E5%8F%AB.wav');
 });
 
 for (const failure of ['construct', 'play', 'reject'] as const) {

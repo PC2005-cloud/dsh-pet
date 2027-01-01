@@ -19,6 +19,8 @@ export interface ScriptConsts {
   }[];
   /** 出厂默认音色；配置里没写这一项时页面显示它。 */
   readonly defaultVoice: string;
+  /** 内置点击音效文件名；配置缺该字段时脚本仍落到它。 */
+  readonly defaultClickSoundName: string;
   /** 字体预设 id（来自 shared/fonts.ts）。 */
   readonly fonts: readonly string[];
   /** 显示档（来自 shared/config.ts）。 */
@@ -49,6 +51,7 @@ history.replaceState(null, '', location.pathname);
 const API = ${JSON.stringify(routePath)};
 const VOICES = ${JSON.stringify(consts.voices)};
 const DEFAULT_VOICE_ID = ${JSON.stringify(consts.defaultVoice)};
+const DEFAULT_CLICK_SOUND_NAME = ${JSON.stringify(consts.defaultClickSoundName)};
 const FONT_IDS = ${JSON.stringify(consts.fonts)};
 const DISPLAYS = ${JSON.stringify(consts.displays)};
 const CORNERS = ${JSON.stringify(consts.corners)};
@@ -57,7 +60,7 @@ const FALLBACK_FONT = ${JSON.stringify(consts.font)};
 const FALLBACK_WEIGHTS = ${JSON.stringify(consts.weights)};
 const POWERCONTEXT_ID = ${JSON.stringify(consts.powerContextProviderId)};
 const FALLBACK_INTERVAL_SEC = 300;
-const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null };
+const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null, soundFiles: null };
 
 function byId(id) {
   return document.getElementById(id);

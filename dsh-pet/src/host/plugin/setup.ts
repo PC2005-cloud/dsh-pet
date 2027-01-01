@@ -63,6 +63,8 @@ export interface HostSetup {
   readonly thumbUserRoot: string;
   /** 用户表情包目录 */
   readonly memesUserRoot: string;
+  /** 用户点击音效目录 */
+  readonly soundUserRoot: string;
   /** 表情包目录链 */
   readonly memeDirsFor: (assetRoot: string) => string[];
   /** 软取宿主可选服务 */
@@ -187,6 +189,9 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 用户表情包目录（碎碎念/对话配图的图片：优先于包内 assets/memes，加图不必改包）
   const memesUserRoot = join(userRoot, 'memes');
 
+  // 用户点击音效目录：与 memes 一样只读扫描，不在这里创建空目录。
+  const soundUserRoot = join(userRoot, 'sound');
+
   /**
    * 表情包目录链，与动画素材（/thumb）同一套归属语义：`pet/<素材根>-memes/` 存在则只查它；
    * 否则用户目录优先、包内兜底。池（readMemePool）与路由（/pic/memes）必须走同一个函数，
@@ -266,6 +271,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
     petConfigDir,
     thumbUserRoot,
     memesUserRoot,
+    soundUserRoot,
     memeDirsFor,
     optionalService,
     standaloneAiPolicy,

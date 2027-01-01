@@ -71,6 +71,7 @@ function probe(): Probe {
     coreScript('/dsh-pet-7340', {
       voices: [],
       defaultVoice: 'edge/zh-CN-XiaoyiNeural',
+      defaultClickSoundName: 'click-duck.wav',
       fonts: [],
       displays: [],
       corners: [],

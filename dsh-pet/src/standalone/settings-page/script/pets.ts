@@ -52,6 +52,8 @@ function pickGlobals(main) {
     notifyWhenFocused: source.notifyWhenFocused === true,
     clickSoundEnabled: source.clickSoundEnabled !== false,
     clickSoundVolume: typeof source.clickSoundVolume === 'number' ? source.clickSoundVolume : 0.5,
+    clickSoundName:
+      typeof source.clickSoundName === 'string' && source.clickSoundName ? source.clickSoundName : DEFAULT_CLICK_SOUND_NAME,
     nameTooltipEnabled: source.nameTooltipEnabled !== false,
     automationSilent: source.automationSilent === true,
     whisperImageEnabled: source.whisperImageEnabled === true,
@@ -158,6 +160,7 @@ function petsBody() {
     notifyWhenFocused: state.globals.notifyWhenFocused,
     clickSoundEnabled: state.globals.clickSoundEnabled,
     clickSoundVolume: state.globals.clickSoundVolume,
+    clickSoundName: state.globals.clickSoundName,
     nameTooltipEnabled: state.globals.nameTooltipEnabled,
     automationSilent: state.globals.automationSilent,
     whisperImageEnabled: state.globals.whisperImageEnabled,

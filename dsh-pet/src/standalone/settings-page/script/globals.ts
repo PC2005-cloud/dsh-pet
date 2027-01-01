@@ -86,17 +86,33 @@ function voiceCard() {
     ? state.voiceOptions
     : VOICES.map((voice) => ({ id: voice.id, name: voice.name, tag: voice.tag, provider: voice.provider }));
   const speechProviders = state.speechProviders || [];
+  const soundFiles = (state.soundFiles || []).slice();
+  if (soundFiles.indexOf(g.clickSoundName) < 0) soundFiles.push(g.clickSoundName);
+  const clickSoundOptions = soundFiles.map((name) => {
+    const dot = name.lastIndexOf('.');
+    return { value: name, label: dot > 0 ? name.slice(0, dot) : name };
+  });
+  const soundDir = state.meta && state.meta.sounds ? '（目录：' + state.meta.sounds + '）' : '';
   return card('音效与语音', '点击音效、语音播报与语音识别；点击音效音量与播报音量互相独立。', [
+    make('div', { class: 'fieldLabel', text: '点击' }),
+    toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
     make('div', { class: 'grid2' }, [
-      toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
+      selectField('g-click-name', '音效', g.clickSoundName, clickSoundOptions, (value) => setGlobal('clickSoundName', value), '只显示去掉扩展名的文件名；把音频放到点击音效目录后刷新本页。' + soundDir),
       numberField('g-click-volume', '点击音效音量（0–1）', g.clickSoundVolume, (value) => setGlobal('clickSoundVolume', clampNumber(value, 0, 1, 0.5)), { min: 0, max: 1, step: 0.05 }),
     ]),
-    toggleRow('g-voice', '手动播报', '右键菜单与斜杠命令触发的碎碎念、对话回复念出来。', g.voiceEnabled, (value) => setGlobal('voiceEnabled', value)),
-    selectField('g-voice-name', '音色', g.voiceName, voices.map((voice) => ({ value: voice.id, label: voice.name + (voice.tag ? ' · ' + voice.tag : ''), group: voice.provider })), (value) => setGlobal('voiceName', value)),
-    numberField('g-voice-volume', '音量（0–1）', g.voiceVolume, (value) => setGlobal('voiceVolume', clampNumber(value, 0, 1, 1)), { min: 0, max: 1, step: 0.05 }),
-    toggleRow('g-voice-whisper', '周期碎碎念也念出来', '定时生成的那句碎碎念念出来。', g.voiceWhisperEnabled, (value) => setGlobal('voiceWhisperEnabled', value)),
-    toggleRow('g-voice-todo', '待办提醒也念出来', '到点的待办提醒念出来。', g.voiceTodoEnabled, (value) => setGlobal('voiceTodoEnabled', value)),
-    toggleRow('g-voice-notify', '通知播报', '任务完成、出错、等你确认时念一句配置的工作状态文案；页面被藏起来也照样念。', g.voiceNotifyEnabled, (value) => setGlobal('voiceNotifyEnabled', value)),
+    make('div', { class: 'fieldLabel', text: '播报' }),
+    make('div', { class: 'grid2' }, [
+      toggleRow('g-voice', '手动播报', '右键菜单与斜杠命令触发的碎碎念、对话回复念出来。', g.voiceEnabled, (value) => setGlobal('voiceEnabled', value)),
+      toggleRow('g-voice-whisper', '周期碎碎念也念出来', '定时生成的那句碎碎念念出来。', g.voiceWhisperEnabled, (value) => setGlobal('voiceWhisperEnabled', value)),
+    ]),
+    make('div', { class: 'grid2' }, [
+      toggleRow('g-voice-todo', '待办提醒也念出来', '到点的待办提醒念出来。', g.voiceTodoEnabled, (value) => setGlobal('voiceTodoEnabled', value)),
+      toggleRow('g-voice-notify', '通知播报', '任务完成、出错、等你确认时念一句配置的工作状态文案；页面被藏起来也照样念。', g.voiceNotifyEnabled, (value) => setGlobal('voiceNotifyEnabled', value)),
+    ]),
+    make('div', { class: 'grid2' }, [
+      selectField('g-voice-name', '音色', g.voiceName, voices.map((voice) => ({ value: voice.id, label: voice.name + (voice.tag ? ' · ' + voice.tag : ''), group: voice.provider })), (value) => setGlobal('voiceName', value)),
+      numberField('g-voice-volume', '音量（0–1）', g.voiceVolume, (value) => setGlobal('voiceVolume', clampNumber(value, 0, 1, 1)), { min: 0, max: 1, step: 0.05 }),
+    ]),
     selectField('g-speech-provider', '语音识别', g.speechProvider, speechProviders.map((item) => ({ value: item.id, label: item.name })), (value) => setGlobal('speechProvider', value), '按住录音后交给哪个实现转写。装了对应插件才会出现多个选项；选中的实现不可用时识别会明确报错，不会自动换一个。'),
   ]);
 }
@@ -217,7 +233,7 @@ function memoryCard() {
 function pathRows() {
   const meta = state.meta || {};
   const rows = [];
-  const pairs = [['用户配置', meta.user], ['内置默认', meta.default], ['动画配置', meta.animations], ['表情包', meta.memes], ['待办数据', meta.todos], ['日志', meta.logs]];
+  const pairs = [['用户配置', meta.user], ['内置默认', meta.default], ['动画配置', meta.animations], ['表情包', meta.memes], ['点击音效目录', meta.sounds], ['待办数据', meta.todos], ['日志', meta.logs]];
   for (const pair of pairs) {
     if (!pair[1]) continue;
     rows.push(make('div', { class: 'pathRow' }, [

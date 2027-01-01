@@ -10,10 +10,11 @@ import { makeSelect } from './panel/select.ts';
 import type { VoiceOption, VoicePickerProps } from './picker/voice-picker.ts';
 import type { SettingsRuntime } from './runtime.ts';
 import { makeUiKit, numberInputProps } from './ui.ts';
+import { clickSoundDisplayName } from '../../shared/click-sound.ts';
 
 export type { VoiceOption } from './picker/voice-picker.ts';
 
-/** 音效与语音卡的默认值切片：只含本卡控件对应的九项。 */
+/** 音效与语音卡的默认值切片：只含本卡控件对应的十项。 */
 export interface VoiceCardDefaults {
   /** 手动播报开关。 */
   readonly enabled: boolean;
@@ -21,6 +22,8 @@ export interface VoiceCardDefaults {
   readonly clickSoundEnabled: boolean;
   /** 点击音效音量：0–1。 */
   readonly clickSoundVolume: number;
+  /** 点击音效文件名。 */
+  readonly clickSoundName: string;
   readonly voiceName: string;
   readonly volume: number;
   readonly whisperEnabled: boolean;
@@ -39,6 +42,10 @@ export interface VoiceCardProps {
   readonly clickSoundEnabled: boolean;
   /** 点击音效音量：0–1。 */
   readonly clickSoundVolume: number;
+  /** 当前点击音效文件名。 */
+  readonly clickSoundName: string;
+  /** 可选音效文件名；`null` = 列表还没拉到或读取失败。 */
+  readonly clickSoundOptions: readonly string[] | null;
   /** 当前音色 id。 */
   readonly voiceName: string;
   /** 播放音量系数：0–1 的小数，1 = 最大音量。 */
@@ -57,6 +64,8 @@ export interface VoiceCardProps {
   readonly onClickSoundToggle: (value: boolean) => void;
   /** 调整点击音效音量。 */
   readonly onClickSoundVolumeChange: (volume: number) => void;
+  /** 选择点击音效文件名。 */
+  readonly onClickSoundNameChange: (fileName: string) => void;
   /** 选择音色。 */
   readonly onVoiceChange: (voiceName: string) => void;
   /** 调整播放音量。 */
@@ -94,8 +103,11 @@ export function makeVoiceCard(
   const { cardHead, field, resetButton, toggleCell } = makeUiKit({ h, t });
   // 识别下拉单层、无副标题，直接复用通用下拉；与音色选择器分开造，两者布局不同
   const Select = makeSelect(rt);
+  const SoundSelect = makeSelect(rt);
 
   return function VoiceCard(props: VoiceCardProps) {
+    const soundFiles = props.clickSoundOptions ?? [];
+    const soundNames = soundFiles.includes(props.clickSoundName) ? soundFiles : [...soundFiles, props.clickSoundName];
     return h('div', {
       className: 'dsh-pet-cfg__card',
       children: [
@@ -109,63 +121,107 @@ export function makeVoiceCard(
             props.busy || props.defaults === null,
           ),
         ),
-        // 点击音效独立于语音播报，放在卡片最前：开关与音量并列，调完即可点宠物试听。
+        // 沿用全局开关卡的小分类样式：点击开关独占一行，音效与音量并排一行。
         h('div', {
-          className: 'dsh-pet-cfg__grid2',
+          key: 'click',
+          className: 'dsh-pet-cfg__globalGroup',
+          role: 'group',
+          'aria-label': t('clickSoundGroupClick'),
           children: [
-            toggleCell('clickSoundToggle', props.clickSoundEnabled, props.busy, props.onClickSoundToggle),
-            field(
-              t('clickSoundVolumeLabel'),
-              h(
-                'input',
-                numberInputProps(props.clickSoundVolume, props.onClickSoundVolumeChange, {
-                  step: '0.05',
-                  min: '0',
-                  max: '1',
-                  disabled: props.busy,
-                }),
-              ),
-              t('clickSoundVolumeHint'),
-            ),
+            h('div', {
+              key: 'title',
+              className: 'dsh-pet-cfg__globalGroupTitle',
+              children: t('clickSoundGroupClick'),
+            }),
+            h('div', {
+              key: 'toggle',
+              className: 'dsh-pet-cfg__globalItems',
+              children: [toggleCell('clickSoundToggle', props.clickSoundEnabled, props.busy, props.onClickSoundToggle)],
+            }),
+            h('div', {
+              key: 'fields',
+              className: 'dsh-pet-cfg__grid2',
+              children: [
+                field(
+                  t('clickSoundSelectLabel'),
+                  h(SoundSelect, {
+                    label: t('clickSoundSelectLabel'),
+                    value: props.clickSoundName,
+                    options: soundNames.map((name) => ({ id: name, label: clickSoundDisplayName(name) })),
+                    disabled: props.busy,
+                    onChange: props.onClickSoundNameChange,
+                  }),
+                  t('clickSoundSelectHint'),
+                ),
+                field(
+                  t('clickSoundVolumeLabel'),
+                  h(
+                    'input',
+                    numberInputProps(props.clickSoundVolume, props.onClickSoundVolumeChange, {
+                      step: '0.05',
+                      min: '0',
+                      max: '1',
+                      disabled: props.busy,
+                    }),
+                  ),
+                  t('clickSoundVolumeHint'),
+                ),
+              ],
+            }),
           ],
         }),
-        // 四类语音各一个开关，必须相邻，读得出是「同一类」；后两行是音色、播报音量与识别实现。
         h('div', {
-          className: 'dsh-pet-cfg__grid4',
+          key: 'broadcast',
+          className: 'dsh-pet-cfg__globalGroup',
+          role: 'group',
+          'aria-label': t('clickSoundGroupBroadcast'),
           children: [
-            toggleCell('voiceEnabled', props.enabled, props.busy, props.onToggle),
-            toggleCell('voiceWhisperEnabled', props.whisperEnabled, props.busy, props.onWhisperToggle),
-            toggleCell('voiceTodoEnabled', props.todoEnabled, props.busy, props.onTodoToggle),
-            toggleCell('voiceNotifyEnabled', props.notifyEnabled, props.busy, props.onNotifyToggle),
-          ],
-        }),
-        h('div', {
-          className: 'dsh-pet-cfg__grid2',
-          children: [
-            field(
-              t('voiceNameLabel'),
-              h(picker, {
-                label: t('voiceNameLabel'),
-                value: props.voiceName,
-                options: props.voices,
-                disabled: props.busy,
-                onChange: props.onVoiceChange,
-              }),
-              t('voiceNameHint'),
-            ),
-            field(
-              t('voiceVolumeLabel'),
-              h(
-                'input',
-                numberInputProps(props.volume, props.onVolumeChange, {
-                  step: '0.05',
-                  min: '0',
-                  max: '1',
-                  disabled: props.busy,
-                }),
-              ),
-              t('voiceVolumeHint'),
-            ),
+            h('div', {
+              key: 'title',
+              className: 'dsh-pet-cfg__globalGroupTitle',
+              children: t('clickSoundGroupBroadcast'),
+            }),
+            // 四类语音各一个开关，必须相邻，读得出是「同一类」；下方是音色与播报音量。
+            h('div', {
+              key: 'toggles',
+              className: 'dsh-pet-cfg__grid4',
+              children: [
+                toggleCell('voiceEnabled', props.enabled, props.busy, props.onToggle),
+                toggleCell('voiceWhisperEnabled', props.whisperEnabled, props.busy, props.onWhisperToggle),
+                toggleCell('voiceTodoEnabled', props.todoEnabled, props.busy, props.onTodoToggle),
+                toggleCell('voiceNotifyEnabled', props.notifyEnabled, props.busy, props.onNotifyToggle),
+              ],
+            }),
+            h('div', {
+              key: 'fields',
+              className: 'dsh-pet-cfg__grid2',
+              children: [
+                field(
+                  t('voiceNameLabel'),
+                  h(picker, {
+                    label: t('voiceNameLabel'),
+                    value: props.voiceName,
+                    options: props.voices,
+                    disabled: props.busy,
+                    onChange: props.onVoiceChange,
+                  }),
+                  t('voiceNameHint'),
+                ),
+                field(
+                  t('voiceVolumeLabel'),
+                  h(
+                    'input',
+                    numberInputProps(props.volume, props.onVolumeChange, {
+                      step: '0.05',
+                      min: '0',
+                      max: '1',
+                      disabled: props.busy,
+                    }),
+                  ),
+                  t('voiceVolumeHint'),
+                ),
+              ],
+            }),
           ],
         }),
         // 识别实现：一层选择，与上面的播报设置分开一行——它决定「谁来听」，不是「说不说」

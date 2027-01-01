@@ -108,6 +108,7 @@ export const de: Record<Key, string> = {
     'Notizdaten (Titel, Text, Kategorie, Anheft-/Archivstatus und verknüpfte Aufgabe; Löschen entspricht alle Notizen leeren)',
   animationDir: 'Verzeichnis der Animations-Assets (Animationen anpassen/ergänzen)',
   memesDir: 'Verzeichnis der Meme-Bilder (Bilder anpassen/ergänzen)',
+  soundsDir: 'Klick-Sound-Verzeichnis (eigene Töne hinzufügen)',
   logFile: 'Protokolldatei (für die Fehlersuche; kann geleert werden)',
   logFileNote:
     'Die Desktop-Version hat keine Konsole, daher gehen alle Laufzeitprotokolle des Plugins (Start, Absturz/Neustart des Desktop-Pets, Fehler und Warnungen) in diese eine Datei; bitte bei Problemmeldungen anhängen. Maximal 1 MB pro Datei, danach bleiben nur die letzten 512 KB erhalten.',
@@ -140,6 +141,11 @@ export const de: Record<Key, string> = {
   automationSilentToggleHint: 'Geplante Aufgaben bleiben stumm; manuelle Nachrichten sind nicht betroffen.',
   clickSoundToggle: 'Klick-Sound',
   clickSoundToggleHint: 'Spielt einen Sound, wenn das Pet angeklickt wird.',
+  clickSoundGroupClick: 'Klick',
+  clickSoundGroupBroadcast: 'Wiedergabe',
+  clickSoundSelectLabel: 'Sound',
+  clickSoundSelectHint:
+    'Lege .wav- / .mp3- / .ogg- / .m4a-Dateien in das Klick-Sound-Verzeichnis und lade diese Seite neu.',
   clickSoundVolumeLabel: 'Lautstärke des Klick-Sounds',
   clickSoundVolumeHint:
     'Lautstärke des Klick-Sounds: 0 schaltet ihn stumm, 0,5 ist Standard, 1 ist maximal. Beeinflusst die Sprachausgabe nicht.',

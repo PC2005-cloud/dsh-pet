@@ -105,6 +105,14 @@ async function loadVoiceCatalog() {
   } catch {
     /* 回落空列表：下拉只剩「跟随当前对话服务商」 */
   }
+  try {
+    const body = await callApi('GET', '/sound/list');
+    if (body && Array.isArray(body.files)) {
+      state.soundFiles = body.files.filter((name) => typeof name === 'string');
+    }
+  } catch {
+    /* 回落空列表：下拉仍保留当前配置值 */
+  }
 }
 
 async function loadPets() {

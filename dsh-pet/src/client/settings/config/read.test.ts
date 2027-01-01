@@ -94,6 +94,16 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     }
   });
 
+  test('点击音效文件名：字符串原样带出，非字符串或缺失不进补丁', () => {
+    assert.equal(readMainConfig({ main: { pets: [], clickSoundName: 'meow.mp3' } })?.clickSoundName, 'meow.mp3');
+    assert.equal('clickSoundName' in (readMainConfig({ main: { pets: [] } }) ?? {}), false);
+    assert.equal(
+      'clickSoundName' in (readMainConfig({ main: { pets: [], clickSoundName: 42 } }) ?? {}),
+      false,
+      '非字符串当作没写',
+    );
+  });
+
   test('布尔字段缺失就不进补丁，避免把默认值当用户选择写回去', () => {
     const patch = readMainConfig({ main: { pets: [] } });
     assert.equal('notificationsEnabled' in (patch ?? {}), false);

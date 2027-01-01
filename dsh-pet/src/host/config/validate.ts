@@ -6,6 +6,7 @@
  * @module dsh-pet/src/host/config/validate
  */
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../shared/fonts.ts';
+import { isClickSoundFileName } from '../../shared/click-sound.ts';
 import { VOICE_ID_PATTERN } from '../voice/types.ts';
 import { FONT_FAMILY_SET } from './constants.ts';
 
@@ -226,6 +227,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'clickSoundVolume':
       // 点击音效音量：与 voiceVolume 同量纲（Audio.volume 的 0–1 有限数），越界即非法
       return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+    case 'clickSoundName':
+      // 只认单段文件名与允许的音频扩展名；是否存在由列表与播放解析负责，配置校验不读盘
+      return isClickSoundFileName(value);
     case 'nameTooltipEnabled':
       // 悬浮名字提示开关（全局布尔，只读 main 条目）：与 clickSoundEnabled 同一套校验
       return typeof value === 'boolean';

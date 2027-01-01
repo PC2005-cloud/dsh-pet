@@ -16,10 +16,10 @@ const isOpenShortcut = (e) => !!(e && (e.ctrlKey || e.metaKey));
 
 // 点击音效：与浏览器端同一套参数（单例 audio、默认音量 0.5、100ms 节流、失败静默）。
 // 复用素材通道：bridge 模式由主进程取回音频，普通模式仍走 HTTP。
-const CLICK_SOUND_URL = BASE + '/sound/click-duck.wav';
 const CLICK_SOUND_DEFAULT_VOLUME = 0.5;
 const CLICK_SOUND_THROTTLE_MS = 100;
 let clickAudio = null;
+let clickAudioUrl = '';
 let lastClickSoundAt = 0;
 const playClickSound = () => {
   // 开关来自成品配置 main.clickSoundEnabled（renderer.js 的 loadConfig 带入）；缺失一律静音
@@ -28,7 +28,11 @@ const playClickSound = () => {
   if (now - lastClickSoundAt < CLICK_SOUND_THROTTLE_MS) return;
   lastClickSoundAt = now;
   try {
-    clickAudio = clickAudio || new Audio(CLICK_SOUND_URL);
+    const url = S.clickSoundUrl(BASE, config.clickSoundName);
+    if (!clickAudio || clickAudioUrl !== url) {
+      clickAudio = new Audio(url);
+      clickAudioUrl = url;
+    }
     const volume = config.clickSoundVolume;
     clickAudio.volume =
       typeof volume === 'number' && Number.isFinite(volume) && volume >= 0 && volume <= 1

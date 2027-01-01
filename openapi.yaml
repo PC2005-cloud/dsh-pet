@@ -2156,7 +2156,7 @@ paths:
 
         - **只白名单字段会被保留**：`pets[]` 的 `id`/`name`/`size`/`sizePercent`/`balanceEnabled`/
           `whisperEnabled`/`workStatusEnabled`/`fixedEnabled`/`display`/`position`，以及顶层
-          `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`nameTooltipEnabled`/`whisperImageEnabled`/`whisperScreenshotEnabled`/`chatImageEnabled`/
+          `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`clickSoundVolume`/`clickSoundName`/`nameTooltipEnabled`/`whisperImageEnabled`/`whisperScreenshotEnabled`/`chatImageEnabled`/
           `chatAnimationEnabled`/`confineToScreen`/`trayEnabled`/`showInTaskbar`/`voiceEnabled`/`voiceName`/`voiceWhisperEnabled`/
           `voiceTodoEnabled`/`voiceNotifyEnabled`/`physics`/`font`/`whisperModel`/`chatModel`/`chatMemoryRounds`/
           `chatImageLimit`。
@@ -3244,12 +3244,34 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  "/dsh-pet-7340/sound/list":
+    get:
+      tags: [Assets]
+      operationId: listSoundFiles
+      summary: 列出可选点击音效文件名
+      description: 内置 `assets/sound/` 在前，用户 `$DSH_HOME/dsh-pet/sound/` 新增在后；同名只列一次。只返回纯文件名。
+      responses:
+        "200":
+          description: 可选音效文件名（不带路径与来源前缀）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files:
+                    type: array
+                    items:
+                      type: string
+                required: [files]
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   "/dsh-pet-7340/sound/{file}":
     get:
       tags: [Assets]
       operationId: getSound
       summary: 获取点击音效文件
-      description: 从包内 `assets/sound/` 读取（扁平结构，**没有** petId 段）；当前只有 `click-duck.wav`。
+      description: 先查用户 `$DSH_HOME/dsh-pet/sound/`，再查包内 `assets/sound/`（扁平结构，没有 petId 段）；同名用户文件优先。
       parameters:
         - $ref: "#/components/parameters/AssetFile"
       responses:

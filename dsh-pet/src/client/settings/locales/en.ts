@@ -106,6 +106,7 @@ export const en: Record<Key, string> = {
   notesFile: 'Note data (title, body, category, pin/archive state and linked todo; deleting it clears every note)',
   animationDir: 'Animation assets dir (add/customize animations here)',
   memesDir: 'Meme images dir (add/customize images here)',
+  soundsDir: 'Click sound dir (add custom sounds here)',
   logFile: 'Log file (for troubleshooting; safe to clear)',
   logFileNote:
     'The DSH desktop app has no console, so every runtime log of the plugin (startup, desktop pet crashes/restarts, errors and warnings) goes into this single file — attach it when reporting a problem. It is capped at 1 MB; once full, only the latest 512 KB is kept.',
@@ -137,6 +138,10 @@ export const en: Record<Key, string> = {
   automationSilentToggleHint: 'Stay silent when scheduled tasks run; manual messages are unaffected.',
   clickSoundToggle: 'Click sound',
   clickSoundToggleHint: 'Play a sound when the pet is clicked.',
+  clickSoundGroupClick: 'Click',
+  clickSoundGroupBroadcast: 'Playback',
+  clickSoundSelectLabel: 'Sound',
+  clickSoundSelectHint: 'Put .wav / .mp3 / .ogg / .m4a files in the click sound directory, then refresh this page.',
   clickSoundVolumeLabel: 'Click sound volume',
   clickSoundVolumeHint:
     'Click sound volume: 0 mutes it, 0.5 is the default, 1 is maximum. Does not affect voice playback.',

@@ -35,6 +35,7 @@ const meta: ConfigMeta = {
   default: 'D:/p/assets/config.jsonc',
   animations: 'D:/u/animations',
   memes: 'D:/u/memes',
+  sounds: 'D:/u/sound',
   logs: 'D:/u/pet.log',
   profile: 'default',
   storage: [
@@ -116,10 +117,10 @@ describe('paths-cards —— 折叠卡', () => {
 });
 
 describe('paths-cards —— 内容不因折叠而变', () => {
-  test('高级配置列出五条路径与日志说明', () => {
+  test('高级配置列出六条路径与日志说明', () => {
     const tree = make(false).ConfigMetaCard({ paths: meta });
     const rows = flatten(tree).filter((node) => String(node.props?.className ?? '').includes('dsh-pet-cfg__path'));
-    assert.equal(rows.length, 5);
+    assert.equal(rows.length, 6);
     assert.ok(flatten(tree).some((node) => node.props?.className === 'dsh-pet-cfg__note'));
   });
 

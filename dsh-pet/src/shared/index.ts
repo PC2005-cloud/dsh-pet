@@ -36,3 +36,4 @@ export * from './todo/index.ts';
 export * from './note/index.ts';
 export * from './tooltip.ts';
 export * from './voice.ts';
+export * from './click-sound.ts';

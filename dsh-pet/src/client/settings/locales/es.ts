@@ -112,6 +112,7 @@ export const es: Record<Key, string> = {
     'Datos de notas (título, texto, categoría, estado de fijado/archivado y tarea vinculada; borrarlos vacía todas las notas)',
   animationDir: 'Directorio de recursos de animación (añade o personaliza animaciones aquí)',
   memesDir: 'Directorio de imágenes de memes (añade o personaliza imágenes aquí)',
+  soundsDir: 'Directorio de sonidos de clic (añade tus propios sonidos)',
   logFile: 'Archivo de registro (para diagnóstico; se puede vaciar)',
   logFileNote:
     'La versión de escritorio no tiene consola, así que todos los registros de ejecución del plugin (inicio, fallos y reinicios de la mascota de escritorio, errores y advertencias) van a este único archivo; adjúntalo al reportar un problema. El límite por archivo es de 1 MB; al llenarse solo se conservan los últimos 512 KB.',
@@ -145,6 +146,11 @@ export const es: Record<Key, string> = {
   automationSilentToggleHint: 'Mantiene en silencio las tareas programadas; los mensajes manuales no se ven afectados.',
   clickSoundToggle: 'Sonido al hacer clic',
   clickSoundToggleHint: 'Reproduce un sonido al hacer clic en la mascota.',
+  clickSoundGroupClick: 'Clic',
+  clickSoundGroupBroadcast: 'Reproducción',
+  clickSoundSelectLabel: 'Sonido',
+  clickSoundSelectHint:
+    'Coloca archivos .wav / .mp3 / .ogg / .m4a en el directorio de sonidos de clic y recarga esta página.',
   clickSoundVolumeLabel: 'Volumen del sonido de clic',
   clickSoundVolumeHint:
     'Volumen del sonido al hacer clic: 0 lo silencia, 0,5 es el valor predeterminado y 1 es el máximo. No afecta a la locución.',

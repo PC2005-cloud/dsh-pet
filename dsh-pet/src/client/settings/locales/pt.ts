@@ -108,6 +108,7 @@ export const pt: Record<Key, string> = {
     'Dados de notas (título, texto, categoria, estado de fixado/arquivado e tarefa vinculada; apagar equivale a limpar tudo)',
   animationDir: 'Pasta de animações (adicione ou personalize animações aqui)',
   memesDir: 'Pasta de memes (adicione ou personalize imagens aqui)',
+  soundsDir: 'Pasta de sons de clique (adicione seus próprios sons)',
   logFile: 'Arquivo de log (para diagnóstico; pode ser limpo)',
   logFileNote:
     'O app desktop do DSH não tem console, então todo log de execução do plugin (inicialização, travamentos e reinícios do pet, erros e avisos) vai para este único arquivo — anexe-o ao relatar um problema. Limite de 1 MB por arquivo; ao encher, só os 512 KB mais recentes são mantidos.',
@@ -140,6 +141,11 @@ export const pt: Record<Key, string> = {
   automationSilentToggleHint: 'Fica em silêncio quando tarefas agendadas são acionadas, sem afetar mensagens manuais.',
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint: 'Reproduz um som ao clicar no pet.',
+  clickSoundGroupClick: 'Clique',
+  clickSoundGroupBroadcast: 'Reprodução',
+  clickSoundSelectLabel: 'Som',
+  clickSoundSelectHint:
+    'Coloque arquivos .wav / .mp3 / .ogg / .m4a na pasta de sons de clique e recarregue esta página.',
   clickSoundVolumeLabel: 'Volume do som de clique',
   clickSoundVolumeHint:
     'Volume do som de clique: 0 silencia, 0,5 é o padrão e 1 é o máximo. Não afeta a locução de voz.',

@@ -14,6 +14,7 @@ export {
   buildSaveBody,
   type ConfigMeta,
   loadConfig,
+  loadClickSoundFiles,
   loadDefaults,
   loadMeta,
   loadModelCatalog,

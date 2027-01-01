@@ -237,8 +237,10 @@ export interface ClientConfig {
   /** 点击音效开关：true = 点击宠物时播放内置 click-duck.wav（100ms 内去重），false = 静音。
    *  内置默认 false（默认静音，不突袭既有用户）。只读 main 条目这一份，pet pack 不单独覆盖。 */
   clickSoundEnabled: boolean;
-  /** 点击音效音量：0–1，默认 0.5；只作用于 click-duck.wav，与语音播报音量独立。只读 main 条目这一份。 */
+  /** 点击音效音量：0–1，默认 0.5；只作用于当前选择的点击音效，与语音播报音量独立。只读 main 条目这一份。 */
   clickSoundVolume: number;
+  /** 点击音效文件名：只存文件名，用户目录优先、包内兜底。默认 click-duck.wav。只读 main 条目。 */
+  clickSoundName: string;
   /** 悬浮显示名字：true = 鼠标移到宠物身上弹出名字提示，false = 只显示宠物本体。
    *  缺省 true（缺键按显示处理，旧配置行为不变）。只读 main 条目这一份，pet pack 不单独覆盖；
    *  浏览器端与桌面模式共用这一个值。 */

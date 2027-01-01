@@ -56,6 +56,7 @@ import { useRemoteData } from './settings/use-remote-data.ts';
 import { makeUiKit } from './settings/ui.ts';
 import { makeVoiceCard, type VoiceCardDefaults, type VoiceOption } from './settings/voice-card.ts';
 import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
+import { DEFAULT_CLICK_SOUND_NAME } from '../shared/click-sound.ts';
 
 // 字典与桥的真源都在 settings/ 里：宿主的 locale 注册、容器与测试夹具都经这里取，不各自深路径引用。
 export { dicts, NS } from './settings/locales/index.ts';
@@ -136,7 +137,7 @@ export function makePetConfigSection(
       packWrites,
     } = usePetList(rt, setDialog);
     // 一次性拉取的宿主数据：落盘位置（两张路径卡）与候选模型清单（下拉框）。
-    const { paths, catalog, catalogFailed } = useRemoteData(rt);
+    const { paths, catalog, catalogFailed, soundFiles } = useRemoteData(rt);
     // 内置默认值：读不到就是 null，卡片据此禁用「恢复默认」。
     const defaults = useDefaults();
 
@@ -221,6 +222,8 @@ export function makePetConfigSection(
     const [clickSound, setClickSound] = useState(true);
     // 点击音效音量（全局系数 0–1）：初值 0.5 是内置默认，加载后由成品值覆盖。
     const [clickSoundVolume, setClickSoundVolume] = useState(0.5);
+    // 点击音效文件名：初值是内置默认，加载后由成品值覆盖。
+    const [clickSoundName, setClickSoundName] = useState(DEFAULT_CLICK_SOUND_NAME);
     // 悬浮显示名字（全局）：缺键按显示处理，随「保存」整包写入；初值 true 是内置默认。
     const [nameTooltip, setNameTooltip] = useState(true);
     // 自动化任务静默（全局）：定时任务投递开启的轮次不写状态、不弹通知；手动轮不受影响。
@@ -303,6 +306,7 @@ export function makePetConfigSection(
         if (patch.notifyWhenFocused !== undefined) setNotifyWhenFocused(patch.notifyWhenFocused);
         if (patch.clickSoundEnabled !== undefined) setClickSound(patch.clickSoundEnabled);
         if (patch.clickSoundVolume !== undefined) setClickSoundVolume(patch.clickSoundVolume);
+        if (patch.clickSoundName !== undefined) setClickSoundName(patch.clickSoundName);
         if (patch.nameTooltipEnabled !== undefined) setNameTooltip(patch.nameTooltipEnabled);
         if (patch.automationSilent !== undefined) setAutomationSilent(patch.automationSilent);
         if (patch.menu !== undefined) setMenu(patch.menu);
@@ -445,6 +449,7 @@ export function makePetConfigSection(
         notifyWhenFocused,
         clickSoundEnabled: clickSound,
         clickSoundVolume,
+        clickSoundName,
         nameTooltipEnabled: nameTooltip,
         automationSilent,
         menu,
@@ -538,6 +543,7 @@ export function makePetConfigSection(
           setVoiceEnabled(next.enabled);
           setClickSound(next.clickSoundEnabled);
           setClickSoundVolume(next.clickSoundVolume);
+          setClickSoundName(next.clickSoundName);
           setVoiceName(next.voiceName);
           setVoiceVolume(next.volume);
           setVoiceWhisperEnabled(next.whisperEnabled);
@@ -549,6 +555,7 @@ export function makePetConfigSection(
           voiceEnabled: next.enabled,
           clickSoundEnabled: next.clickSoundEnabled,
           clickSoundVolume: next.clickSoundVolume,
+          clickSoundName: next.clickSoundName,
           voiceName: next.voiceName,
           voiceVolume: next.volume,
           voiceWhisperEnabled: next.whisperEnabled,
@@ -642,6 +649,7 @@ export function makePetConfigSection(
             enabled: defaults.voiceEnabled ?? voiceEnabled,
             clickSoundEnabled: defaults.clickSoundEnabled ?? clickSound,
             clickSoundVolume: defaults.clickSoundVolume ?? clickSoundVolume,
+            clickSoundName: defaults.clickSoundName ?? clickSoundName,
             voiceName: defaults.voiceName ?? voiceName,
             volume: defaults.voiceVolume ?? voiceVolume,
             whisperEnabled: defaults.voiceWhisperEnabled ?? voiceWhisperEnabled,
@@ -710,6 +718,8 @@ export function makePetConfigSection(
           enabled: voiceEnabled,
           clickSoundEnabled: clickSound,
           clickSoundVolume,
+          clickSoundName,
+          clickSoundOptions: soundFiles,
           voiceName,
           volume: voiceVolume,
           voices: voiceOptions,
@@ -722,6 +732,7 @@ export function makePetConfigSection(
           onToggle: setVoiceEnabled,
           onClickSoundToggle: setClickSound,
           onClickSoundVolumeChange: setClickSoundVolume,
+          onClickSoundNameChange: setClickSoundName,
           onVoiceChange: setVoiceName,
           onVolumeChange: setVoiceVolume,
           onWhisperToggle: setVoiceWhisperEnabled,

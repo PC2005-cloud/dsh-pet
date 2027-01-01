@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 
 import {
   buildSaveBody,
+  loadClickSoundFiles,
   loadConfig,
   loadMeta,
   loadModelCatalog,
@@ -124,6 +125,27 @@ describe('loadMeta / loadModelCatalog —— 读元信息与候选清单', () =>
       },
     );
   });
+
+  test('音效列表：files 是字符串数组才认，否则返回 null', async () => {
+    await withFetch(
+      () => json({ files: ['click-duck.wav', 'meow.mp3'] }),
+      async () => {
+        assert.deepEqual(await loadClickSoundFiles(), ['click-duck.wav', 'meow.mp3']);
+      },
+    );
+    await withFetch(
+      () => json({ files: 'nope' }),
+      async () => {
+        assert.equal(await loadClickSoundFiles(), null);
+      },
+    );
+    await withFetch(
+      () => json({}, 500),
+      async () => {
+        assert.equal(await loadClickSoundFiles(), null);
+      },
+    );
+  });
 });
 
 describe('saveConfig —— 写配置', () => {
@@ -226,6 +248,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       notificationsEnabled: true,
       clickSoundEnabled: false,
       clickSoundVolume: 0.5,
+      clickSoundName: 'click-duck.wav',
       nameTooltipEnabled: false,
       automationSilent: false,
       menu: [],
@@ -260,6 +283,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'chatMemoryRounds',
       'chatModel',
       'clickSoundEnabled',
+      'clickSoundName',
       'clickSoundVolume',
       'confineToScreen',
       'environmentCity',
@@ -293,6 +317,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       notificationsEnabled: false,
       clickSoundEnabled: true,
       clickSoundVolume: 0.25,
+      clickSoundName: 'meow.mp3',
       whisperImageEnabled: true,
       whisperScreenshotEnabled: true,
       chatImageEnabled: true,
@@ -313,6 +338,7 @@ describe('buildSaveBody —— 请求体字段', () => {
     assert.deepEqual(body.physics, { gravity: 3 });
     assert.equal(body.notificationsEnabled, false);
     assert.equal(body.clickSoundVolume, 0.25);
+    assert.equal(body.clickSoundName, 'meow.mp3');
     assert.equal(body.whisperScreenshotEnabled, true);
     assert.equal(body.alwaysOnTop, false);
     assert.equal(body.showInTaskbar, false);

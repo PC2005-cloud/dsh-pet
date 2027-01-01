@@ -15,6 +15,7 @@ import { widgetsScript } from './script/widgets.ts';
 
 interface FakeNode {
   nodeType: number;
+  id?: string;
   attrs: Record<string, string>;
   children: FakeNode[];
   firstElementChild: FakeNode | null;
@@ -24,7 +25,12 @@ interface FakeNode {
 }
 
 interface Probe {
-  state: { globals: Record<string, unknown>; pets: Record<string, unknown[]> };
+  state: {
+    globals: Record<string, unknown>;
+    pets: Record<string, unknown[]>;
+    soundFiles?: string[] | null;
+    meta?: Record<string, unknown> | null;
+  };
   pickGlobals(main: Record<string, unknown>): Record<string, unknown>;
   petsBody(): Record<string, unknown>;
   globalFlagsCard(): FakeNode;
@@ -60,6 +66,7 @@ function probe(): Probe {
     coreScript('/dsh-pet-7340', {
       voices: [],
       defaultVoice: 'edge/zh-CN-XiaoyiNeural',
+      defaultClickSoundName: 'click-duck.wav',
       fonts: [],
       displays: [],
       corners: [],
@@ -163,25 +170,32 @@ describe('独立模式 全局开关 —— 碎碎念屏幕截图', () => {
 });
 
 describe('独立模式 音效与语音 —— 点击音效', () => {
-  test('读取：缺省 0.5，显式值原样带出；保存体带上当前音量', () => {
+  test('读取：缺省音量 0.5、缺省文件名 click-duck.wav；显式值原样带出', () => {
     const api = probe();
     assert.equal(api.pickGlobals({}).clickSoundVolume, 0.5);
     assert.equal(api.pickGlobals({ clickSoundVolume: 0.25 }).clickSoundVolume, 0.25);
-    api.state.globals = api.pickGlobals({ clickSoundVolume: 0.25 });
+    assert.equal(api.pickGlobals({}).clickSoundName, 'click-duck.wav');
+    assert.equal(api.pickGlobals({ clickSoundName: 'meow.mp3' }).clickSoundName, 'meow.mp3');
+    api.state.globals = api.pickGlobals({ clickSoundVolume: 0.25, clickSoundName: 'meow.mp3' });
     api.state.pets = { main: [] };
     assert.equal(api.petsBody().clickSoundVolume, 0.25);
+    assert.equal(api.petsBody().clickSoundName, 'meow.mp3');
   });
 
-  test('点击音效开关与音量在音效与语音卡，不在全局开关卡', () => {
+  test('点击音效开关、音量和音效选择在音效与语音卡，不在全局开关卡', () => {
     const api = probe();
     api.state.globals = api.pickGlobals({});
+    api.state.meta = { sounds: 'D:/dsh-pet/sound' };
+    api.state.soundFiles = ['click-duck.wav', 'meow.mp3'];
     const ids = (node: FakeNode): string[] =>
       walk(node)
-        .map((item) => item.attrs.id)
-        .filter(Boolean);
+        .map((item) => item.attrs.id || item.id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0);
     assert.ok(ids(api.voiceCard()).includes('g-click'), '音效与语音卡应包含点击音效开关');
     assert.ok(ids(api.voiceCard()).includes('g-click-volume'), '音效与语音卡应包含点击音效音量');
+    assert.ok(ids(api.voiceCard()).includes('g-click-name'), '音效与语音卡应包含音效选择');
     assert.equal(ids(api.globalFlagsCard()).includes('g-click'), false, '全局开关卡不应再出现点击音效');
     assert.equal(ids(api.globalFlagsCard()).includes('g-click-volume'), false, '全局开关卡不应出现点击音效音量');
+    assert.equal(ids(api.globalFlagsCard()).includes('g-click-name'), false, '全局开关卡不应出现音效选择');
   });
 });

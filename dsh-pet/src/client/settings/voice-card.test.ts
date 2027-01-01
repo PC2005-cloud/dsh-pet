@@ -39,6 +39,7 @@ const DEFAULTS: VoiceCardDefaults = {
   enabled: true,
   clickSoundEnabled: true,
   clickSoundVolume: 0.5,
+  clickSoundName: 'click-duck.wav',
   voiceName: 'edge/zh-CN-XiaoxiaoNeural',
   volume: 1,
   whisperEnabled: true,
@@ -54,6 +55,8 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
     enabled: false,
     clickSoundEnabled: false,
     clickSoundVolume: 0.5,
+    clickSoundName: 'click-duck.wav',
+    clickSoundOptions: ['click-duck.wav'],
     voiceName: '',
     volume: 0.5,
     voices: [],
@@ -64,6 +67,7 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
     onToggle: () => {},
     onClickSoundToggle: () => {},
     onClickSoundVolumeChange: () => {},
+    onClickSoundNameChange: () => {},
     onVoiceChange: () => {},
     onVolumeChange: () => {},
     onWhisperToggle: () => {},
@@ -78,6 +82,22 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
 }
 
 describe('VoiceCard —— 音效与语音', () => {
+  test('按点击与播报分组：点击开关一行，音效与点击音量一行', () => {
+    const tree = VoiceCard(props());
+    const groups = flatten(tree).filter((node) => node.props.className === 'dsh-pet-cfg__globalGroup');
+    assert.equal(groups.length, 2);
+    assert.deepEqual(
+      groups.map(
+        (group) =>
+          flatten(group).find((node) => node.props.className === 'dsh-pet-cfg__globalGroupTitle')?.props.children,
+      ),
+      ['clickSoundGroupClick', 'clickSoundGroupBroadcast'],
+    );
+    const clickRows = groups[0]?.props.children as Node[];
+    assert.equal(clickRows[1]?.props.className, 'dsh-pet-cfg__globalItems', '点击开关独占一行');
+    assert.equal(clickRows[2]?.props.className, 'dsh-pet-cfg__grid2', '音效与点击音量并排一行');
+  });
+
   test('点击音效开关与音量在卡片最前，回调各自回传目标值', () => {
     const toggles: boolean[] = [];
     const volumes: number[] = [];
@@ -109,6 +129,26 @@ describe('VoiceCard —— 音效与语音', () => {
     const tree = VoiceCard(props({ onReset: (next: unknown) => seen.push(next) }));
     (resetButton(tree).props.onClick as () => void)();
     assert.deepEqual(seen, [DEFAULTS]);
+  });
+
+  test('音效下拉显示去扩展名文件名，选项值仍是真实文件名', () => {
+    const seen: string[] = [];
+    const tree = VoiceCard(
+      props({
+        clickSoundName: 'click-duck.wav',
+        clickSoundOptions: ['click-duck.wav', 'meow.mp3'],
+        onClickSoundNameChange: (value: string) => seen.push(value),
+      }),
+    );
+    const picker = flatten(tree).find((node) => node.props.label === 'clickSoundSelectLabel');
+    assert.ok(picker, '应渲染音效选择器');
+    assert.deepEqual(picker.props.options, [
+      { id: 'click-duck.wav', label: 'click-duck' },
+      { id: 'meow.mp3', label: 'meow' },
+    ]);
+    assert.equal(picker.props.value, 'click-duck.wav');
+    (picker.props.onChange as (value: string) => void)('meow.mp3');
+    assert.deepEqual(seen, ['meow.mp3']);
   });
 
   test('没有默认值时禁用', () => {

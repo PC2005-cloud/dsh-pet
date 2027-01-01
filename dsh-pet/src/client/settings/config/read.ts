@@ -25,6 +25,8 @@ export interface MainConfigPatch {
   clickSoundEnabled?: boolean;
   /** 点击音效音量（0–1）；缺省表示这次响应里没有可信值。 */
   clickSoundVolume?: number;
+  /** 点击音效文件名；缺省表示这次响应里没有可信值。 */
+  clickSoundName?: string;
   /** 悬浮显示名字；缺省表示这次响应里没有可信值。 */
   nameTooltipEnabled?: boolean;
   /** 自动化任务静默；缺省表示这次响应里没有可信值。 */
@@ -125,6 +127,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (typeof main.notificationsEnabled === 'boolean') patch.notificationsEnabled = main.notificationsEnabled;
   if (typeof main.notifyWhenFocused === 'boolean') patch.notifyWhenFocused = main.notifyWhenFocused;
   if (typeof main.clickSoundEnabled === 'boolean') patch.clickSoundEnabled = main.clickSoundEnabled;
+  if (typeof main.clickSoundName === 'string') patch.clickSoundName = main.clickSoundName;
   if (typeof main.clickSoundVolume === 'number') {
     const clickVolume = nonNegative(main.clickSoundVolume);
     if (clickVolume !== undefined && clickVolume <= 1) patch.clickSoundVolume = clickVolume;

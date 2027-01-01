@@ -140,6 +140,8 @@ export interface PetRouteDeps {
   readonly thumbUserRoot: string;
   /** 用户表情包目录。 */
   readonly memesUserRoot: string;
+  /** 用户点击音效目录。 */
+  readonly soundUserRoot: string;
   /** 刷新余额（manual 表示用户主动触发；petId 表示这次只让该宠物显示，缺省不写归属；
    *  provider 表示本次改用这一家服务商查，缺省仍按配置 → 跟随当前对话服务商）。 */
   readonly refreshBalance: (manual?: boolean, petId?: string, provider?: string) => Promise<void>;

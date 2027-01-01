@@ -1965,3 +1965,18 @@ describe('saveUserConfig —— 点击音效音量（clickSoundVolume）', () =>
     }
   });
 });
+
+describe('saveUserConfig —— 点击音效文件名（clickSoundName）', () => {
+  test('合法文件名落盘，未传时保留用户旧值', () => {
+    const saved = saveOnce({ pets: PETS, clickSoundName: 'meow.mp3' });
+    assert.equal(saved?.clickSoundName, 'meow.mp3', 'clickSoundName 必须在 saveUserConfig 的白名单里');
+    const kept = saveOnce({ pets: PETS }, { clickSoundName: '猫叫.wav' });
+    assert.equal(kept?.clickSoundName, '猫叫.wav', '请求未带该字段时透传保留');
+  });
+
+  test('路径、不支持的扩展名与非字符串 → 整体拒绝', () => {
+    for (const invalid of ['../evil.wav', 'sub/meow.mp3', 'meow.exe', '', 42]) {
+      assert.equal(saveOnce({ pets: PETS, clickSoundName: invalid }), null, String(invalid) + ' 应被拒绝');
+    }
+  });
+});

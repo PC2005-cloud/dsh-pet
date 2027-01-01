@@ -100,6 +100,9 @@ export function saveUserConfig(
   // 点击音效音量（全局系数，0–1）：与 voiceVolume 同一套语义，传了必须合法，没传走透传保留
   const csv = o.clickSoundVolume;
   if (csv !== undefined && !topFieldValid('clickSoundVolume', csv)) return null;
+  // 点击音效文件名（全局，只读 main）：只验安全文件名与允许的扩展名。
+  const csn = o.clickSoundName;
+  if (csn !== undefined && !topFieldValid('clickSoundName', csn)) return null;
   // 悬浮名字提示开关（全局布尔，与 clickSoundEnabled 同语义）：传了必须是布尔，没传走透传保留
   const nte = o.nameTooltipEnabled;
   if (nte !== undefined && typeof nte !== 'boolean') return null;
@@ -223,6 +226,7 @@ export function saveUserConfig(
   if (nwf !== undefined) outConfig.notifyWhenFocused = nwf;
   if (cse !== undefined) outConfig.clickSoundEnabled = cse;
   if (csv !== undefined) outConfig.clickSoundVolume = csv;
+  if (csn !== undefined) outConfig.clickSoundName = csn;
   if (nte !== undefined) outConfig.nameTooltipEnabled = nte;
   if (aus !== undefined) outConfig.automationSilent = aus;
   if (mn !== undefined) outConfig.menu = mn;
@@ -262,6 +266,7 @@ export function saveUserConfig(
   if (nwf !== undefined) bodyOwned.add('notifyWhenFocused');
   if (cse !== undefined) bodyOwned.add('clickSoundEnabled');
   if (csv !== undefined) bodyOwned.add('clickSoundVolume');
+  if (csn !== undefined) bodyOwned.add('clickSoundName');
   if (nte !== undefined) bodyOwned.add('nameTooltipEnabled');
   if (aus !== undefined) bodyOwned.add('automationSilent');
   if (mn !== undefined) bodyOwned.add('menu');

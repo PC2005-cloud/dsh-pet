@@ -109,6 +109,7 @@ export const fr: Record<Key, string> = {
     'Données de notes (titre, contenu, catégorie, état épinglé/archivé et tâche liée ; les supprimer vide toutes les notes)',
   animationDir: 'Dossier des animations (pour ajouter ou personnaliser des animations)',
   memesDir: 'Dossier des mèmes (pour ajouter ou personnaliser des images)',
+  soundsDir: 'Dossier des sons de clic (ajoutez vos propres sons)',
   logFile: 'Fichier journal (pour le dépannage ; peut être vidé)',
   logFileNote:
     "L'application de bureau n'a pas de console : tous les journaux d'exécution du plugin (démarrage, plantages / redémarrages des compagnons, erreurs et avertissements) sont écrits dans ce seul fichier — joignez-le à vos rapports de problème. Limité à 1 Mo ; une fois plein, seuls les 512 Ko les plus récents sont conservés.",
@@ -143,6 +144,11 @@ export const fr: Record<Key, string> = {
     'Reste silencieux lorsque des tâches planifiées se déclenchent ; les messages manuels ne sont pas concernés.',
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint: "Joue un son lorsqu'on clique sur le compagnon.",
+  clickSoundGroupClick: 'Clic',
+  clickSoundGroupBroadcast: 'Lecture',
+  clickSoundSelectLabel: 'Son',
+  clickSoundSelectHint:
+    'Placez les fichiers .wav / .mp3 / .ogg / .m4a dans le dossier des sons de clic, puis rechargez cette page.',
   clickSoundVolumeLabel: 'Volume du son au clic',
   clickSoundVolumeHint:
     'Volume du son au clic : 0 le coupe, 0,5 est la valeur par défaut et 1 est le maximum. N’affecte pas la synthèse vocale.',

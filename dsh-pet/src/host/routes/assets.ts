@@ -8,15 +8,17 @@
 import { join } from 'node:path';
 import { PACKAGE_ROOT } from '../paths.ts';
 import { MIME, resolveAsset, resolveExisting } from '../http.ts';
+import { listClickSoundFiles, resolveClickSoundFile } from '../click-sounds.ts';
 import { isValidPetId } from '../config.ts';
 import { petAvatarFile } from '../pet-avatar.ts';
 import { existsSync } from 'node:fs';
+import { methodNotAllowed, okResult } from './result.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import type { RouteResult } from '../http.ts';
 
 /** 静态素材领域：未命中返回 undefined，命中返回应答。 */
 export async function handleAssetsRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
-  const { assetRootFor, memeDirsFor, petConfigDir, userRoot, userRootFor } = deps;
+  const { assetRootFor, memeDirsFor, petConfigDir, userRoot, userRootFor, soundUserRoot } = deps;
   const { rest, url } = input;
 
   // 动画素材：/thumb/<素材根>/<file>，扩展名 webm（默认）/ mov（macOS 定制）。
@@ -89,11 +91,14 @@ export async function handleAssetsRoutes(deps: PetRouteDeps, input: RouteInput):
     return { kind: 'file', file: picFile, contentType: MIME[ext] ?? 'application/octet-stream' };
   }
 
-  // 点击音效：/dsh-pet-7340/sound/<file> → 包内 assets/sound（当前只有 click-duck.wav）。
-  // 与 font 同一种扁平形式（<scope>/<file>）：只有包内一份，不做用户目录覆盖。
+  // 点击音效：/sound/list 列出内置与用户音效文件名；/sound/<file> 先查用户 sound/，再查包内 assets/sound/。
   if (scope === 'sound') {
-    const soundRoot = join(PACKAGE_ROOT, 'assets', 'sound');
-    const soundFile = resolveExisting(soundRoot, restParts.join('/'));
+    const packageSoundRoot = join(PACKAGE_ROOT, 'assets', 'sound');
+    if (restParts.length === 1 && restParts[0] === 'list') {
+      if (input.method !== 'GET') return methodNotAllowed('dsh-pet: sound list requires GET');
+      return okResult({ files: listClickSoundFiles(soundUserRoot, packageSoundRoot) }, { 'cache-control': 'no-store' });
+    }
+    const soundFile = resolveClickSoundFile(soundUserRoot, packageSoundRoot, restParts.join('/'));
     if (soundFile === undefined) return { kind: 'text', status: 404, body: 'dsh-pet: sound not found' };
     const ext = soundFile.slice(soundFile.lastIndexOf('.')).toLowerCase();
     return { kind: 'file', file: soundFile, contentType: MIME[ext] ?? 'application/octet-stream' };

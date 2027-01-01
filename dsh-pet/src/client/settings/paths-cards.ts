@@ -1,5 +1,5 @@
 /**
- * 两张「落盘位置」展示卡：高级配置（配置文件、表情包、日志路径）与卸载与存储（清单 + 卸载命令）。
+ * 两张「落盘位置」展示卡：高级配置（配置文件、素材、日志路径）与卸载与存储（清单 + 卸载命令）。
  * 数据同源于 `GET /config/meta`，读不到时两张卡都整块不出现——缺路径提示比给错路径更安全。
  * 只读展示，没有可编辑控件，因此不需要 busy。
  * 两张卡都是「标题行 + 折叠正文」，默认收起：页尾这两块不是每次都要看，收起后整页少滚一屏。
@@ -19,7 +19,7 @@ export interface PathsCardProps {
 
 /** 一对落盘位置卡。 */
 export interface PathsCards {
-  /** 高级配置：默认配置、用户配置、动画目录、表情包目录与日志文件路径。 */
+  /** 高级配置：默认配置、用户配置、动画目录、表情包目录、点击音效目录与日志文件路径。 */
   ConfigMetaCard: FunctionComponent<PathsCardProps>;
   /** 卸载与存储：插件落盘的全部位置 + 卸载步骤与命令。 */
   StorageCard: FunctionComponent<PathsCardProps>;
@@ -55,6 +55,7 @@ export function makePathsCards(rt: SettingsRuntime): PathsCards {
       line('notesFile', paths.notes),
       line('animationDir', paths.animations),
       line('memesDir', paths.memes),
+      line('soundsDir', paths.sounds),
       // 日志文件路径 + 一句说明；其余位置的用途都在问号里，唯独这条写在明面上——反馈问题时要先找它。
       line('logFile', paths.logs),
       paths.logs ? h('div', { key: 'logNote', className: 'dsh-pet-cfg__note', children: t('logFileNote') }) : null,
