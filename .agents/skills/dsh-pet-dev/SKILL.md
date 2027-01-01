@@ -39,6 +39,20 @@ user-invocable: true
 5. **收尾跑门禁**（在 `dsh-pet/`）：`npm run typecheck`、`npm run lint`、`npm run format:check`、`npm run check:cycles`、`npm run check:runtime`、`npm run check:openapi`、`npm test`、`npm run build`。没跑过的不要说「已验证」。
 6. **提交时调 `git-commit`**：从实际 diff 推断 `type(scope)`，正文写实现方式、行为变化与涉及文件；推送必须有明确指令。
 
+## 改动量统计（可选）
+
+需要统计某次提交或某个提交系列的改动量时，在仓库根目录运行（在 `dsh-pet/` 下把路径换成 `scripts/git-change-stats.mjs`）：
+
+```text
+node dsh-pet/scripts/git-change-stats.mjs <提交>
+node dsh-pet/scripts/git-change-stats.mjs <起点>..<终点>
+node dsh-pet/scripts/git-change-stats.mjs <起点>..<终点> --sum
+```
+
+- 单个提交对比第一父提交；`A..B` 默认对比两端快照（净 diff），加 `--sum` 时改为按区间内每个非合并提交分别统计后相加。`A^..B` 才会把 `A` 自身的提交算进去。
+- 输出三行：默认 diff、去除测试文件、去除测试文件和 JS/TS 代码文件里的整行注释。测试文件按 `tests/`、`test/`、`__tests__/`、`__mocks__/`、`__snapshots__/` 和 `*.test.*` / `*.spec.*` 识别；注释用 TypeScript 解析器识别，其他文件按原行数统计，空白行仍计入。
+- 脚本只读 Git，不修改工作区；完整参数和限制用 `--help` 查看。
+
 ## 调用方式
 
 - 按需调用，别一次全调：纯问答一个都不调；只读调查只调 `task-guardrails`；改代码把 `task-guardrails`、`dsh-plugin-standards`、`dsh-plugin-comment-spec` 三个一起调；提交调 `git-commit`。
