@@ -58,10 +58,12 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `POST /dsh-pet-7340/environment` | **查环境**：城市 + 天气 |
 | `POST /dsh-pet-7340/page-visible` | 渲染端上报页面是否可见（**内部通道**） |
 
-`POST /whisper` 可选 JSON 请求体 `{ "attachment": { "mediaType", "data" } }` 可携带当前屏幕截图，图片准入与
-`/chat` 相同，失败或当前模式没有附件服务时退回纯文本生成。截图只作模型的可选参考，不展示在气泡、不写进
-对话记忆；是否截图由显示端按条目配置 `whisperScreenshotEnabled` 决定，宿主再按同一开关最终门控。响应里的
-`image` 仍只表示表情包配图，截图与 `whisperImageEnabled` / `?image=` 互不依赖。
+`POST /whisper` 的用图路线按开关与本次素材决定：带 `?image=` 时固定用指定那张并忽略截图；否则若有可用截图
+（`whisperScreenshotEnabled`），以截图为主要语境，同时开启 `whisperImageEnabled` 时把按 `chatImageLimit`
+截断后的候选清单交给模型，由模型用 `[图:名称]` 选图，没有合适的不配图；没有可用截图时，只开配图就随机抽
+一张，否则纯文本。可选 JSON 请求体 `{ "attachment": { "mediaType", "data" } }` 携带当前屏幕截图，图片准入与
+`/chat` 相同；截图失败只记警告继续、不展示在气泡也不写进对话记忆。响应里的 `image` 是固定配图或模型选中的
+表情包。
 
 ## 四、让它做动作
 

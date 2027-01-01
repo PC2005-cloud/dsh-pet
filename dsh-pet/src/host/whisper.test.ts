@@ -1,8 +1,9 @@
 /**
  * 碎碎念生成的提示词与消息内容测试。
  *
- * 两段可选参考（表情包说明、屏幕截图说明）都放在 user 功能指令里，各自出现、都可忽略；
- * system 保持调用方给定的人设不变。截图作为图片块紧跟文本块，没图时消息只有文本块。
+ * 三种素材路线（固定配图、仅截图、截图 + 候选清单）都在 user 功能指令里拼装；
+ * 有截图时用截图指令取代通用基础句，system 保持调用方给定的人设不变。
+ * 截图作为图片块紧跟文本块，没图时消息只有文本块。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,67 +21,83 @@ const SHOT: PetImageRef = {
   height: 2,
 };
 
-/** 一份只够碎碎念使用的假上下文：llm 每次流式回同一句，调用时收集 options。 */
-function fakeCtx(captured: Record<string, unknown>[]) {
+/** 一份只够碎碎念使用的假上下文：llm 每次流式回指定的一句，调用时收集 options。 */
+function fakeCtx(captured: Record<string, unknown>[], reply = '一句碎碎念') {
   return {
     agentDefaultModel: { currentSelection: () => ({ provider: 'test', model: 'test-model' }) },
     llm: {
       stream: (options: unknown) => {
         captured.push(options as Record<string, unknown>);
         return (async function* () {
-          yield { type: 'text-delta', index: 0, text: '一句碎碎念' };
+          yield { type: 'text-delta', index: 0, text: reply };
         })();
       },
     },
   };
 }
 
-describe('whisperInstructionOf —— 可选参考各自拼接', () => {
-  test('两者都没有：只给基础指令', () => {
+describe('whisperInstructionOf —— 按路线拼装', () => {
+  test('无图：只给基础指令', () => {
     assert.equal(whisperInstructionOf({}), BASE);
   });
 
-  test('仅表情包：可选措辞，不出现截图段；不再强制围绕配图', () => {
+  test('固定配图：要求文案贴合该图，不出现截图段与候选清单标记', () => {
     const text = whisperInstructionOf({ meme: MEME });
     assert.ok(text.startsWith(BASE + '\n'));
     assert.ok(text.includes('这次会配一张表情包一起显示，图的内容是：可爱（卖萌立绘）。'));
-    assert.ok(text.includes('可以借它的情绪或场景说一句，也可以完全不提它；不要描述这张配图本身。'));
+    assert.ok(text.includes('请让这句话和这张图的情绪/场景自然契合，不要描述配图本身。'));
     assert.ok(!text.includes('【屏幕截图】'));
-    assert.ok(!text.includes('请让这句话和这张图的情绪/场景自然契合'));
+    assert.ok(!text.includes('[配图]'));
+    assert.ok(!text.includes('[图:'));
   });
 
-  test('仅截图：截图说明跟在基础指令后，不出现表情包段', () => {
+  test('仅截图：使用截图指令，画面无内容时退回日常碎碎念，不出现配图段', () => {
     const text = whisperInstructionOf({ screenshot: SHOT });
-    assert.ok(text.startsWith(BASE + '\n'));
-    assert.ok(
-      text.includes(
-        '【屏幕截图】本次附带一张当前屏幕截图，仅作可选参考。可以结合其中你感兴趣的内容自然说一句，也可以完全不提它；如果提到画面，不要逐项描述，也不要编造看不清的文字。',
-      ),
-    );
+    assert.ok(!text.includes(BASE), '有截图时不再拼通用基础句，避免长度要求重复');
+    assert.ok(text.startsWith('【屏幕截图】你在主人的屏幕上，刚刚偷偷瞄了一眼主人的屏幕。'));
+    assert.ok(text.includes('不要逐字念出屏幕上的文字或隐私内容'));
+    assert.ok(text.includes('不要提“屏幕”“截图”“偷看”'));
+    assert.ok(text.includes('不要只描述自己'));
+    assert.ok(text.includes('如果画面没什么值得说的，就自然说一句日常碎碎念，不要硬编画面内容。'));
     assert.ok(!text.includes('这次会配一张表情包'));
   });
 
-  test('两者都有：各自的可选说明都出现，基础指令只写一次', () => {
-    const text = whisperInstructionOf({ meme: MEME, screenshot: SHOT });
-    assert.equal(text.split(BASE).length - 1, 1);
-    assert.ok(text.includes('这次会配一张表情包一起显示'));
-    assert.ok(text.includes('【屏幕截图】'));
-    assert.ok(text.indexOf('这次会配一张表情包一起显示') < text.indexOf('【屏幕截图】'));
+  test('截图 + 候选配图：复用对话的配图清单与 [图:名称] 标记，画面无内容时随便挑一张配图', () => {
+    const text = whisperInstructionOf({ memeChoices: [MEME], screenshot: SHOT });
+    assert.ok(!text.includes(BASE), '有截图时不再拼通用基础句，避免长度要求重复');
+    assert.ok(text.startsWith('【屏幕截图】你在主人的屏幕上，刚刚偷偷瞄了一眼主人的屏幕。'));
+    assert.ok(text.includes('[配图] 回复结尾可选附一张表情包给用户看'));
+    assert.ok(text.includes('- 可爱：卖萌立绘'));
+    assert.ok(text.includes('挑中就在回复最后另起一行写 [图:名称]'));
+    assert.ok(text.includes('可见正文仍限 20 字；[图:名称] 标记不计入正文，也不会显示给用户。'));
+    assert.ok(text.includes('如果画面没什么值得说的，就不再按画面挑配图，从清单里随便挑一张，只围绕配图自然说一句。'));
+    assert.ok(!text.includes('就自然说一句日常碎碎念，不要硬编画面内容。'), '有配图清单时走配图兜底');
+    assert.ok(!text.includes('这次会配一张表情包一起显示'));
+  });
+
+  test('固定配图与候选清单同时传入：固定配图优先，不注入清单标记', () => {
+    const text = whisperInstructionOf({ meme: MEME, memeChoices: [MEME] });
+    assert.ok(text.includes('请让这句话和这张图的情绪/场景自然契合'));
+    assert.ok(!text.includes('[配图]'));
   });
 
   test('显式 instruction（梦话）优先：不再追加任何参考说明', () => {
-    const text = whisperInstructionOf({ instruction: SLEEP_TALK_INSTRUCTION, meme: MEME, screenshot: SHOT });
+    const text = whisperInstructionOf({
+      instruction: SLEEP_TALK_INSTRUCTION,
+      meme: MEME,
+      memeChoices: [MEME],
+      screenshot: SHOT,
+    });
     assert.equal(text, SLEEP_TALK_INSTRUCTION);
   });
 });
 
-describe('generateWhisper —— 截图作为可选图片输入', () => {
-  test('有截图：文本块之后追加图片块，system 保持原样', async () => {
+describe('generateWhisper —— 路线消息与结果', () => {
+  test('固定配图：结果带预选图名，消息只有文本块', async () => {
     const captured: Record<string, unknown>[] = [];
     const result = await generateWhisper(fakeCtx(captured), {
       system: '原样人设',
       meme: MEME,
-      screenshot: SHOT,
     });
 
     assert.deepEqual(result, { ok: true, text: '一句碎碎念', image: '可爱' });
@@ -88,15 +105,57 @@ describe('generateWhisper —— 截图作为可选图片输入', () => {
     const options = captured[0] ?? {};
     assert.equal(options.system, '原样人设');
     const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
+    assert.equal(messages[0]?.content.length, 1);
+    assert.deepEqual(messages[0]?.content[0], { type: 'text', text: whisperInstructionOf({ meme: MEME }) });
+  });
+
+  test('仅截图：文本块之后追加图片块，结果不配图', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const result = await generateWhisper(fakeCtx(captured, '服务器还在启动'), {
+      system: '原样人设',
+      screenshot: SHOT,
+    });
+
+    assert.deepEqual(result, { ok: true, text: '服务器还在启动' });
+    const options = captured[0] ?? {};
+    const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
+    assert.equal(messages[0]?.content.length, 2);
+    assert.deepEqual(messages[0]?.content[1], { type: 'image', attachment: SHOT });
+  });
+
+  test('截图 + 候选清单：采纳标记里的图并剥离标记，system 保持原样', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const pool = [MEME, { name: '摸鱼', desc: '趴着发呆' }];
+    const result = await generateWhisper(fakeCtx(captured, '先摸一会儿鱼。\n[图:摸鱼]'), {
+      system: '原样人设',
+      screenshot: SHOT,
+      memeChoices: pool,
+    });
+
+    assert.deepEqual(result, { ok: true, text: '先摸一会儿鱼。', image: '摸鱼' });
+    const options = captured[0] ?? {};
+    assert.equal(options.system, '原样人设');
+    const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
     assert.equal(messages[0]?.content.length, 2);
     assert.deepEqual(messages[0]?.content[0], {
       type: 'text',
-      text: whisperInstructionOf({ meme: MEME, screenshot: SHOT }),
+      text: whisperInstructionOf({ memeChoices: pool, screenshot: SHOT }),
     });
     assert.deepEqual(messages[0]?.content[1], { type: 'image', attachment: SHOT });
   });
 
-  test('无截图：消息只有一个文本块', async () => {
+  test('截图 + 候选清单：没写标记就不配图', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const result = await generateWhisper(fakeCtx(captured, '先等它启动。'), {
+      system: '原样人设',
+      screenshot: SHOT,
+      memeChoices: [MEME],
+    });
+
+    assert.deepEqual(result, { ok: true, text: '先等它启动。' });
+  });
+
+  test('无图无截图：消息只有一个文本块', async () => {
     const captured: Record<string, unknown>[] = [];
     const result = await generateWhisper(fakeCtx(captured), { system: '原样人设' });
 

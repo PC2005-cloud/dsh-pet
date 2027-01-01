@@ -7,6 +7,7 @@ import type { ChatGenerateInput } from './chat.ts';
 import type { ChatMemoryProvider, WhisperProviderInput, WhisperProviderResult } from './chat-memory-provider.ts';
 import {
   generateWhisper,
+  resolveWhisperOutput,
   WHISPER_TIMEOUT_MS,
   whisperInstructionOf,
   type WhisperGenerateResult,
@@ -40,6 +41,7 @@ function providerInputFor(input: WhisperReplyInput): WhisperProviderInput {
     system: request.system,
     instruction: whisperInstructionOf(request),
     ...(request.meme === undefined ? {} : { meme: request.meme }),
+    ...(request.memeChoices === undefined ? {} : { memeChoices: request.memeChoices }),
     ...(request.screenshot === undefined ? {} : { screenshot: request.screenshot }),
     ...(request.preferred === undefined ? {} : { preferred: request.preferred }),
   };
@@ -71,7 +73,8 @@ function timeoutResult(timeoutMs: number): WhisperGenerateResult {
  * 调用当前实现声明的 `whisper` 生成一句；没声明就调用内置生成。
  *
  * @param input - 已选实现、上下文、请求、来源与可选超时。
- * @returns 核心可直接发布的文本与配图；第三方失败、超时或非法结果时不回退内置。
+ * @returns 核心可直接发布的文本与配图；第三方实现只返回文字，配图标记由核心解析；
+ * 第三方失败、超时或非法结果时不回退内置。
  */
 export async function generateWhisperReply(input: WhisperReplyInput): Promise<WhisperGenerateResult> {
   const { provider, ctx, request } = input;
@@ -92,11 +95,7 @@ export async function generateWhisperReply(input: WhisperReplyInput): Promise<Wh
       return { ok: false, reason: 'generate-error', message: `生成实现 ${provider.id} 返回了非法结果` };
     }
     if (!result.ok) return result;
-    return {
-      ok: true,
-      text: result.text,
-      ...(request.meme === undefined ? {} : { image: request.meme.name }),
-    };
+    return { ok: true, ...resolveWhisperOutput(request, result.text) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, reason: 'generate-error', message: `生成实现 ${provider.id} 失败：${message}` };

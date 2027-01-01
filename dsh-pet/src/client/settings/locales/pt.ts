@@ -141,7 +141,8 @@ export const pt: Record<Key, string> = {
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint: 'Reproduz um som ao clicar no pet.',
   whisperImageToggle: 'Imagens no sussurro',
-  whisperImageToggleHint: 'Anexa aleatoriamente um meme a cada sussurro.',
+  whisperImageToggleHint:
+    'Imagens do sussurro: aleatórias por padrão; com captura de tela ativa, o modelo escolhe uma adequada.',
   whisperScreenshotToggle: 'Capturas de tela nos sussurros',
   whisperScreenshotToggleHint:
     'Anexa uma captura da tela atual como referência a cada sussurro. Desativado por padrão.',
@@ -284,7 +285,8 @@ export const pt: Record<Key, string> = {
   chatMemoryHint: 'Número de rodadas de histórico carregadas em cada conversa; 0 = sem histórico.',
   invalidChatMemory: 'Revise as rodadas de histórico: precisa ser um número ≥ 0.',
   chatImageLimit: 'Limite de imagens na conversa',
-  chatImageLimitHint: 'Quantidade máxima de memes fornecida ao modelo na conversa; 0 = sem limite.',
+  chatImageLimitHint:
+    'Quantidade máxima de memes oferecida ao modelo na conversa e em sussurros com captura de tela; 0 = sem limite.',
   invalidChatImageLimit: 'Revise o limite de imagens na conversa: precisa ser um número ≥ 0 (0 = sem limite).',
   invalidNotePanelScale:
     'O tamanho do painel de notas precisa ser um número positivo (0,8–1,5; valores fora do intervalo são limitados).',

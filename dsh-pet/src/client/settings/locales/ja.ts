@@ -139,7 +139,8 @@ export const ja: Record<Key, string> = {
   clickSoundToggle: 'クリック音',
   clickSoundToggleHint: 'ペットをクリックすると効果音を再生します。',
   whisperImageToggle: 'ひとりごとの画像',
-  whisperImageToggleHint: 'ひとりごとのときにミーム画像をランダムに1枚添えます。',
+  whisperImageToggleHint:
+    'ひとりごとの画像：通常はランダムに1枚。スクリーンショットも有効な場合は、モデルが画面に合わせて選びます。',
   whisperScreenshotToggle: 'ひとりごとのスクリーンショット',
   whisperScreenshotToggleHint:
     'ひとりごとのときに、現在の画面のスクリーンショットを参考として添えます。既定ではオフです。',
@@ -280,7 +281,8 @@ export const ja: Record<Key, string> = {
   chatMemoryHint: 'チャットごとに引き継ぐ履歴のラウンド数。0 は履歴なしです。',
   invalidChatMemory: '会話履歴のラウンド数を確認してください：0 以上の数値である必要があります。',
   chatImageLimit: 'チャット画像の上限枚数',
-  chatImageLimitHint: 'チャット時にモデルへ渡すミーム画像の最大枚数。0 は制限なしです。',
+  chatImageLimitHint:
+    'チャットとスクリーンショット付きのひとりごとで、モデルに渡すミーム画像の最大枚数。0 は制限なしです。',
   invalidChatImageLimit: 'チャット画像の上限枚数を確認してください：0 以上の数値である必要があります（0 = 制限なし）。',
   invalidNotePanelScale: 'ノートパネルの大きさは正の数にしてください（0.8〜1.5、範囲外は端に丸められます）。',
   notifyTest: 'テスト通知',

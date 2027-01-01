@@ -148,7 +148,7 @@ describe('handleInteractionRoutes —— /whisper 的截图附件', () => {
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.screenshot, undefined);
     assert.equal(warnings.length, 1);
-    assert.match(warnings[0] ?? '', /碎碎念截图不可用，退回纯文本/);
+    assert.match(warnings[0] ?? '', /碎碎念截图不可用，本次不带截图继续/);
   });
 
   test('请求体不是合法 JSON：按协议错误返回，不调用生成函数', async () => {

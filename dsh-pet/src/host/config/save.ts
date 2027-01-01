@@ -185,7 +185,7 @@ export function saveUserConfig(
   // 校验直接复用读取侧的 topFieldValid（有限且 ≥ 0），读写同一份规则，不另写一套。
   const cmr = o.chatMemoryRounds;
   if (cmr !== undefined && !topFieldValid('chatMemoryRounds', cmr)) return null;
-  // chatImageLimit（对话配图张数上限；设置页「AI 模型与对话上下文」区的数字输入框写的就是它）：
+  // chatImageLimit（配图张数上限，对话与截图配图碎碎念共用；设置页「AI 模型与对话上下文」区的数字输入框写的就是它）：
   // 与 chatMemoryRounds 同一套语义——传了就校验后进白名单，没传则走下面的透传保留。
   const cil = o.chatImageLimit;
   if (cil !== undefined && !topFieldValid('chatImageLimit', cil)) return null;

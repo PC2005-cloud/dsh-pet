@@ -16,7 +16,7 @@ import type { PetImageRef } from './image-attachment.ts';
 import { PET_CALL_IDENTITY, PET_CHAT_PURPOSE, noTextReason } from './llm-call.ts';
 import { selectReasoningEffort } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
-import { extractChatImage, memeCatalog, type MemeEntry } from './memes.ts';
+import { extractChatImage, imageInstruction, type MemeEntry } from './memes.ts';
 import { modelCandidates, modelLabel, type ModelRef } from './model-selection.ts';
 import { historyStampOf } from './time-context.ts';
 
@@ -80,16 +80,6 @@ function historyMarkersOf(message: ChatMemoryMessage): string {
   if (typeof message.action === 'string' && message.action !== '') lines.push('[动作:' + message.action + ']');
   if (typeof message.meme === 'string' && message.meme !== '') lines.push('[图:' + message.meme + ']');
   return lines.length === 0 ? '' : '\n' + lines.join('\n');
-}
-
-/** 配图指令：附在 user 正文之后（紧邻回答位置，模型更容易遵守）。
- *  交给模型选而不是随机抽：对话有真实上下文（用户输入 + 历史），按语境挑才贴合。 */
-function imageInstruction(pool: MemeEntry[]): string {
-  return (
-    '\n\n[配图] 回复结尾可选附一张表情包给用户看，从下列清单里挑最贴合当前语境的：\n' +
-    memeCatalog(pool) +
-    '\n挑中就在回复最后另起一行写 [图:名称]（名称原样照抄）；没有合适的就完全不要写这个标记。'
-  );
 }
 
 /** 动作指令与动作标记的解析都在 ./chat-action：它们只服务对话这条路径，与 /anim 的决策层分开。 */

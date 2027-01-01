@@ -138,7 +138,8 @@ export const en: Record<Key, string> = {
   clickSoundToggle: 'Click sound',
   clickSoundToggleHint: 'Play a sound when the pet is clicked.',
   whisperImageToggle: 'Whisper images',
-  whisperImageToggleHint: 'Attach a random meme to each whisper.',
+  whisperImageToggleHint:
+    'Whisper images: random by default; with screen capture on, the model picks one to fit the screenshot.',
   whisperScreenshotToggle: 'Whisper screenshots',
   whisperScreenshotToggleHint:
     'Include a screenshot of the current screen as context for each whisper. Off by default.',
@@ -279,7 +280,8 @@ export const en: Record<Key, string> = {
   chatMemoryHint: 'Number of history rounds included in each chat request; 0 = no history.',
   invalidChatMemory: 'Check the chat history rounds: it must be a number ≥ 0.',
   chatImageLimit: 'Chat image limit',
-  chatImageLimitHint: 'Maximum number of memes offered to the model in chat; 0 = no limit.',
+  chatImageLimitHint:
+    'Maximum number of memes offered to the model in chat and screenshot-based whispers; 0 = no limit.',
   invalidChatImageLimit: 'Check the chat image limit: it must be a number ≥ 0 (0 = no limit).',
   invalidNotePanelScale: 'Notes panel size must be a positive number (0.8–1.5; out-of-range values are clamped).',
   notifyTest: 'Test notification',

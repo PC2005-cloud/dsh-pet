@@ -86,6 +86,12 @@ function makeMemory(ws: ReturnType<typeof tempWorkspace>, records: WriteRecord[]
   } as unknown as ChatMemoryInput);
 }
 
+/** 往工作区放表情包文件（与配置的 memes 键对应）。 */
+function writeMemes(ws: ReturnType<typeof tempWorkspace>, names: readonly string[]): void {
+  mkdirSync(ws.memeDir, { recursive: true });
+  for (const name of names) writeFileSync(join(ws.memeDir, name + '.png'), '');
+}
+
 beforeEach(() => resetChatMemoryProviders());
 afterEach(() => resetChatMemoryProviders());
 
@@ -285,7 +291,7 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
     }
   });
 
-  test('publishWhisper：按条目开关决定截图是否进入第三方入参与可选指令；system 人设不变', async () => {
+  test('publishWhisper：截图开关决定截图是否进入第三方；system 人设不变', async () => {
     const inputs: WhisperProviderInput[] = [];
     registerChatMemoryProvider({
       id: 'say',
@@ -301,13 +307,148 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
       await makeMemory(off).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
       await makeMemory(on).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
       assert.equal(inputs[0]?.screenshot, undefined, '开关关闭时宿主忽略传入截图');
-      assert.ok(!inputs[0]?.instruction.includes('【屏幕截图】'), '无图时不追加截图参考说明');
+      assert.ok(!inputs[0]?.instruction.includes('【屏幕截图】'), '无图时不追加截图说明');
       assert.deepEqual(inputs[1]?.screenshot, SHOT, '开关开启时截图随请求进入第三方入参');
-      assert.ok(inputs[1]?.instruction.includes('【屏幕截图】'), '带图时在功能指令里给出可选参考');
+      assert.ok(inputs[1]?.instruction.includes('你在主人的屏幕上'), '截图说明要以桌宠视角看主人的屏幕');
+      assert.ok(inputs[1]?.instruction.includes('不要只描述自己'), '截图说明不能只描述自己');
+      assert.ok(inputs[1]?.instruction.includes('如果画面没什么值得说的，就自然说一句日常碎碎念'));
+      assert.equal(inputs[1]?.memeChoices, undefined, '只开截图时不给配图清单');
       assert.ok(!inputs[1]?.system.includes('【屏幕截图】'), 'system 人设不受本次截图影响');
     } finally {
       rmSync(off.dir, { recursive: true, force: true });
       rmSync(on.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：截图和配图都开时交截断后的候选清单，模型选图由核心采纳', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '先摸会儿鱼。\n[图:可爱]' };
+      },
+    });
+    const ws = tempWorkspace({
+      ...withProvider('say'),
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: true,
+      chatImageLimit: 1,
+      memes: { 可爱: '卖萌立绘', 摸鱼: '趴着发呆' },
+    });
+    writeMemes(ws, ['可爱', '摸鱼']);
+    const records: WriteRecord[] = [];
+    try {
+      const result = await makeMemory(ws, records).publishWhisper('main', undefined, undefined, {
+        screenshot: SHOT,
+      });
+
+      assert.deepEqual(result, { ok: true, text: '先摸会儿鱼。', image: '可爱' });
+      assert.deepEqual(records[0]?.data, { text: '先摸会儿鱼。', image: '可爱' });
+      const input = inputs[0];
+      assert.equal(input?.meme, undefined, '候选清单路线不预选固定配图');
+      assert.deepEqual(input?.memeChoices, [{ name: '可爱', desc: '卖萌立绘' }], '清单按 chatImageLimit 截断');
+      assert.deepEqual(input?.screenshot, SHOT);
+      assert.ok(input?.instruction.includes('- 可爱：卖萌立绘'));
+      assert.ok(!input?.instruction.includes('- 摸鱼：趴着发呆'), '不能把全量清单交给模型');
+      assert.ok(input?.instruction.includes('[图:名称]'), '应带上配图标记格式');
+      assert.ok(input?.instruction.includes('如果画面没什么值得说的，就不再按画面挑配图'));
+      assert.ok(!input?.instruction.includes('这次会配一张表情包一起显示'), '路线 2 不预选单张配图');
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：两个开关都开但本次没有截图时回退固定配图路线', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '这一句' };
+      },
+    });
+    const ws = tempWorkspace({
+      ...withProvider('say'),
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: true,
+      memes: { 可爱: '卖萌立绘' },
+    });
+    writeMemes(ws, ['可爱']);
+    try {
+      const result = await makeMemory(ws).publishWhisper('main');
+      assert.deepEqual(result, { ok: true, text: '这一句', image: '可爱' });
+      const input = inputs[0];
+      assert.deepEqual(input?.meme, { name: '可爱', desc: '卖萌立绘' });
+      assert.equal(input?.memeChoices, undefined);
+      assert.equal(input?.screenshot, undefined);
+      assert.ok(input?.instruction.includes('请让这句话和这张图的情绪/场景自然契合'));
+      assert.ok(!input?.instruction.includes('【屏幕截图】'), '回退路线不带截图说明');
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：只开配图时仍走旧的随机抽图路线', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '这一句' };
+      },
+    });
+    const ws = tempWorkspace({
+      ...withProvider('say'),
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: false,
+      memes: { 可爱: '卖萌立绘' },
+    });
+    writeMemes(ws, ['可爱']);
+    try {
+      const result = await makeMemory(ws).publishWhisper('main');
+      assert.deepEqual(result, { ok: true, text: '这一句', image: '可爱' });
+      const input = inputs[0];
+      assert.deepEqual(input?.meme, { name: '可爱', desc: '卖萌立绘' });
+      assert.equal(input?.memeChoices, undefined);
+      assert.equal(input?.screenshot, undefined);
+      assert.ok(!input?.instruction.includes('【屏幕截图】'));
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：手动指定固定配图优先，两个开关都开也不送截图', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '这一句' };
+      },
+    });
+    const ws = tempWorkspace({
+      ...withProvider('say'),
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: true,
+      memes: { 可爱: '卖萌立绘', 摸鱼: '趴着发呆' },
+    });
+    writeMemes(ws, ['可爱', '摸鱼']);
+    try {
+      const result = await makeMemory(ws).publishWhisper('main', '摸鱼', undefined, { screenshot: SHOT });
+      assert.deepEqual(result, { ok: true, text: '这一句', image: '摸鱼' });
+      const input = inputs[0];
+      assert.deepEqual(input?.meme, { name: '摸鱼', desc: '趴着发呆' });
+      assert.equal(input?.memeChoices, undefined);
+      assert.equal(input?.screenshot, undefined, '固定配图路线忽略截图');
+      assert.ok(input?.instruction.includes('摸鱼（趴着发呆）'));
+      assert.ok(!input?.instruction.includes('【屏幕截图】'));
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
     }
   });
 

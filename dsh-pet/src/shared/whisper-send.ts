@@ -1,6 +1,6 @@
 /**
- * 碎碎念请求的发送编排：按显示端开关决定是否截图，把截图随 `/whisper` 一起送出。
- * 截图函数由调用端注入（网页端与桌面 helper 各用自己的现成实现）；失败只退回纯文本。
+ * 碎碎念请求的发送编排：按显示端开关决定是否截图，把截图随 `/whisper` 一起送出；指定固定配图时不截图。
+ * 截图函数由调用端注入（网页端与桌面 helper 各用自己的现成实现）；失败只退回不带截图的请求。
  * 不负责附件落盘与模型生成；这两件事仍由宿主 `/whisper` 处理。
  * @module dsh-pet/src/shared/whisper-send
  */
@@ -16,9 +16,9 @@ export interface WhisperSendOptions {
   readonly surface: 'web' | 'desktop';
   /** 周期触发时为 `whisper`；缺省按宿主的手动语义处理。 */
   readonly kind?: 'manual' | 'whisper';
-  /** 指定表情包名称（手动配图菜单使用）；与表情包输出相互独立。 */
+  /** 指定表情包名称（手动配图菜单使用）；指定后走固定配图路线，本次不截图。 */
   readonly image?: string;
-  /** 这只宠物当前是否开启屏幕截图。 */
+  /** 这只宠物当前是否开启屏幕截图；指定固定配图时忽略。 */
   readonly screenshotEnabled: boolean;
   /** 显示端现成的截图函数。 */
   readonly capture: () => Promise<EncodedImage>;
@@ -31,7 +31,8 @@ export interface WhisperSendOptions {
 /**
  * 发一次碎碎念请求。
  *
- * 截图开启时先调用显示端的截图函数；截图抛错不阻断请求，仍按无图发送。
+ * 截图开启且没有指定固定配图时，先调用显示端的截图函数；截图抛错不阻断请求，仍按不带截图发送。
+ * 固定配图路线不截图，截图函数不会被调用。
  * 调用方必须在点击或状态回调中同步调用，浏览器截图才能保留用户手势。
  *
  * @param options - 宠物、显示端、配图选择与截图能力。
@@ -39,12 +40,14 @@ export interface WhisperSendOptions {
  */
 export async function requestWhisper(options: WhisperSendOptions): Promise<void> {
   let attachment: { mediaType: EncodedImage['mediaType']; data: string } | undefined;
-  if (options.screenshotEnabled) {
+  if (options.screenshotEnabled && options.image === undefined) {
     try {
       const shot = await options.capture();
       attachment = { mediaType: shot.mediaType, data: shot.base64 };
     } catch (error) {
-      options.warn('[dsh-pet] 碎碎念截图失败，退回纯文本：' + (error instanceof Error ? error.message : String(error)));
+      options.warn(
+        '[dsh-pet] 碎碎念截图失败，本次不带截图继续：' + (error instanceof Error ? error.message : String(error)),
+      );
     }
   }
   const image = options.image === undefined ? '' : '&image=' + encodeURIComponent(options.image);

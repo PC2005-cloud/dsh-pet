@@ -79,7 +79,7 @@ interface GeneratedTurn {
 interface ChatContext {
   readonly cfg: Record<string, Record<string, unknown>>;
   readonly found: { conf: Record<string, unknown>; pet: Record<string, unknown>; entry: string };
-  readonly pool: MemeEntry[];
+  readonly pool: readonly MemeEntry[];
   readonly actions: string[];
   readonly list: ChatMemoryMessage[];
   readonly system: string;
@@ -88,6 +88,49 @@ interface ChatContext {
 /** 这一句该由哪一端念：取宠物实例的 display 推导（桌面优先）；两端都不显示时为 `undefined`。 */
 function voiceTargetFor(pet: Record<string, unknown>): VoiceTarget | undefined {
   return pickVoiceSurface(String(pet.display ?? '')) ?? undefined;
+}
+
+/** 一次碎碎念的素材路线：固定配图、截图（可带候选清单）或都不用。 */
+interface WhisperMemePlan {
+  readonly screenshot?: PetImageRef;
+  readonly meme?: MemeEntry;
+  readonly memeChoices?: readonly MemeEntry[];
+}
+
+/**
+ * 按配置与本次素材选碎碎念路线。
+ *
+ * 手动指定图优先且不取截图；否则有截图时以截图为主，配图开关给出候选清单；
+ * 没有截图时配图开关回落随机抽图。点名图不在池内时返回失败文案。
+ */
+function planWhisperMeme(input: {
+  readonly image: string | undefined;
+  readonly screenshot: PetImageRef | undefined;
+  readonly screenshotEnabled: boolean;
+  readonly imageEnabled: boolean;
+  readonly chatImageLimit: unknown;
+  readonly pool: MemeEntry[];
+}): { readonly ok: true; readonly plan: WhisperMemePlan } | { readonly ok: false; readonly message: string } {
+  const forced = input.image === undefined ? undefined : matchMeme(input.pool, input.image);
+  if (input.image !== undefined && forced === undefined) {
+    return { ok: false, message: '表情包不在池内：' + input.image };
+  }
+  // 固定配图路线不取截图：用户明确点的那张图才是文案主角，避免又混进另一个语境。
+  const screenshot = forced === undefined && input.screenshotEnabled ? input.screenshot : undefined;
+  const meme = forced ?? (screenshot === undefined && input.imageEnabled ? pickMeme(input.pool) : undefined);
+  // 候选清单只属于截图路线，张数上限复用对话的 chatImageLimit（0 = 不限制）。
+  const candidates =
+    forced === undefined && screenshot !== undefined && input.imageEnabled
+      ? limitPool(input.pool, Number(input.chatImageLimit))
+      : [];
+  return {
+    ok: true,
+    plan: {
+      ...(screenshot === undefined ? {} : { screenshot }),
+      ...(meme === undefined ? {} : { meme }),
+      ...(candidates.length === 0 ? {} : { memeChoices: candidates }),
+    },
+  };
 }
 
 /** 对话与记忆的输入：装配期对象与更早的工厂。 */
@@ -101,9 +144,10 @@ export type ChatMemoryInput = {
   Pick<HostSetup, 'state'> &
   Pick<HostSetup, 'userRoot'>;
 
-/** 碎碎念生成的附加选项：来源控制语音与第三方语义，截图由宿主按配置门控。 */
+/** 碎碎念生成的附加选项：来源控制语音与第三方语义，截图由宿主按配置与路线门控。 */
 export interface PublishWhisperOptions {
   readonly kind?: WhisperTrigger;
+  /** 本次附带的当前屏幕截图；手动指定固定配图时忽略。 */
   readonly screenshot?: PetImageRef;
 }
 
@@ -256,18 +300,19 @@ export function createChatMemory(deps: ChatMemoryInput) {
 
   /** 生成并返回某宠物的一句碎碎念（周期调度、菜单手动触发与命令行共用）：人设取它自己的 whisperPrompt，
    *  没写回落到所属条目；成功写进 S 的 pets.<id>.say——碎碎念 / 命令气泡 / 对话回复在前端是同一条
-   *  展示链路，所以共用一个叶子。配图开关开启时从表情包池随机抽 1 张；截图开关开启且本次已有截图时，
-   *  把该截图作为可选视觉参考送入生成。
+   *  展示链路，所以共用一个叶子。路线由开关与本次素材决定：截图开关开启且本次带图时以截图为主，
+   *  同时开配图开关则交候选清单给模型挑；没有截图时配图开关回落随机抽一张。手动指定配图优先，
+   *  且本次不取截图。
    *  失败带回真实 reason（含 unknown-pet / unknown-image），成功带回生成的文本——调用方不必再拉一拍 /state。
    *
    *  @param petId - 目标宠物实例 id。
-   *  @param image - 指定配图的名称：给了就只用这张（不受 whisperImageEnabled 门控，手动点图是显式意图），
-   *  不在池内返回 unknown-image；缺省 = 按开关随机抽或纯文本。
+   *  @param image - 指定配图的名称：给了就只走固定配图路线（不受 whisperImageEnabled 门控，手动点图是显式意图），
+   *  本次忽略截图；不在池内返回 unknown-image。缺省 = 按开关与截图走自动路线。
    *  @param voiceTo - 这一句该由哪一端念；缺省按它自己的 display 推导（桌面优先，见 {@link pickVoiceSurface}）。
    *  路由层带 `?surface=` 的会显式传请求面，其余调用点留空即可。
    *  @param options - 生成来源与截图：`kind=whisper` = 周期调度，受 `voiceWhisperEnabled` 管；
    *  `manual` = 菜单、斜杠命令、路由主动触发，不看那个开关。缺省 `manual`。截图仅在条目开启
-   *  `whisperScreenshotEnabled` 时采用。
+   *  `whisperScreenshotEnabled` 且没有手动指定配图时采用。
    */
   const publishWhisper = async (
     petId: string,
@@ -284,7 +329,6 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 明确失败、不生成不写 S——写下去就是一只已不存在宠物的幽灵叶子（常驻到进程重启）。
     if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
     const { kind = 'manual', screenshot: suppliedScreenshot } = options;
-    const screenshot = found.conf.whisperScreenshotEnabled === true ? suppliedScreenshot : undefined;
     // 每一类语音由自己的开关决定：周期调度看 voiceWhisperEnabled，手动触发（右键菜单、
     // 斜杠命令）看 voiceEnabled。叶子不带 voiceTo = 谁都不念，气泡照旧弹。
     const whisperVoiceOn = cfg.main?.voiceWhisperEnabled === true;
@@ -292,14 +336,18 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const voiceOff = kind === 'whisper' ? !whisperVoiceOn : !manualVoiceOn;
     const target = voiceOff ? undefined : (voiceTo ?? voiceTargetFor(found.pet));
     const system = petSystemPrompt(found, { env: await currentEnvironment() });
-    // 池只算一次：点名的图与随机抽图共用同一份（含文件存在性判定）。
+    // 池只算一次：点名的图、随机抽图与候选清单共用同一份（含文件存在性判定）。
     const pool = readMemePool(found.conf.memes, memeDirsFor(found.entry));
-    // 点名了却没命中 = 配置写错或图已被删：明确失败，不静默换成另一张（点了 A 却看到 B 会以为坏了）。
-    const forced = image === undefined ? undefined : matchMeme(pool, image);
-    if (image !== undefined && forced === undefined) {
-      return { ok: false, reason: 'unknown-image', message: '表情包不在池内：' + image };
-    }
-    const meme = forced ?? (found.conf.whisperImageEnabled === true ? pickMeme(pool) : undefined);
+    const plan = planWhisperMeme({
+      image,
+      screenshot: suppliedScreenshot,
+      screenshotEnabled: found.conf.whisperScreenshotEnabled === true,
+      imageEnabled: found.conf.whisperImageEnabled === true,
+      chatImageLimit: found.conf.chatImageLimit,
+      pool,
+    });
+    if (!plan.ok) return { ok: false, reason: 'unknown-image', message: plan.message };
+    const { meme, memeChoices, screenshot } = plan.plan;
     // 碎碎念复用对话实现的选择：实现提供了 whisper 就由它生成，没有就走内置。
     const provider = resolveMemoryProvider(found.conf);
     // 模型：条目配置的 whisperModel 优先（留空 = 不指定）；内置生成失败会回落到当前对话的模型重试一次
@@ -308,7 +356,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
       ctx,
       request: {
         system,
-        meme,
+        ...(meme === undefined ? {} : { meme }),
+        ...(memeChoices === undefined ? {} : { memeChoices }),
         preferred: configuredModel(found.conf, 'whisperModel'),
         ...(screenshot === undefined ? {} : { screenshot }),
       },

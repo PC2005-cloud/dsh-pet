@@ -105,7 +105,7 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
           if (attachment !== undefined) {
             const admitted = await admitImage(deps, attachment);
             if (admitted.ok) screenshot = admitted.ref;
-            else log.warn('[dsh-pet] 碎碎念截图不可用，退回纯文本：' + admitted.message);
+            else log.warn('[dsh-pet] 碎碎念截图不可用，本次不带截图继续：' + admitted.message);
           }
         }
       }

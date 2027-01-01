@@ -162,7 +162,7 @@ Object.assign(PetSprite.prototype, {
       return;
     }
     if (leaf.action === 'whisper') {
-      // leaf.image 只在「配图」菜单的子项上出现：指定这一句用哪张图，其余入口不带（仍随机抽图）。
+      // leaf.image 只在「配图」菜单的子项上出现：指定这一句的固定配图；其余入口不带，按开关与截图走路线。
       this.showWhisperFromMenu(leaf.image); // 立即让 host 强制新生成一句并展示（绕过节流；展示路径与周期触发一致）
       return;
     }
@@ -281,7 +281,7 @@ Object.assign(PetSprite.prototype, {
   // 「碎碎念」菜单：POST 动作让宿主立即新生成一句（写进 S）。动作不回文本，文本随版本号变化由
   // 挂着的长轮询送达。手动触发不受 whisperEnabled 限制（该字段只关自动周期）。
   // image 给了就只用这张（「配图」菜单点的是具体某张）：不在池内宿主回 unknown-image，本端只记日志。
-  // 截图开关开启时复用现有截屏函数；截图或请求失败由 S.requestWhisper 统一降级/告警。
+  // 未指定固定配图且截图开关开启时复用现有截屏函数；固定配图路线不截图，失败统一告警。
   showWhisperFromMenu(image) {
     // surface 必填：本窗口就是桌面端
     // 桌面窗口是 file://，语音接口得走 bridge 绝对地址；念不念由 say.voiceTo 决定，

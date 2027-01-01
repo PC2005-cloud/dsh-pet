@@ -553,7 +553,7 @@ paths:
       summary: 让指定宠物立刻说一句
       description: |
         按该宠物所属条目的 `whisperPrompt` 人设生成一句碎碎念，写入 `pets.<id>.say`，
-        并**随响应带回**生成的文本（`text`，配图开关开着且抽到图时另有 `image`）。
+        并**随响应带回**生成的文本（`text`；本次有输出配图时另有 `image`）。
 
         - 文本仍然照旧写进 `pets.<id>.say`：其它消费端继续从 `/state` 读，返回值只是
           让调用的这一方不必再拉一拍——两处是同一份文本，不是两个真相。
@@ -565,18 +565,25 @@ paths:
           缺省或其他值仍按手动处理；本端点不因这个参数重新检查周期调度闸门。
         - 生成失败时**不写 S**（不会伪造文案、也不会弹错误气泡），宿主打一条 `console.warn`，
           本端点返回 `{ ok: false, reason: 'generate-error' }`。
-        - 若该宠物条目开启了 `whisperImageEnabled` 且表情包池非空，
-          会随机抽一张配图，随文本一起写进叶子的 `image` 字段。
-        - 带 `?image=` 时改为**只用指定那一张**：不受 `whisperImageEnabled` 门控（手动点图是显式意图），
-          名称不在池内则返回 `unknown-image`，**不会静默换成另一张**。
+        - 本次用图路线由两个开关与实际传入的截图决定：
+          - **固定配图路线**：带 `?image=` 时只用指定那张并保证展示，不受 `whisperImageEnabled`
+            门控（手动点图是显式意图）；本次**忽略截图**，名称不在池内则返回 `unknown-image`，
+            **不会静默换成另一张**。
+          - **截图路线**：未指定固定配图、开启了 `whisperScreenshotEnabled` 且收到可用截图时，
+            以截图为主要语境。若同时开启 `whisperImageEnabled` 且有可用表情包，会把按
+            `chatImageLimit` 截断后的候选清单交给模型，由模型在回复末尾用 `[图:名称]` 选择一张并展示；
+            清单里没有合适的就不配图。只开截图时不提供清单，也不展示配图。
+          - **无截图路线**：本次没有可用截图时，`whisperImageEnabled` 开启就随机抽一张固定配图
+            （沿用旧随机配图路线），否则纯文本。
         - 模型选择：条目配置的 `whisperModel` 优先；留空则跟随当前对话的模型。
           指定模型生成失败时会**自动回落到当前对话的模型**重试一次。
         - 可选 JSON 请求体 `{ "attachment": { "mediaType", "data" } }` 可随本次碎碎念附带当前屏幕截图，
-          图片准入与 `/chat` 相同（由宿主附件服务保存为图片引用）。截图只作为模型的可选视觉参考：
-          不展示在气泡、不写进对话记忆；开启 `whisperScreenshotEnabled` 的显示端负责截图并随请求传入，
-          宿主再按同一开关最终门控，关闭时忽略传入截图。截图缺失、形状或大小不合法、当前模式无附件服务
-          或保存失败都只记警告并退回无图生成，不丢这句碎碎念；只有请求体不是合法 JSON 才按协议错误返回。
-          截图与 `whisperImageEnabled` / `?image=` 的表情包配图相互独立；响应里的 `image` 仍只表示表情包。
+          图片准入与 `/chat` 相同（由宿主附件服务保存为图片引用）。截图不展示在气泡、不写进对话记忆；
+          开启 `whisperScreenshotEnabled` 的显示端负责截图并随请求传入，宿主再按同一开关最终门控，
+          关闭时忽略传入截图。截图缺失、形状或大小不合法、当前模式无附件服务或保存失败都只记警告并继续；
+          不能走截图路线时按上面的无截图路线处理（随机配图或纯文本），不丢这句碎碎念；只有请求体不是合法
+          JSON 才按协议错误返回。截图与固定配图/模型选图互不替代；响应里的 `image` 只表示固定配图或
+          模型从候选清单选中的表情包。
       parameters:
         - $ref: "#/components/parameters/PetIdQuery"
         - $ref: "#/components/parameters/SurfaceQuery"
@@ -585,8 +592,9 @@ paths:
           required: false
           description: |
             指定本次使用的表情包名称（= 该宠物所属条目 `memes` 的键，不含扩展名）。
-            给了就只用这张；不在池内（名称写错，或图片文件已被删除）返回 `unknown-image`。
-            缺省 = 按 `whisperImageEnabled` 随机抽一张，或纯文本。
+            给了就只走固定配图路线并保证展示，不受 `whisperImageEnabled` 门控，且本次忽略截图；
+            不在池内（名称写错，或图片文件已被删除）返回 `unknown-image`。
+            缺省 = 按开关与本次是否有截图走截图路线、随机配图或纯文本。
           schema:
             type: string
         - name: kind
@@ -608,8 +616,10 @@ paths:
                   type: object
                   required: [mediaType, data]
                   description: |
-                    可选：当前屏幕截图。仅作模型的可选视觉参考，不展示在气泡、不写进对话记忆。
-                    形状、base64、大小或附件落盘失败会退回无图生成；只有请求体不是合法 JSON 才返回 `invalid-json`。
+                    可选：当前屏幕截图。仅在截图路线中作为主要语境，带 `?image=` 时忽略。
+                    不展示在气泡、不写进对话记忆；形状、base64、大小或附件落盘失败只记警告并继续，
+                    不能走截图路线时回退到无截图路线（随机配图或纯文本）；只有请求体不是合法 JSON
+                    才返回 `invalid-json`。
                   properties:
                     mediaType:
                       type: string
@@ -4973,7 +4983,8 @@ components:
           type: string
           description: |
             可选配图**名称**（不是 URL）：配置 `memes` 的键，也就是该图文件的文件名（不含扩展名）。
-            仅在配置开启了 `whisperImageEnabled` / `chatImageEnabled` 且命中池内图片时出现。
+            来自本次实际命中的池内图片：对话按 `chatImageEnabled` 选中的图、碎碎念的固定配图或
+            截图路线下模型从候选清单选中的图、或 `broadcast` 指定的池内图。
             消费端（浏览器 / 桌面）按素材根拼成 `/dsh-pet-7340/pic/memes/<素材根>/<名>.png`
             取图，素材根 = 该宠物的条目 key（`assetRoot`）。
             与 `url` 并列、**由字段名区分**；**只有 `POST /broadcast` 会写 url 形态**。
@@ -5202,11 +5213,15 @@ components:
             照样播报工作状态语音；缺键按 `false` 处理，旧配置行为不变。
         whisperImageEnabled:
           type: boolean
+          description: |
+            碎碎念配图开关（全局默认）：只开它或本次没有可用截图时随机抽一张固定配图；
+            与 `whisperScreenshotEnabled` 同时开启且本次带截图时改走候选清单，由模型挑选，可能不配图。
         whisperScreenshotEnabled:
           type: boolean
           description: |
-            碎碎念屏幕截图开关（全局默认）：开启后碎碎念生成时附带当前屏幕截图作为模型参考，
-            默认 `false`、避免在用户未开启时发送屏幕内容。与 `whisperImageEnabled`（随机表情包配图）相互独立。
+            碎碎念屏幕截图开关（全局默认）：开启后显示端触发碎碎念时附带当前屏幕截图；
+            有截图时以截图为主要语境，同时开启 `whisperImageEnabled` 则把截断后的表情包候选清单
+            交给模型挑选。默认 `false`，避免在用户未开启时发送屏幕内容。带 `?image=` 时本次不取截图。
             设置页「AI 模型与对话上下文」卡的对应开关写的就是它。
         chatImageEnabled:
           type: boolean
@@ -5273,11 +5288,12 @@ components:
           type: integer
           minimum: 0
           description: |
-            对话配图张数上限（全局默认）：对话时发给模型的表情包清单最多几张（「前 N 张」= 配置里写在前面的
-            那 N 条——`memes` 的书写顺序就是生效顺序，想让哪几张优先发出去就往前写）。
+            对话配图张数上限（全局默认）：对话，以及与截图同开的碎碎念把表情包候选清单交给模型时，
+            清单最多几张（「前 N 张」= 配置里写在前面的那 N 条——`memes` 的书写顺序就是生效顺序，
+            想让哪几张优先发出去就往前写）。
             **0 = 不限制（全部发）**。
-            为什么要它：整张清单每条消息都要附，token 随张数线性增长，限制后配图开销上限可控。
-            设置页「AI 模型与对话上下文」区的数字输入框写的就是它。缺失默认 10。
+            为什么要它：整张清单每次生成都要附，token 随张数线性增长，限制后配图开销上限可控。
+            设置页「AI 模型与对话上下文」区的数字输入框写的就是它。缺失默认 20。
 
     PetConfigEntry:
       type: object
@@ -5319,9 +5335,14 @@ components:
           $ref: "#/components/schemas/ModelSelection"
         whisperImageEnabled:
           type: boolean
+          description: |
+            碎碎念配图开关：只开配图或本次没有可用截图时随机抽一张；与截图同开且带截图时
+            改为模型从截断后的候选清单挑选，没合适的就不配图。
         whisperScreenshotEnabled:
           type: boolean
-          description: 碎碎念屏幕截图开关（全局默认，默认 false；与随机表情包配图独立）
+          description: |
+            碎碎念屏幕截图开关（默认 false）：有截图时以截图为主要语境；与配图同开则提供候选清单。
+            带 `?image=` 固定配图时本次不取截图。
         chatImageEnabled:
           type: boolean
         chatAnimationEnabled:
@@ -5330,7 +5351,7 @@ components:
         chatImageLimit:
           type: integer
           minimum: 0
-          description: 对话配图张数上限（0 = 不限制）；只影响对话选图，碎碎念只带抽中的那一张
+          description: 配图张数上限（0 = 不限制）；截断对话与截图配图碎碎念共用的候选清单
         memes:
           type: object
           description: 表情包池——键为图片名，值为该图的语境描述（供模型选择）

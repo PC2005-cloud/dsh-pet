@@ -180,28 +180,7 @@ describe('createMenuActions —— 配图碎碎念', () => {
     assert.doesNotMatch(captured.urls[0] ?? '', /image=/, '没点名具体图就不该带 image 参数');
   });
 
-  test('截图开关关闭：不调用截图函数，请求不带请求体', async () => {
-    const captured = captureFetch();
-    let captures = 0;
-    try {
-      harness({
-        whisperScreenshotEnabled: () => false,
-        captureScreenshot: async () => {
-          captures += 1;
-          return SHOT;
-        },
-      }).actions.run({ label: '大的要来啦', action: 'whisper', image: '大的要来啦' } as MenuLeaf);
-      await new Promise((resolve) => setImmediate(resolve));
-    } finally {
-      captured.restore();
-    }
-    assert.equal(captures, 0, '开关关闭时不得捕获屏幕');
-    assert.equal(captured.urls.length, 1);
-    assert.equal(captured.bodies[0], undefined);
-    assert.match(captured.urls[0] ?? '', /image=/, '截图与指定表情包配图互不影响');
-  });
-
-  test('截图开启且成功：请求体带 attachment，同时保留指定配图参数', async () => {
+  test('指定固定配图：即使截图开关开启也不调用截图函数，请求只带 image 参数', async () => {
     const captured = captureFetch();
     let captures = 0;
     try {
@@ -216,15 +195,36 @@ describe('createMenuActions —— 配图碎碎念', () => {
     } finally {
       captured.restore();
     }
+    assert.equal(captures, 0, '固定配图路线不得调用截图函数');
+    assert.equal(captured.urls.length, 1);
+    assert.equal(captured.bodies[0], undefined);
+    assert.match(captured.urls[0] ?? '', /image=/, '固定配图路线保留用户选的那张图');
+  });
+
+  test('截图开启且成功（未指定配图）：请求体带 attachment，不带 image 参数', async () => {
+    const captured = captureFetch();
+    let captures = 0;
+    try {
+      harness({
+        whisperScreenshotEnabled: () => true,
+        captureScreenshot: async () => {
+          captures += 1;
+          return SHOT;
+        },
+      }).actions.run({ label: '碎碎念', action: 'whisper' } as MenuLeaf);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      captured.restore();
+    }
     assert.equal(captures, 1);
     assert.equal(captured.urls.length, 1);
-    assert.match(captured.urls[0] ?? '', /image=/, '指定表情包仍是输出配图，不会被截图替代');
+    assert.doesNotMatch(captured.urls[0] ?? '', /image=/, '未指定固定配图才走截图路线');
     assert.deepEqual(JSON.parse(captured.bodies[0] ?? 'null'), {
       attachment: { mediaType: 'image/jpeg', data: 'QUJD' },
     });
   });
 
-  test('截图失败：记录警告并改发无图请求，不阻止这次碎碎念', async () => {
+  test('截图失败：记录警告并改发不带截图的请求，不阻止这次碎碎念', async () => {
     const captured = captureFetch();
     const warnings: string[] = [];
     try {

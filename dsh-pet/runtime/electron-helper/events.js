@@ -191,7 +191,7 @@ PetSprite.prototype.popWhisper = function popWhisper() {
 };
 
 // 碎碎念展示（本宠物）：随机抽 events.whisper 动画 + 弹文本气泡（与余额同一套定时语义）。
-// image 是 host 随机抽定的配图名；url 是第三方自带的完整地址：两者二选一（host 判定层保证），
+// image 是 host 固定的配图名或候选清单选中的配图名；url 是第三方自带的完整地址：两者二选一（host 判定层保证），
 // 由字段名区分、不靠嗅探。anim === false 时整段跳过动画联动（不查池、不换源、不 stopMove），
 // 于是缺 events.whisper 时只弹气泡也走得通。duration === 0 表示这一条不显示，且不动当前气泡
 // （要收起请用 POST /bubble/clear，两件事不重叠）。
@@ -386,7 +386,7 @@ function applySayLeaf(petId, leaf) {
   }
 }
 
-/** 周期碎碎念触发叶子 → 桌面端调用 /whisper；开关开启时复用现有截屏函数，失败退回纯文本。 */
+/** 周期碎碎念触发叶子 → 桌面端调用 /whisper；开关开启时复用现有截屏函数，失败仍不带截图继续。 */
 function applyWhisperLeaf(petId, leaf) {
   const hit = S.readWhisperTrigger(leaf);
   if (!hit || hit.surface !== 'desktop') return;

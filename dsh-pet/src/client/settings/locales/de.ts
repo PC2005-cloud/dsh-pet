@@ -141,7 +141,8 @@ export const de: Record<Key, string> = {
   clickSoundToggle: 'Klick-Sound',
   clickSoundToggleHint: 'Spielt einen Sound, wenn das Pet angeklickt wird.',
   whisperImageToggle: 'Flüstern-Bilder',
-  whisperImageToggleHint: 'Hängt an einen Flüstersatz ein zufälliges Meme an.',
+  whisperImageToggleHint:
+    'Flüstersatz-Bilder: standardmäßig zufällig; mit Screenshot wählt das Modell eins passend zum Bild.',
   whisperScreenshotToggle: 'Flüstern-Bildschirmfotos',
   whisperScreenshotToggleHint:
     'Hängt jedem Flüstersatz ein aktuelles Bildschirmfoto als Referenz bei. Standardmäßig deaktiviert.',
@@ -285,7 +286,8 @@ export const de: Record<Key, string> = {
   chatMemoryHint: 'Anzahl der Verlaufsrunden pro Chat-Aufruf; 0 = ohne Verlauf.',
   invalidChatMemory: 'Bitte Chat-Verlaufsrunden prüfen: Zahl ≥ 0 erforderlich.',
   chatImageLimit: 'Max. Chat-Bilder',
-  chatImageLimitHint: 'Maximale Anzahl Memes, die dem Modell im Chat angeboten werden; 0 = unbegrenzt.',
+  chatImageLimitHint:
+    'Maximale Anzahl Memes für das Modell in Chat und screenshotbasierten Flüstersätzen; 0 = unbegrenzt.',
   invalidChatImageLimit: 'Bitte das Limit für Chat-Bilder prüfen: Zahl ≥ 0 erforderlich (0 = keine Grenze).',
   invalidNotePanelScale:
     'Die Größe des Notizfensters muss eine positive Zahl sein (0,8–1,5; Werte außerhalb werden begrenzt).',

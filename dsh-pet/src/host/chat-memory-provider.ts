@@ -94,15 +94,17 @@ export interface WhisperProviderInput {
   readonly system: string;
   /** 本次已经解析好的最终生成指令。 */
   readonly instruction: string;
-  /** 核心已经抽中的配图；未配图时缺省。 */
+  /** 固定配图路线里已经选定的那张；缺省 = 不走固定配图路线。 */
   readonly meme?: NonNullable<WhisperRequest['meme']>;
-  /** 本次附带的当前屏幕截图（可选视觉参考）；未开启或截图失败时缺省。 */
+  /** 截图 + 候选配图路线：可供模型挑选的清单，已按配图张数上限截断；缺省 = 不让模型选图。 */
+  readonly memeChoices?: NonNullable<WhisperRequest['memeChoices']>;
+  /** 本次附带的当前屏幕截图；固定配图路线不带。 */
   readonly screenshot?: NonNullable<WhisperRequest['screenshot']>;
   /** 用户给碎碎念指定的模型；没指定时缺省。 */
   readonly preferred?: NonNullable<WhisperRequest['preferred']>;
 }
 
-/** 第三方碎碎念生成结果：只决定文字；失败分支复用内置结果契约。 */
+/** 第三方碎碎念生成结果：只返回文字，配图标记由核心解析；失败分支复用内置结果契约。 */
 export type WhisperProviderResult =
   { readonly ok: true; readonly text: string } | Extract<WhisperGenerateResult, { ok: false }>;
 
@@ -136,7 +138,8 @@ export interface ChatMemoryProvider {
   generate?(input: ChatGenerateInput, signal: AbortSignal): Promise<ChatGenerateResult> | ChatGenerateResult;
   /**
    * 接管碎碎念生成：给了就用它，没给就用内置生成。
-   * 成功只返回文字；失败、超时或返回非法形状都按生成失败处理，不回落到内置生成。
+   * 成功只返回文字（候选配图的 `[图:名称]` 标记也写在 text 里，由核心解析）；失败、超时或返回非法形状
+   * 都按生成失败处理，不回落到内置生成。
    */
   whisper?(input: WhisperProviderInput, signal: AbortSignal): Promise<WhisperProviderResult> | WhisperProviderResult;
 }

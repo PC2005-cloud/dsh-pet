@@ -396,7 +396,7 @@ ctx.get('petApi7340').speech.list();
 | `recall` | function? | 入参 `{ petId, userText, prepared, raw }` 与 `signal`；返回整个请求体，或 `undefined` 表示不介入 |
 | `capture` | function? | 入参 `{ petId, userText, replyText, action?, image?, ts }`；返回值被忽略 |
 | `generate` | function? | 入参 `{ ctx, system, history, userText, pool, actions, preferred, image }` 与 `signal`；返回 `{ ok: true, text, image?, action? }` 或 `{ ok: false, reason, message? }` |
-| `whisper` | function? | 入参 `{ ctx, petId, kind, system, instruction, meme?, preferred? }` 与 `signal`；返回 `{ ok: true, text }` 或 `{ ok: false, reason, message? }` |
+| `whisper` | function? | 入参 `{ ctx, petId, kind, system, instruction, meme?, memeChoices?, screenshot?, preferred? }` 与 `signal`；返回 `{ ok: true, text }` 或 `{ ok: false, reason, message? }`；候选配图的 `[图:名称]` 也写在 `text` 末尾，由核心解析 |
 
 `recall` / `capture` / `generate` / `whisper` 至少要有一个。
 
@@ -417,7 +417,8 @@ ctx.get('petApi7340').speech.list();
 - `generate` 抛错、超时或返回值形状非法都按生成失败处理，**不回落到内置**——选了哪个实现就只用哪个。
 - **写入始终由核心完成**：选哪个实现都不影响 `memory.json` 的读写，聊天记录不会因为切到第三方而丢。
 - `whisper` 与对话共用同一个 `memory.provider` 选择，不另设配置。未实现它就用内置碎碎念生成（`native` 与 `powercontext` 都没有实现）；实现了就用它，抛错、超时或返回非法形状都按生成失败处理，**不回落到内置**。
-- `whisper` 的 `kind` 是 `manual`（右键 / 命令 / HTTP）或 `whisper`（自动周期）；`instruction` 是已经解析好的最终生成指令，`meme` 是核心选中的配图，`preferred` 是用户指定的碎碎念模型。成功只返回文字，配图仍由核心按 `meme` 附带，气泡、语音、动画、日志与状态写入也都由核心负责；不调用 `capture`，不写聊天记忆。梦话不经过 `whisper`，仍走内置生成。
+- `whisper` 的 `kind` 是 `manual`（右键 / 命令 / HTTP）或 `whisper`（自动周期）；`instruction` 是已经解析好的最终生成指令，`preferred` 是用户指定的碎碎念模型。核心按本次路线传入配图信息：固定配图路线给 `meme`；截图 + 配图开关给 `screenshot` 和按 `chatImageLimit` 截断的 `memeChoices`；只截图不给清单；本次没有截图时由配图开关回退到固定配图随机抽图。固定配图路线不提供截图与候选清单。
+- 成功只返回文字；固定配图的图由核心按 `meme` 附带，候选清单路线由核心解析并剥离正文末尾的 `[图:名称]` 再附带对应图。气泡、语音、动画、日志与状态写入都由核心负责；不调用 `capture`，不写聊天记忆。梦话不经过 `whisper`，仍走内置生成。
 - `whisper` 的固定超时为 30 秒（与内置碎碎念相同），不受上面的 `timeoutMs` 控制；超时会 abort `signal`，实现忽略信号也不会拖住核心。
 
 只提供碎碎念的实现同样注册在 `memory.register`，不需要实现对话三件套：

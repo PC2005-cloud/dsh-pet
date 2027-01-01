@@ -142,7 +142,7 @@ export interface Pet {
   workStatusTexts?: string[][];
   /** 全局默认：碎碎念单独指定的服务商 + 模型；provider 与 model 都为空 = 跟随当前对话的模型 */
   whisperModel?: ModelSelection;
-  /** 条目级：碎碎念是否附带当前屏幕截图作为可选参考；缺省按关闭处理 */
+  /** 条目级：碎碎念是否附带当前屏幕截图作为语境；缺省按关闭处理 */
   whisperScreenshotEnabled?: boolean;
   /** 全局默认：对话单独指定的服务商 + 模型，都为空 = 跟随当前对话的模型 */
   chatModel?: ModelSelection;
@@ -156,7 +156,7 @@ export interface Pet {
   /** 条目级：对话动作联动开关。true = 对话时把 categories 下的动作清单交给模型，
    *  由模型在语境贴合时挑一个当场表演；缺省按关处理。 */
   chatAnimationEnabled?: boolean;
-  /** 条目级：对话配图张数上限（非负整数，0 = 不限制）。只截「交给模型的清单」，不截碎碎念抽图。 */
+  /** 条目级：配图张数上限（非负整数，0 = 不限制）；截断对话与截图配图碎碎念共用的候选清单。 */
   chatImageLimit?: number;
   /** 条目级：笔记面板的整体缩放倍率（1 = 标准）。只作用于笔记面板，不影响气泡与待办面板。
    *  面板的其他尺寸都锚在气泡字号上，所以这里用倍率而不是宽高 px——等比放大才不会出现
@@ -254,9 +254,9 @@ export interface ClientConfig {
   /** 在任务栏显示桌宠窗口：true = 保留任务栏按钮（Windows 10 直播/录屏捕获需要）；false = 默认隐藏。
    *  全局，只读 main 条目；仅影响桌面模式。 */
   showInTaskbar: boolean;
-  /** 碎碎念配图开关：true = 每次从表情包池随机抽 1 张连同文本显示（碎碎念无上下文，故随机） */
+  /** 碎碎念配图开关：只开配图或本次无可用截图时随机抽 1 张；与截图同开且有截图时由模型从候选清单挑 */
   whisperImageEnabled: boolean;
-  /** 碎碎念屏幕截图开关：true = 碎碎念生成时附带当前屏幕截图作为模型参考；默认 false */
+  /** 碎碎念屏幕截图开关：true = 显示端触发碎碎念时附带当前屏幕截图作为主要语境；默认 false */
   whisperScreenshotEnabled: boolean;
   /** 对话配图开关：true = 把表情包清单交模型按语境选 1 张（可不选），false = 纯文本 */
   chatImageEnabled: boolean;

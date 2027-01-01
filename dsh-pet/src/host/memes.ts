@@ -48,7 +48,7 @@ export function pickMeme(pool: MemeEntry[], random: () => number = Math.random):
 }
 
 /** 模型选图校验：只在池内命中时才认（防幻觉出池外名称），命中返回该条目。 */
-export function matchMeme(pool: MemeEntry[], name: string): MemeEntry | undefined {
+export function matchMeme(pool: readonly MemeEntry[], name: string): MemeEntry | undefined {
   const key = String(name ?? '').trim();
   return key ? pool.find((m) => m.name === key) : undefined;
 }
@@ -57,12 +57,12 @@ export function matchMeme(pool: MemeEntry[], name: string): MemeEntry | undefine
 const IMG_TAG = /\[图[:：]\s*([^\]\n]+?)\s*\]\s*$/;
 
 /**
- * 从模型回复里取配图（对话选图的解析半侧；纯函数，无 LLM 依赖）。
+ * 从模型回复里取配图（对话与截图碎碎念共用的解析半侧；纯函数，无 LLM 依赖）。
  *
  * 命中池内 → 采纳该图并把标记从正文剥离（标记不得留在用户可见文本里）；未命中（模型幻觉名称）、
  * 空池、只回标记不回正文 → 一律视为没选，正文原样保留（解析失败绝不吞掉回复）。
  */
-export function extractChatImage(text: string, pool: MemeEntry[]): { text: string; image?: string } {
+export function extractChatImage(text: string, pool: readonly MemeEntry[]): { text: string; image?: string } {
   const m = IMG_TAG.exec(text);
   if (!m) return { text };
   const hit = matchMeme(pool, m[1] ?? '');
@@ -72,19 +72,31 @@ export function extractChatImage(text: string, pool: MemeEntry[]): { text: strin
 }
 
 /** 表情包清单 → 给模型看的候选列表（一行一张：名称 + 描述）。 */
-export function memeCatalog(pool: MemeEntry[]): string {
+export function memeCatalog(pool: readonly MemeEntry[]): string {
   return pool.map((m) => '- ' + m.name + '：' + m.desc).join('\n');
 }
 
 /**
- * 按「对话配图张数上限」（配置 chatImageLimit）截断候选池。
+ * 配图选择指令：附在 user 正文之后，由模型从清单里挑图；对话与截图碎碎念共用。
+ *
+ * 指令放在正文之后、紧邻回答位置，模型更容易遵守；选中的名称由选图标记带回，核心再校验剥除。
+ */
+export function imageInstruction(pool: readonly MemeEntry[]): string {
+  return (
+    '\n\n[配图] 回复结尾可选附一张表情包给用户看，从下列清单里挑最贴合当前语境的：\n' +
+    memeCatalog(pool) +
+    '\n挑中就在回复最后另起一行写 [图:名称]（名称原样照抄）；没有合适的就完全不要写这个标记。'
+  );
+}
+
+/**
+ * 按配图张数上限（配置 chatImageLimit）截断候选池；对话与截图碎碎念的候选清单共用。
  *
  * `limit <= 0` 或非有限数 → 原样返回（0 = 不限制）；`limit > 0` → 取池内前 limit 张，池序就是
  * 配置书写顺序，想让哪几张优先被发出去往前写即可；小数向下取整。
- * 只作用于对话选图：整张清单每条对话消息都要附，token 随张数线性增长，截断后单条消息的配图
- * 开销立刻可控；碎碎念只带抽中的那一张，不经过这里。
+ * 整张清单每次生成都要附，token 随张数线性增长，截断后单次配图开销立刻可控。
  */
-export function limitPool(pool: MemeEntry[], limit: number): MemeEntry[] {
+export function limitPool(pool: readonly MemeEntry[], limit: number): readonly MemeEntry[] {
   const n = Math.floor(Number(limit));
   if (!Number.isFinite(n) || n <= 0) return pool;
   return pool.slice(0, n);

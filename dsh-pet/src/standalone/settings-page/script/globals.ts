@@ -25,8 +25,8 @@ function globalFlagsCard() {
     toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
     toggleRow('g-name-tip', '悬浮显示名字', '鼠标移到宠物身上时弹出名字提示；关掉后只留宠物本体。', g.nameTooltipEnabled, (value) => setGlobal('nameTooltipEnabled', value)),
     toggleRow('g-auto-silent', '自动化任务静默', '定时任务触发的轮次完全静默：不显示工作状态、不播报、不弹通知；手动消息不受影响。', g.automationSilent, (value) => setGlobal('automationSilent', value)),
-    toggleRow('g-whisper-image', '碎碎念配图', '碎碎念时允许模型挑一张表情包。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
-    toggleRow('g-whisper-screenshot', '碎碎念屏幕截图', '碎碎念时附带当前屏幕截图作为参考。默认关闭。', g.whisperScreenshotEnabled, (value) => setGlobal('whisperScreenshotEnabled', value)),
+    toggleRow('g-whisper-image', '碎碎念配图', '碎碎念时配一张表情包：只开配图或本次无截图时随机；和屏幕截图同开且本次有截图时由模型按截图挑选。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
+    toggleRow('g-whisper-screenshot', '碎碎念屏幕截图', '碎碎念时附带当前屏幕截图作为语境；和配图同开时由模型按截图挑配图。默认关闭。', g.whisperScreenshotEnabled, (value) => setGlobal('whisperScreenshotEnabled', value)),
     toggleRow('g-chat-image', '对话配图', '对话时把表情包清单交给模型按语境选图。', g.chatImageEnabled, (value) => setGlobal('chatImageEnabled', value)),
     toggleRow('g-chat-anim', '对话动作联动', '对话时让模型挑一个动作当场表演。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
     toggleRow('g-confine', '锁定在当前屏幕', '抛掷与自主漫游只在当前所在的这块屏幕里活动。', g.confineToScreen, (value) => setGlobal('confineToScreen', value)),
@@ -175,7 +175,7 @@ function modelCard() {
   return card('对话上下文', '模型与接入方式在「AI 服务商」页配置；这里管对话保留多少上下文。', [
     make('div', { class: 'grid2' }, [
       numberField('g-memory', '对话记忆轮数', g.chatMemoryRounds, (value) => setGlobal('chatMemoryRounds', Math.round(clampNumber(value, 0, 100, 0))), { min: 0, max: 100, step: 1, hint: '0 表示不带历史。' }),
-      numberField('g-image-limit', '配图张数上限', g.chatImageLimit, (value) => setGlobal('chatImageLimit', Math.round(clampNumber(value, 0, 50, 0))), { min: 0, max: 50, step: 1, hint: '0 表示不限制。' }),
+      numberField('g-image-limit', '配图张数上限', g.chatImageLimit, (value) => setGlobal('chatImageLimit', Math.round(clampNumber(value, 0, 50, 0))), { min: 0, max: 50, step: 1, hint: '对话及带截图的碎碎念最多发给模型的表情包数量；0 表示不限制。' }),
     ]),
   ]);
 }

@@ -56,7 +56,7 @@ export interface MenuActionDeps {
   say?: (text: string) => void;
   /** 睡觉拒绝台词池（条目级配置）。缺省 = 静默拒绝，不弹文字。 */
   sleepRefuseTexts?: () => string[];
-  /** 这只宠物当前是否开启碎碎念屏幕截图；缺省 = 关闭。 */
+  /** 这只宠物当前是否开启碎碎念屏幕截图；缺省 = 关闭。指定具体配图时共享发送函数不截图。 */
   whisperScreenshotEnabled?: () => boolean;
   /** 截图实现；缺省用浏览器现有截图函数，测试可注入。 */
   captureScreenshot?: () => Promise<EncodedImage>;
@@ -183,8 +183,8 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
       // 手动碎碎念：文本随长轮询送达，不受 whisperEnabled 限制；surface 必填，本页面就是网页端。
       console.info('[dsh-pet] 菜单触发碎碎念 pet=' + petId + (leaf.image ? ' image=' + leaf.image : ''));
       // 「配图」菜单点的是具体某张 → 带名称让宿主用这张（不在池内宿主会回 unknown-image）；
-      // 其余入口不带，仍按配置随机抽图。名称可能含空格与中文，必须编码。
-      // 截图开启时先调同一截图函数；截图或后续请求失败都只记警告，不阻断纯文本碎碎念。
+      // 其余入口不带，按开关与本次截图走截图/随机/纯文本路线。名称可能含空格与中文，必须编码。
+      // 普通碎碎念按开关截图；固定配图路线与截图失败的回退由共享发送函数统一处理。
       void requestWhisper({
         petId,
         surface: 'web',

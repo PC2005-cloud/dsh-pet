@@ -3,7 +3,7 @@
  *
  * 负责拼一次极简的「说句话」请求并收集流式正文；不自己拼服务商端点、不碰凭证。
  * 不负责编排与写气泡——周期调度与落盘都由宿主半侧的其他模块负责。
- * 依赖 ctx.llm、agentDefaultModel（与对话同源）与调用方随机抽出的配图。
+ * 依赖 ctx.llm、agentDefaultModel（与对话同源）与调用方给定的固定配图或候选清单。
  * 始终成立：候选模型失败要显式回落并留痕；生成失败返回结构化原因，不伪造文案。
  * 契约见 API.md 与 openapi.yaml。
  *
@@ -13,6 +13,7 @@
 import { BlockAssembler, createUserMessage, ReasoningEffortId } from '@deepseek-ai/dsh-llm';
 import { PET_CALL_IDENTITY, PET_WHISPER_PURPOSE, noTextReason } from './llm-call.ts';
 import type { PetImageRef } from './image-attachment.ts';
+import { extractChatImage, imageInstruction, type MemeEntry } from './memes.ts';
 import { selectReasoningEffort } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
 import { modelCandidates, modelLabel, type ModelRef } from './model-selection.ts';
@@ -31,9 +32,19 @@ export const WHISPER_TIMEOUT_MS = 30_000;
 /** 碎碎念指令：纯文本（没有配图时的原样请求）。 */
 const USER_TEXT = '随便说一句日常碎碎念，一句就好，20 字以内。';
 
-/** 带截图时的可选参考说明；与表情包配图说明彼此独立，都可忽略。 */
+/** 截图路线的功能指令；有截图时取代通用基础句，固定配图路线不带。 */
 const SCREENSHOT_TEXT =
-  '【屏幕截图】本次附带一张当前屏幕截图，仅作可选参考。可以结合其中你感兴趣的内容自然说一句，也可以完全不提它；如果提到画面，不要逐项描述，也不要编造看不清的文字。';
+  '【屏幕截图】你在主人的屏幕上，刚刚偷偷瞄了一眼主人的屏幕。只看画面里确实能看清的内容，用你平时的口吻说一句很短的话（20 字以内）：可以吐槽、关心、好奇或提醒。不要逐字念出屏幕上的文字或隐私内容，不要提“屏幕”“截图”“偷看”，不要逐项描述，也不要只描述自己。';
+
+/** 仅截图且画面无可说内容时回到日常碎碎念，不硬编画面。 */
+const SCREENSHOT_ONLY_FALLBACK = '如果画面没什么值得说的，就自然说一句日常碎碎念，不要硬编画面内容。';
+
+/** 截图 + 配图清单且画面无可说内容时，允许随便挑一张并只围绕配图说。 */
+const SCREENSHOT_MEME_FALLBACK =
+  '如果画面没什么值得说的，就不再按画面挑配图，从清单里随便挑一张，只围绕配图自然说一句。';
+
+/** 候选配图的标记不进入可见正文，也不占碎碎念的字数限制。 */
+const IMAGE_MARKER_NOTE = '\n可见正文仍限 20 字；[图:名称] 标记不计入正文，也不会显示给用户。';
 
 /** 梦话指令：睡觉期间嘟囔一句。与碎碎念指令同属「功能指令」，不进配置（配置里只有人设）。 */
 const SLEEP_TALK_TEXT = '你正在睡觉，随便嘟囔一句梦话，一句就好，20 字以内；含糊、半梦半醒，不要清醒地回应任何人。';
@@ -42,22 +53,18 @@ const SLEEP_TALK_TEXT = '你正在睡觉，随便嘟囔一句梦话，一句就�
 export const SLEEP_TALK_INSTRUCTION = SLEEP_TALK_TEXT;
 
 /**
- * 碎碎念指令：带表情包时把配图内容作为可选参考附上。
+ * 固定配图的说明：配图必定展示，文案需要贴合它的情绪/场景。
  *
- * 正文仍是一句话；配图不是必答内容，模型可以选择借情绪/场景，也可以不提。
- * 图由调用方随机抽而不是让模型选：碎碎念没有上下文可依（人设固定、无用户输入），
- * 交模型选只能盲选，还多一层幻觉风险。
+ * 这张图由调用方随机抽或手动指定，不是让模型从清单里挑，所以不注入选图标记。
  */
-function userTextWithMeme(meme: { name: string; desc: string }): string {
+function fixedMemeText(meme: MemeEntry): string {
   return (
-    USER_TEXT +
-    '\n' +
     '这次会配一张表情包一起显示，图的内容是：' +
     meme.name +
     '（' +
     meme.desc +
     '）。\n' +
-    '可以借它的情绪或场景说一句，也可以完全不提它；不要描述这张配图本身。'
+    '请让这句话和这张图的情绪/场景自然契合，不要描述配图本身。'
   );
 }
 
@@ -65,9 +72,11 @@ function userTextWithMeme(meme: { name: string; desc: string }): string {
 export interface WhisperRequest {
   /** 人设 system 提示词（whisperPrompt）。 */
   system: string;
-  /** 配图（开启配图时传入；缺省 = 纯文本碎碎念）。生成成功时原样带回，客户端据此展示图片。 */
-  meme?: { name: string; desc: string };
-  /** 本次附带的当前屏幕截图（可选视觉参考）；未开启或截图失败时缺省。 */
+  /** 固定配图路线：调用方已经选定的那张，成功时原样作为输出配图。 */
+  meme?: MemeEntry;
+  /** 候选配图：模型在回复末尾用 [图:名称] 选择；缺省 = 不放候选清单。 */
+  memeChoices?: readonly MemeEntry[];
+  /** 本次附带的当前屏幕截图；固定配图路线不带。 */
   screenshot?: PetImageRef;
   /** 条目单独指定的模型（whisperModel）；缺省 / 留空 = 只用当前对话的模型。 */
   preferred?: ModelRef;
@@ -76,21 +85,49 @@ export interface WhisperRequest {
 }
 
 /**
- * 取本次请求最终要用的生成指令：调用方显式给了就用它（例如梦话），否则按本次附带的表情包与截图
- * 拼出可选参考；两者都缺省时就是原来的纯文本指令。
+ * 取本次请求最终要用的生成指令：调用方显式给了就用它（例如梦话）；否则有截图时用截图指令，
+ * 其余路线用通用碎碎念指令，再按需拼固定配图或候选清单。截图且没有可说的内容时有对应兜底。
  * @param request - 已解析的生成请求。
  * @returns 生成时实际使用的指令文本。
  */
-export function whisperInstructionOf(request: Pick<WhisperRequest, 'instruction' | 'meme' | 'screenshot'>): string {
+export function whisperInstructionOf(
+  request: Pick<WhisperRequest, 'instruction' | 'meme' | 'memeChoices' | 'screenshot'>,
+): string {
   if (request.instruction !== undefined) return request.instruction;
-  const text = request.meme ? userTextWithMeme(request.meme) : USER_TEXT;
-  return request.screenshot === undefined ? text : text + '\n' + SCREENSHOT_TEXT;
+  const parts = [request.screenshot === undefined ? USER_TEXT : SCREENSHOT_TEXT];
+  if (request.meme !== undefined) parts.push(fixedMemeText(request.meme));
+  let text = parts.join('\n');
+  if (request.meme === undefined && request.memeChoices !== undefined && request.memeChoices.length > 0) {
+    text += imageInstruction(request.memeChoices) + IMAGE_MARKER_NOTE;
+    if (request.screenshot !== undefined) text += '\n' + SCREENSHOT_MEME_FALLBACK;
+  } else if (request.screenshot !== undefined && request.meme === undefined) {
+    text += '\n' + SCREENSHOT_ONLY_FALLBACK;
+  }
+  return text;
+}
+
+/**
+ * 从模型正文里解析最终可展示文本与配图。
+ *
+ * 固定配图路线直接沿用预选图；候选清单路线剥离并采纳 `[图:名称]`；其余路线不配图。
+ * @param request - 本次生成请求里与配图有关的字段。
+ * @param text - 模型返回的可见正文（已 trim）。
+ * @returns 剥离标记后的正文与可选的配图名。
+ */
+export function resolveWhisperOutput(
+  request: Pick<WhisperRequest, 'meme' | 'memeChoices'>,
+  text: string,
+): { text: string; image?: string } {
+  if (request.meme !== undefined) return { text, image: request.meme.name };
+  if (request.memeChoices === undefined || request.memeChoices.length === 0) return { text };
+  const picked = extractChatImage(text, request.memeChoices);
+  return { text: picked.text, ...(picked.image === undefined ? {} : { image: picked.image }) };
 }
 
 /**
  * 用指定（或当前对话的）provider/model 生成一句话。
  * @param ctx - 宿主上下文（注入 agentDefaultModel / llm）。
- * @param request - 人设、可选表情包/截图、可选模型与指令。
+ * @param request - 人设、可选固定配图/候选配图/截图、可选模型与指令。
  * @returns 生成的文本（+ 配图），或结构化失败（provider 缺失 / 生成错误）。
  */
 export async function generateWhisper(
@@ -179,5 +216,5 @@ async function generateWith(
     .join('')
     .trim();
   if (!text) return { ok: false, reason: 'generate-error', message: noTextReason(assembler.finish) };
-  return request.meme ? { ok: true, text, image: request.meme.name } : { ok: true, text };
+  return { ok: true, ...resolveWhisperOutput(request, text) };
 }

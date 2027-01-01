@@ -145,7 +145,8 @@ export interface PetRouteDeps {
   readonly refreshBalance: (manual?: boolean, petId?: string, provider?: string) => Promise<void>;
   /** 查此刻的环境（城市 + 天气）；fresh 为真时跳过缓存强制重查。 */
   readonly environment: (opts?: { fresh?: boolean; city?: string }) => Promise<EnvironmentFacts>;
-  /** 生成一条碎碎念；image 给了就用这张表情包（需在池内），缺省 = 按配置随机抽一张或纯文本。
+  /** 生成一条碎碎念；image 给了就用这张固定表情包（需在池内，本次不送截图），
+   *  缺省 = 按开关与本次截图走截图/随机/纯文本路线。
    *  voiceTo 由带 `?surface=` 的路由传请求面；options.kind=whisper 时按 voiceWhisperEnabled 决定要不要念。 */
   readonly publishWhisper: (
     petId: string,

@@ -144,7 +144,8 @@ export const fr: Record<Key, string> = {
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint: "Joue un son lorsqu'on clique sur le compagnon.",
   whisperImageToggle: 'Images des murmures',
-  whisperImageToggleHint: 'Joint un mème aléatoire à chaque murmure.',
+  whisperImageToggleHint:
+    "Images du murmure : aléatoires par défaut ; avec capture d'écran, le modèle choisit celle qui convient.",
   whisperScreenshotToggle: "Captures d'écran des murmures",
   whisperScreenshotToggleHint:
     "Joint une capture de l'écran actuel comme référence à chaque murmure. Désactivé par défaut.",
@@ -291,7 +292,8 @@ export const fr: Record<Key, string> = {
   chatMemoryHint: "Nombre de tours d'historique transmis à chaque message ; 0 = aucun historique.",
   invalidChatMemory: "Vérifiez les tours d'historique : il faut un nombre ≥ 0.",
   chatImageLimit: "Limite d'images de discussion",
-  chatImageLimitHint: 'Nombre maximal de mèmes proposés au modèle lors de la discussion ; 0 = sans limite.',
+  chatImageLimitHint:
+    "Nombre maximal de mèmes proposés au modèle en discussion et en murmures avec capture d'écran ; 0 = sans limite.",
   invalidChatImageLimit: "Vérifiez la limite d'images de discussion : il faut un nombre ≥ 0 (0 = aucune limite).",
   invalidNotePanelScale:
     'La taille du panneau de notes doit être un nombre positif (0,8–1,5 ; les valeurs hors plage sont bornées).',
