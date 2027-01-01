@@ -1,5 +1,5 @@
 /**
- * 语音卡：四个播报开关与音色、音量。
+ * 音效与语音卡：点击音效、四个播报开关、音色/播报音量与语音识别。
  *
  * 切换只改本地状态、随「保存」整包写入——即时写盘会重启桌面 Helper、重建全部桌面宠物窗口。
  * 音色选择器由外壳注入（与模型卡注入 picker 同构），卡片本身不硬编码任何音色 id。
@@ -13,10 +13,14 @@ import { makeUiKit, numberInputProps } from './ui.ts';
 
 export type { VoiceOption } from './picker/voice-picker.ts';
 
-/** 语音卡的默认值切片：只含本卡控件对应的那七项。 */
+/** 音效与语音卡的默认值切片：只含本卡控件对应的九项。 */
 export interface VoiceCardDefaults {
   /** 手动播报开关。 */
   readonly enabled: boolean;
+  /** 点击音效开关。 */
+  readonly clickSoundEnabled: boolean;
+  /** 点击音效音量：0–1。 */
+  readonly clickSoundVolume: number;
   readonly voiceName: string;
   readonly volume: number;
   readonly whisperEnabled: boolean;
@@ -25,12 +29,16 @@ export interface VoiceCardDefaults {
   readonly speechProvider: string;
 }
 
-/** 语音卡的输入。 */
+/** 音效与语音卡的输入。 */
 export interface VoiceCardProps {
   /** 保存中或配置未就绪时禁用全部控件。 */
   readonly busy: boolean;
   /** 手动播报开关的当前值：手动触发的碎碎念与对话回复。 */
   readonly enabled: boolean;
+  /** 点击音效开关。 */
+  readonly clickSoundEnabled: boolean;
+  /** 点击音效音量：0–1。 */
+  readonly clickSoundVolume: number;
   /** 当前音色 id。 */
   readonly voiceName: string;
   /** 播放音量系数：0–1 的小数，1 = 最大音量。 */
@@ -45,6 +53,10 @@ export interface VoiceCardProps {
   readonly notifyEnabled: boolean;
   /** 切换手动播报开关。 */
   readonly onToggle: (value: boolean) => void;
+  /** 切换点击音效开关。 */
+  readonly onClickSoundToggle: (value: boolean) => void;
+  /** 调整点击音效音量。 */
+  readonly onClickSoundVolumeChange: (volume: number) => void;
   /** 选择音色。 */
   readonly onVoiceChange: (voiceName: string) => void;
   /** 调整播放音量。 */
@@ -68,7 +80,7 @@ export interface VoiceCardProps {
 }
 
 /**
- * 造语音卡。
+ * 造音效与语音卡。
  *
  * @param rt - 注入的 react 能力与翻译函数。
  * @param picker - 音色选择器组件；与模型卡一样由装配根造一次后注入，保证组件类型跨渲染稳定。
@@ -97,8 +109,27 @@ export function makeVoiceCard(
             props.busy || props.defaults === null,
           ),
         ),
-        // 第一行四个开关：四类语音各一个，必须相邻，读得出是「同一类」；
-        // 后两行是音色、音量与识别实现——每格都要可见标签，只显示当前值读者猜不出是什么。
+        // 点击音效独立于语音播报，放在卡片最前：开关与音量并列，调完即可点宠物试听。
+        h('div', {
+          className: 'dsh-pet-cfg__grid2',
+          children: [
+            toggleCell('clickSoundToggle', props.clickSoundEnabled, props.busy, props.onClickSoundToggle),
+            field(
+              t('clickSoundVolumeLabel'),
+              h(
+                'input',
+                numberInputProps(props.clickSoundVolume, props.onClickSoundVolumeChange, {
+                  step: '0.05',
+                  min: '0',
+                  max: '1',
+                  disabled: props.busy,
+                }),
+              ),
+              t('clickSoundVolumeHint'),
+            ),
+          ],
+        }),
+        // 四类语音各一个开关，必须相邻，读得出是「同一类」；后两行是音色、播报音量与识别实现。
         h('div', {
           className: 'dsh-pet-cfg__grid4',
           children: [

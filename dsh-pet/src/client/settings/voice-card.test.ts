@@ -1,8 +1,7 @@
 /**
- * 「语音播报」卡（src/client/settings/voice-card.ts）的契约测试。
+ * 「音效与语音」卡（src/client/settings/voice-card.ts）的契约测试。
  *
- * 只钉恢复默认：卡片字段名与配置字段名不同（enabled / volume / whisperEnabled…），
- * 映射写错会静默改到别的开关，所以单独断言一次。
+ * 钉住点击音效在卡片最前、开关/音量回调正确，以及恢复默认会把点击音效与原语音字段一起带回。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,6 +37,8 @@ function resetButton(tree: unknown): Node {
 
 const DEFAULTS: VoiceCardDefaults = {
   enabled: true,
+  clickSoundEnabled: true,
+  clickSoundVolume: 0.5,
   voiceName: 'edge/zh-CN-XiaoxiaoNeural',
   volume: 1,
   whisperEnabled: true,
@@ -51,6 +52,8 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
   return {
     busy: false,
     enabled: false,
+    clickSoundEnabled: false,
+    clickSoundVolume: 0.5,
     voiceName: '',
     volume: 0.5,
     voices: [],
@@ -59,6 +62,8 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
     notifyEnabled: false,
     speechProvider: '',
     onToggle: () => {},
+    onClickSoundToggle: () => {},
+    onClickSoundVolumeChange: () => {},
     onVoiceChange: () => {},
     onVolumeChange: () => {},
     onWhisperToggle: () => {},
@@ -72,8 +77,34 @@ function props(over: Partial<VoiceCardProps> = {}): VoiceCardProps {
   };
 }
 
-describe('VoiceCard —— 恢复默认', () => {
-  test('点击回传七项默认值', () => {
+describe('VoiceCard —— 音效与语音', () => {
+  test('点击音效开关与音量在卡片最前，回调各自回传目标值', () => {
+    const toggles: boolean[] = [];
+    const volumes: number[] = [];
+    const tree = VoiceCard(
+      props({
+        clickSoundEnabled: true,
+        clickSoundVolume: 0.25,
+        onClickSoundToggle: (value: boolean) => toggles.push(value),
+        onClickSoundVolumeChange: (value: number) => volumes.push(value),
+      }),
+    );
+    const inputs = flatten(tree).filter((node) => node.tag === 'input');
+    assert.equal(inputs[0]?.props.type, 'checkbox', '第一项是点击音效开关');
+    assert.equal(inputs[0]?.props.checked, true);
+    assert.equal(inputs[1]?.props.type, 'number', '紧随其后是点击音效音量');
+    assert.equal(inputs[1]?.props.defaultValue, '0.25');
+    assert.equal(inputs[1]?.props.min, '0');
+    assert.equal(inputs[1]?.props.max, '1');
+    assert.equal(inputs[1]?.props.disabled, false);
+    (inputs[0]?.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: false } });
+    const event = { target: { value: '0.2' } };
+    (inputs[1]?.props.onBlur as (e: typeof event) => void)(event);
+    assert.deepEqual(toggles, [false]);
+    assert.deepEqual(volumes, [0.2]);
+  });
+
+  test('恢复默认把点击音效开关、音量与原语音字段一起回传', () => {
     const seen: unknown[] = [];
     const tree = VoiceCard(props({ onReset: (next: unknown) => seen.push(next) }));
     (resetButton(tree).props.onClick as () => void)();

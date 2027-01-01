@@ -140,6 +140,9 @@ export const de: Record<Key, string> = {
   automationSilentToggleHint: 'Geplante Aufgaben bleiben stumm; manuelle Nachrichten sind nicht betroffen.',
   clickSoundToggle: 'Klick-Sound',
   clickSoundToggleHint: 'Spielt einen Sound, wenn das Pet angeklickt wird.',
+  clickSoundVolumeLabel: 'Lautstärke des Klick-Sounds',
+  clickSoundVolumeHint:
+    'Lautstärke des Klick-Sounds: 0 schaltet ihn stumm, 0,5 ist Standard, 1 ist maximal. Beeinflusst die Sprachausgabe nicht.',
   whisperImageToggle: 'Flüstern-Bilder',
   whisperImageToggleHint:
     'Flüstersatz-Bilder: standardmäßig zufällig; mit Screenshot wählt das Modell eins passend zum Bild.',
@@ -160,8 +163,9 @@ export const de: Record<Key, string> = {
   trayToggle: 'System-Tray',
   trayToggleHint:
     'Zeigt ein Symbol im System-Tray, mit dem sich die Anzeigeposition der Pets umschalten lässt. Wird kein Pet auf dem Desktop angezeigt, startet der Tray nach einem Neustart von DSH nicht; unter „Anzeige“ muss mindestens ein Pet wieder angezeigt werden.',
-  voiceTitle: 'Sprachausgabe',
-  voiceHint: 'Vier Spracharten mit eigenen Schaltern; Stimme und Lautstärke gelten für alle.',
+  voiceTitle: 'Sound & Sprache',
+  voiceHint:
+    'Klick-Sound, Sprachausgabe und Spracherkennung; die Klick-Lautstärke ist unabhängig von der Sprachlautstärke.',
   voiceEnabled: 'Manuelles Flüstern sprechen',
   voiceEnabledHint: 'Liest manuell ausgelöste Flüstersätze und Chat-Antworten vor.',
   voiceWhisperEnabled: 'Flüstern sprechen',

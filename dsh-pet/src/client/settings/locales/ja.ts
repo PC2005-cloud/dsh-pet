@@ -138,6 +138,8 @@ export const ja: Record<Key, string> = {
   automationSilentToggleHint: 'スケジュールタスクの起動時は無音にし、手動のメッセージには影響しません。',
   clickSoundToggle: 'クリック音',
   clickSoundToggleHint: 'ペットをクリックすると効果音を再生します。',
+  clickSoundVolumeLabel: 'クリック音の音量',
+  clickSoundVolumeHint: 'クリック音の音量：0 は消音、0.5 が既定、1 が最大。音声読み上げには影響しません。',
   whisperImageToggle: 'ひとりごとの画像',
   whisperImageToggleHint:
     'ひとりごとの画像：通常はランダムに1枚。スクリーンショットも有効な場合は、モデルが画面に合わせて選びます。',
@@ -158,8 +160,8 @@ export const ja: Record<Key, string> = {
   trayToggle: 'システムトレイ',
   trayToggleHint:
     'システムトレイにアイコンを表示し、各ペットの表示位置を切り替えられます。どのペットもデスクトップに表示されていない場合、DSH の再起動後にトレイは起動しません。「表示位置」で少なくとも1匹をデスクトップに表示し直してください。',
-  voiceTitle: '音声読み上げ',
-  voiceHint: '4種類の音声にはそれぞれスイッチがあり、声質と音量は共通です。',
+  voiceTitle: '効果音と音声',
+  voiceHint: 'クリック音、音声読み上げ、音声認識。クリック音の音量は読み上げ音量とは独立しています。',
   voiceEnabled: '手動ひとりごとの読み上げ',
   voiceEnabledHint: '手動で実行したひとりごととチャットの返信を読み上げます。',
   voiceWhisperEnabled: 'ひとりごとの読み上げ',

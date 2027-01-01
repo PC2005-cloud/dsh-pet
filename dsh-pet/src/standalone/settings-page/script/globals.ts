@@ -22,7 +22,6 @@ function globalFlagsCard() {
   return card('全局开关', '对所有宠物生效；保存后立即写盘。', [
     toggleRow('g-notify', '系统通知', '对话完成、生成失败、权限申请等事件弹出系统通知。', g.notificationsEnabled, (value) => setGlobal('notificationsEnabled', value)),
     toggleRow('g-notify-focused', '前台聚焦时也提醒', '开着本页、窗口在前台时照样弹通知、照样播报工作状态语音。默认关闭。', g.notifyWhenFocused, (value) => setGlobal('notifyWhenFocused', value)),
-    toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
     toggleRow('g-name-tip', '悬浮显示名字', '鼠标移到宠物身上时弹出名字提示；关掉后只留宠物本体。', g.nameTooltipEnabled, (value) => setGlobal('nameTooltipEnabled', value)),
     toggleRow('g-auto-silent', '自动化任务静默', '定时任务触发的轮次完全静默：不显示工作状态、不播报、不弹通知；手动消息不受影响。', g.automationSilent, (value) => setGlobal('automationSilent', value)),
     toggleRow('g-whisper-image', '碎碎念配图', '碎碎念时配一张表情包：只开配图或本次无截图时随机；和屏幕截图同开且本次有截图时由模型按截图挑选。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
@@ -87,7 +86,11 @@ function voiceCard() {
     ? state.voiceOptions
     : VOICES.map((voice) => ({ id: voice.id, name: voice.name, tag: voice.tag, provider: voice.provider }));
   const speechProviders = state.speechProviders || [];
-  return card('语音', '四类语音各一个开关，互不从属；音色、识别实现与音量共用。', [
+  return card('音效与语音', '点击音效、语音播报与语音识别；点击音效音量与播报音量互相独立。', [
+    make('div', { class: 'grid2' }, [
+      toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
+      numberField('g-click-volume', '点击音效音量（0–1）', g.clickSoundVolume, (value) => setGlobal('clickSoundVolume', clampNumber(value, 0, 1, 0.5)), { min: 0, max: 1, step: 0.05 }),
+    ]),
     toggleRow('g-voice', '手动播报', '右键菜单与斜杠命令触发的碎碎念、对话回复念出来。', g.voiceEnabled, (value) => setGlobal('voiceEnabled', value)),
     selectField('g-voice-name', '音色', g.voiceName, voices.map((voice) => ({ value: voice.id, label: voice.name + (voice.tag ? ' · ' + voice.tag : ''), group: voice.provider })), (value) => setGlobal('voiceName', value)),
     numberField('g-voice-volume', '音量（0–1）', g.voiceVolume, (value) => setGlobal('voiceVolume', clampNumber(value, 0, 1, 1)), { min: 0, max: 1, step: 0.05 }),

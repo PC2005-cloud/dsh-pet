@@ -41,6 +41,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     notificationsEnabled: true,
     notifyWhenFocused: false,
     clickSoundEnabled: true,
+    clickSoundVolume: 0.5,
     nameTooltipEnabled: true,
     automationSilent: false,
     menu: [],

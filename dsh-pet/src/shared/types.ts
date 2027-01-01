@@ -234,9 +234,11 @@ export interface ClientConfig {
   /** 前台聚焦时也提醒：true = 页面可见且持有焦点时照常弹通知、照常播报工作状态语音；
    *  false（默认）= 只在走开或被遮住时提醒。缺这个键按 false 处理，旧配置行为不变。 */
   notifyWhenFocused: boolean;
-  /** 点击音效开关：true = 点击宠物时播放内置 click-duck.wav（音量 0.5、100ms 内去重），false = 静音。
+  /** 点击音效开关：true = 点击宠物时播放内置 click-duck.wav（100ms 内去重），false = 静音。
    *  内置默认 false（默认静音，不突袭既有用户）。只读 main 条目这一份，pet pack 不单独覆盖。 */
   clickSoundEnabled: boolean;
+  /** 点击音效音量：0–1，默认 0.5；只作用于 click-duck.wav，与语音播报音量独立。只读 main 条目这一份。 */
+  clickSoundVolume: number;
   /** 悬浮显示名字：true = 鼠标移到宠物身上弹出名字提示，false = 只显示宠物本体。
    *  缺省 true（缺键按显示处理，旧配置行为不变）。只读 main 条目这一份，pet pack 不单独覆盖；
    *  浏览器端与桌面模式共用这一个值。 */

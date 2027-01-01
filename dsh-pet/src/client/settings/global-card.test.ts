@@ -29,7 +29,6 @@ function flatten(node: unknown): Node[] {
 const allOff: GlobalFlags = {
   notificationsEnabled: false,
   notifyWhenFocused: false,
-  clickSoundEnabled: false,
   nameTooltipEnabled: false,
   automationSilent: false,
   confineToScreen: false,
@@ -49,10 +48,10 @@ describe('GlobalCard —— 全局开关卡', () => {
       onChange: () => {},
     } as never);
     const found = boxes(tree);
-    assert.equal(found.length, 9);
+    assert.equal(found.length, 8);
     assert.deepEqual(
       found.map((box) => box.props.checked),
-      [true, false, false, false, false, false, false, false, true],
+      [true, false, false, false, false, false, false, true],
     );
   });
 
@@ -72,7 +71,6 @@ describe('GlobalCard —— 全局开关卡', () => {
         'notificationsEnabled',
         'notifyWhenFocused',
         'automationSilent',
-        'clickSoundEnabled',
         'nameTooltipEnabled',
         'confineToScreen',
         'alwaysOnTop',
@@ -103,14 +101,14 @@ describe('GlobalCard —— 全局开关卡', () => {
     );
     assert.deepEqual(
       groupNodes.map((group) => flatten(group).filter((node) => node.tag === 'input').length),
-      [3, 2, 4],
+      [3, 1, 4],
     );
     assert.deepEqual(
       groupNodes.map((group) => {
         const items = flatten(group).find((node) => node.props.className === 'dsh-pet-cfg__globalItems');
         return items === undefined ? -1 : flatten(items).filter((node) => node.tag === 'input').length;
       }),
-      [3, 2, 4],
+      [3, 1, 4],
     );
     assert.deepEqual(
       groupNodes.map(

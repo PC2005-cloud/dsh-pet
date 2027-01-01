@@ -145,6 +145,9 @@ export const es: Record<Key, string> = {
   automationSilentToggleHint: 'Mantiene en silencio las tareas programadas; los mensajes manuales no se ven afectados.',
   clickSoundToggle: 'Sonido al hacer clic',
   clickSoundToggleHint: 'Reproduce un sonido al hacer clic en la mascota.',
+  clickSoundVolumeLabel: 'Volumen del sonido de clic',
+  clickSoundVolumeHint:
+    'Volumen del sonido al hacer clic: 0 lo silencia, 0,5 es el valor predeterminado y 1 es el máximo. No afecta a la locución.',
   whisperImageToggle: 'Imágenes en susurros',
   whisperImageToggleHint:
     'Imágenes del susurro: aleatorias por defecto; con captura de pantalla activa, el modelo elige una adecuada.',
@@ -166,8 +169,9 @@ export const es: Record<Key, string> = {
   trayToggle: 'Bandeja del sistema',
   trayToggleHint:
     'Muestra un icono en la bandeja del sistema para cambiar la ubicación de cada mascota. Si no se muestra ninguna mascota en el escritorio, la bandeja no se iniciará al reiniciar DSH; restablece la visualización de al menos una mascota en «Visualización».',
-  voiceTitle: 'Voz',
-  voiceHint: 'Los cuatro tipos de voz tienen su propio interruptor y comparten la voz y el volumen.',
+  voiceTitle: 'Sonido y voz',
+  voiceHint:
+    'Sonido al hacer clic, locución y reconocimiento de voz; el volumen del clic es independiente del volumen de la voz.',
   voiceEnabled: 'Locutar susurros manuales',
   voiceEnabledHint: 'Lee en voz alta los susurros manuales y las respuestas del chat.',
   voiceWhisperEnabled: 'Locutar susurros',

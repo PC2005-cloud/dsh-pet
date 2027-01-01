@@ -143,6 +143,9 @@ export const fr: Record<Key, string> = {
     'Reste silencieux lorsque des tâches planifiées se déclenchent ; les messages manuels ne sont pas concernés.',
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint: "Joue un son lorsqu'on clique sur le compagnon.",
+  clickSoundVolumeLabel: 'Volume du son au clic',
+  clickSoundVolumeHint:
+    'Volume du son au clic : 0 le coupe, 0,5 est la valeur par défaut et 1 est le maximum. N’affecte pas la synthèse vocale.',
   whisperImageToggle: 'Images des murmures',
   whisperImageToggleHint:
     "Images du murmure : aléatoires par défaut ; avec capture d'écran, le modèle choisit celle qui convient.",
@@ -164,8 +167,9 @@ export const fr: Record<Key, string> = {
   trayToggle: 'Zone de notification',
   trayToggleHint:
     "Affiche une icône dans la zone de notification pour changer l'affichage de chaque compagnon. Si aucun compagnon n'est affiché sur le bureau, la zone de notification ne démarrera pas après le redémarrage de DSH ; rétablissez l'affichage d'au moins un compagnon dans « Affichage ».",
-  voiceTitle: 'Synthèse vocale',
-  voiceHint: 'Les quatre types de parole ont chacun leur interrupteur ; la voix et le volume sont partagés.',
+  voiceTitle: 'Sons et voix',
+  voiceHint:
+    'Son au clic, synthèse vocale et reconnaissance vocale ; le volume du clic est indépendant de celui de la voix.',
   voiceEnabled: 'Lire les murmures manuels',
   voiceEnabledHint: 'Lit les murmures déclenchés manuellement et les réponses de discussion.',
   voiceWhisperEnabled: 'Lire les murmures',

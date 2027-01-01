@@ -219,6 +219,8 @@ export function makePetConfigSection(
     const [notifyWhenFocused, setNotifyWhenFocused] = useState(false);
     // 点击音效开关：同通知开关，随「保存」整包写入；初值 true 是内置默认，加载效应会用成品值覆盖。
     const [clickSound, setClickSound] = useState(true);
+    // 点击音效音量（全局系数 0–1）：初值 0.5 是内置默认，加载后由成品值覆盖。
+    const [clickSoundVolume, setClickSoundVolume] = useState(0.5);
     // 悬浮显示名字（全局）：缺键按显示处理，随「保存」整包写入；初值 true 是内置默认。
     const [nameTooltip, setNameTooltip] = useState(true);
     // 自动化任务静默（全局）：定时任务投递开启的轮次不写状态、不弹通知；手动轮不受影响。
@@ -300,6 +302,7 @@ export function makePetConfigSection(
         if (patch.notificationsEnabled !== undefined) setNotifyEnabled(patch.notificationsEnabled);
         if (patch.notifyWhenFocused !== undefined) setNotifyWhenFocused(patch.notifyWhenFocused);
         if (patch.clickSoundEnabled !== undefined) setClickSound(patch.clickSoundEnabled);
+        if (patch.clickSoundVolume !== undefined) setClickSoundVolume(patch.clickSoundVolume);
         if (patch.nameTooltipEnabled !== undefined) setNameTooltip(patch.nameTooltipEnabled);
         if (patch.automationSilent !== undefined) setAutomationSilent(patch.automationSilent);
         if (patch.menu !== undefined) setMenu(patch.menu);
@@ -383,7 +386,6 @@ export function makePetConfigSection(
     const globalFlags: GlobalFlags = {
       notificationsEnabled: notifyEnabled,
       notifyWhenFocused,
-      clickSoundEnabled: clickSound,
       nameTooltipEnabled: nameTooltip,
       automationSilent,
       confineToScreen: confineScreen,
@@ -403,7 +405,6 @@ export function makePetConfigSection(
     const flagSetters: Record<GlobalFlagKey | ChatFlagKey, (value: boolean) => void> = {
       notificationsEnabled: (value) => void toggleNotify(value),
       notifyWhenFocused: setNotifyWhenFocused,
-      clickSoundEnabled: setClickSound,
       nameTooltipEnabled: setNameTooltip,
       automationSilent: setAutomationSilent,
       confineToScreen: setConfineScreen,
@@ -443,6 +444,7 @@ export function makePetConfigSection(
         notificationsEnabled: notifyEnabled,
         notifyWhenFocused,
         clickSoundEnabled: clickSound,
+        clickSoundVolume,
         nameTooltipEnabled: nameTooltip,
         automationSilent,
         menu,
@@ -520,7 +522,6 @@ export function makePetConfigSection(
       resetCard(() => {
         setNotifyEnabled(next.notificationsEnabled);
         setNotifyWhenFocused(next.notifyWhenFocused);
-        setClickSound(next.clickSoundEnabled);
         setNameTooltip(next.nameTooltipEnabled);
         setAutomationSilent(next.automationSilent);
         setConfineScreen(next.confineToScreen);
@@ -530,11 +531,13 @@ export function makePetConfigSection(
       }, next);
     };
 
-    // 语音播报卡：卡里的字段名与配置字段不同名，逐项摊开。
+    // 音效与语音卡：卡里的字段名与配置字段不同名，逐项摊开。
     const resetVoice = (next: VoiceCardDefaults): void => {
       resetCard(
         () => {
           setVoiceEnabled(next.enabled);
+          setClickSound(next.clickSoundEnabled);
+          setClickSoundVolume(next.clickSoundVolume);
           setVoiceName(next.voiceName);
           setVoiceVolume(next.volume);
           setVoiceWhisperEnabled(next.whisperEnabled);
@@ -544,6 +547,8 @@ export function makePetConfigSection(
         },
         {
           voiceEnabled: next.enabled,
+          clickSoundEnabled: next.clickSoundEnabled,
+          clickSoundVolume: next.clickSoundVolume,
           voiceName: next.voiceName,
           voiceVolume: next.volume,
           voiceWhisperEnabled: next.whisperEnabled,
@@ -623,7 +628,6 @@ export function makePetConfigSection(
         : {
             notificationsEnabled: defaults.notificationsEnabled ?? globalFlags.notificationsEnabled,
             notifyWhenFocused: defaults.notifyWhenFocused ?? globalFlags.notifyWhenFocused,
-            clickSoundEnabled: defaults.clickSoundEnabled ?? globalFlags.clickSoundEnabled,
             nameTooltipEnabled: defaults.nameTooltipEnabled ?? globalFlags.nameTooltipEnabled,
             automationSilent: defaults.automationSilent ?? globalFlags.automationSilent,
             confineToScreen: defaults.confineToScreen ?? globalFlags.confineToScreen,
@@ -636,6 +640,8 @@ export function makePetConfigSection(
         ? null
         : {
             enabled: defaults.voiceEnabled ?? voiceEnabled,
+            clickSoundEnabled: defaults.clickSoundEnabled ?? clickSound,
+            clickSoundVolume: defaults.clickSoundVolume ?? clickSoundVolume,
             voiceName: defaults.voiceName ?? voiceName,
             volume: defaults.voiceVolume ?? voiceVolume,
             whisperEnabled: defaults.voiceWhisperEnabled ?? voiceWhisperEnabled,
@@ -702,6 +708,8 @@ export function makePetConfigSection(
         h(VoiceCard, {
           busy,
           enabled: voiceEnabled,
+          clickSoundEnabled: clickSound,
+          clickSoundVolume,
           voiceName,
           volume: voiceVolume,
           voices: voiceOptions,
@@ -712,6 +720,8 @@ export function makePetConfigSection(
           speechProviders,
           onSpeechProviderChange: setSpeechProvider,
           onToggle: setVoiceEnabled,
+          onClickSoundToggle: setClickSound,
+          onClickSoundVolumeChange: setClickSoundVolume,
           onVoiceChange: setVoiceName,
           onVolumeChange: setVoiceVolume,
           onWhisperToggle: setVoiceWhisperEnabled,

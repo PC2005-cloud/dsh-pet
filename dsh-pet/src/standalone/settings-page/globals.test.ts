@@ -9,6 +9,7 @@ import { runInNewContext } from 'node:vm';
 import { POWERCONTEXT_MEMORY_ID } from '../../shared/memory.ts';
 import { coreScript } from './script/core.ts';
 import { globalsScript } from './script/globals.ts';
+import { overlayScript } from './script/overlay.ts';
 import { petsScript } from './script/pets.ts';
 import { widgetsScript } from './script/widgets.ts';
 
@@ -16,6 +17,7 @@ interface FakeNode {
   nodeType: number;
   attrs: Record<string, string>;
   children: FakeNode[];
+  firstElementChild: FakeNode | null;
   setAttribute(name: string, value: string): void;
   addEventListener(): void;
   append(...kids: FakeNode[]): void;
@@ -26,6 +28,7 @@ interface Probe {
   pickGlobals(main: Record<string, unknown>): Record<string, unknown>;
   petsBody(): Record<string, unknown>;
   globalFlagsCard(): FakeNode;
+  voiceCard(): FakeNode;
 }
 
 /** 最小假 DOM：只够脚本创建节点并渲染全局开关卡。 */
@@ -34,6 +37,9 @@ function probe(): Probe {
     nodeType: 1,
     attrs: {},
     children: [],
+    get firstElementChild() {
+      return this.children[0] ?? null;
+    },
     setAttribute(name, value) {
       this.attrs[name] = String(value);
     },
@@ -44,6 +50,7 @@ function probe(): Probe {
   });
   const document = {
     createElement: node,
+    createElementNS: node,
     createTextNode: () => ({ nodeType: 3 }),
     getElementById: () => null,
     querySelectorAll: () => [],
@@ -61,10 +68,11 @@ function probe(): Probe {
       weights: { idle: 10, turn: 5, move: 5 },
       powerContextProviderId: POWERCONTEXT_MEMORY_ID,
     }),
+    overlayScript(),
     widgetsScript(),
     globalsScript(),
     petsScript(),
-    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard };',
+    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard, voiceCard };',
   ].join('\n');
   const context: Record<string, unknown> = {
     document,
@@ -151,5 +159,29 @@ describe('独立模式 全局开关 —— 碎碎念屏幕截图', () => {
       .map((item) => item.attrs.id)
       .filter(Boolean);
     assert.ok(ids.includes('g-whisper-screenshot'), '全局卡片必须包含碎碎念屏幕截图开关');
+  });
+});
+
+describe('独立模式 音效与语音 —— 点击音效', () => {
+  test('读取：缺省 0.5，显式值原样带出；保存体带上当前音量', () => {
+    const api = probe();
+    assert.equal(api.pickGlobals({}).clickSoundVolume, 0.5);
+    assert.equal(api.pickGlobals({ clickSoundVolume: 0.25 }).clickSoundVolume, 0.25);
+    api.state.globals = api.pickGlobals({ clickSoundVolume: 0.25 });
+    api.state.pets = { main: [] };
+    assert.equal(api.petsBody().clickSoundVolume, 0.25);
+  });
+
+  test('点击音效开关与音量在音效与语音卡，不在全局开关卡', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({});
+    const ids = (node: FakeNode): string[] =>
+      walk(node)
+        .map((item) => item.attrs.id)
+        .filter(Boolean);
+    assert.ok(ids(api.voiceCard()).includes('g-click'), '音效与语音卡应包含点击音效开关');
+    assert.ok(ids(api.voiceCard()).includes('g-click-volume'), '音效与语音卡应包含点击音效音量');
+    assert.equal(ids(api.globalFlagsCard()).includes('g-click'), false, '全局开关卡不应再出现点击音效');
+    assert.equal(ids(api.globalFlagsCard()).includes('g-click-volume'), false, '全局开关卡不应出现点击音效音量');
   });
 });

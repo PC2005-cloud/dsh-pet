@@ -9,7 +9,9 @@ const sprite = readFileSync(new URL('../../runtime/electron-helper/sprite.js', i
 function fixture(base: string, enabled: boolean | undefined = true, failure?: 'construct' | 'play' | 'reject') {
   let now = 1000;
   const sounds: Array<{ url: string; plays: number; currentTime: number; volume: number }> = [];
-  const config: { clickSoundEnabled: boolean | undefined } = { clickSoundEnabled: enabled };
+  const config: { clickSoundEnabled: boolean | undefined; clickSoundVolume?: number } = {
+    clickSoundEnabled: enabled,
+  };
   const controls = runInNewContext(sprite + '\n({ play: playClickSound })', {
     BASE: base,
     ORIGIN: 'http://127.0.0.1:3080',
@@ -76,6 +78,17 @@ test('click sound reuses its audio element and throttles rapid clicks', () => {
   assert.equal(audio.sounds[0].plays, 2);
   assert.equal(audio.sounds[0].currentTime, 0);
   assert.equal(audio.sounds[0].volume, 0.5);
+});
+
+test('click sound volume comes from clickSoundVolume, with invalid values falling back to 0.5', () => {
+  const audio = fixture('dsh-pet-bridge://dsh-pet/dsh-pet-7340');
+  audio.config.clickSoundVolume = 0.2;
+  audio.play();
+  assert.equal(audio.sounds[0]?.volume, 0.2);
+  audio.advance(100);
+  audio.config.clickSoundVolume = 1.5;
+  audio.play();
+  assert.equal(audio.sounds[0]?.volume, 0.5);
 });
 
 for (const failure of ['construct', 'play', 'reject'] as const) {

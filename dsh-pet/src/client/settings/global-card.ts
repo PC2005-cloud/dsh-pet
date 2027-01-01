@@ -13,7 +13,6 @@ import { makeUiKit } from './ui.ts';
 export type GlobalFlagKey =
   | 'notificationsEnabled'
   | 'notifyWhenFocused'
-  | 'clickSoundEnabled'
   | 'nameTooltipEnabled'
   | 'automationSilent'
   | 'confineToScreen'
@@ -53,10 +52,7 @@ const GROUPS: ReadonlyArray<{
   },
   {
     title: 'globalGroupInteraction',
-    toggles: [
-      { key: 'clickSoundEnabled', label: 'clickSoundToggle' },
-      { key: 'nameTooltipEnabled', label: 'nameTooltipToggle' },
-    ],
+    toggles: [{ key: 'nameTooltipEnabled', label: 'nameTooltipToggle' }],
   },
   {
     title: 'globalGroupDesktop',

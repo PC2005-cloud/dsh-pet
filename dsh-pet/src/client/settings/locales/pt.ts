@@ -140,6 +140,9 @@ export const pt: Record<Key, string> = {
   automationSilentToggleHint: 'Fica em silêncio quando tarefas agendadas são acionadas, sem afetar mensagens manuais.',
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint: 'Reproduz um som ao clicar no pet.',
+  clickSoundVolumeLabel: 'Volume do som de clique',
+  clickSoundVolumeHint:
+    'Volume do som de clique: 0 silencia, 0,5 é o padrão e 1 é o máximo. Não afeta a locução de voz.',
   whisperImageToggle: 'Imagens no sussurro',
   whisperImageToggleHint:
     'Imagens do sussurro: aleatórias por padrão; com captura de tela ativa, o modelo escolhe uma adequada.',
@@ -160,8 +163,8 @@ export const pt: Record<Key, string> = {
   trayToggle: 'Bandeja do sistema',
   trayToggleHint:
     'Mostra um ícone na bandeja do sistema para alternar a exibição de cada pet. Se nenhum pet estiver sendo exibido no desktop, a bandeja não será iniciada após reiniciar o DSH; exiba novamente pelo menos um pet em "Exibição".',
-  voiceTitle: 'Voz',
-  voiceHint: 'Os quatro tipos de fala têm interruptores próprios e compartilham voz e volume.',
+  voiceTitle: 'Sons e voz',
+  voiceHint: 'Som de clique, fala e reconhecimento de voz; o volume do clique é independente do volume da fala.',
   voiceEnabled: 'Falar sussurros manuais',
   voiceEnabledHint: 'Lê em voz alta sussurros acionados manualmente e respostas da conversa.',
   voiceWhisperEnabled: 'Falar sussurros',

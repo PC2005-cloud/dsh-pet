@@ -85,6 +85,15 @@ describe('readMainConfig —— 成品聚合 → 表单补丁', () => {
     assert.equal(readMainConfig({ main: { pets: [], chatImageLimit: 0 } })?.chatImageLimit, 0);
   });
 
+  test('点击音效音量：0–1 原样带出，越界或非数字当没写', () => {
+    assert.equal(readMainConfig({ main: { pets: [], clickSoundVolume: 0.35 } })?.clickSoundVolume, 0.35);
+    assert.equal(readMainConfig({ main: { pets: [], clickSoundVolume: 0 } })?.clickSoundVolume, 0);
+    for (const invalid of [-0.1, 1.01, '0.5', Number.NaN]) {
+      const patch = readMainConfig({ main: { pets: [], clickSoundVolume: invalid } });
+      assert.equal('clickSoundVolume' in (patch ?? {}), false, String(invalid) + ' 不应进入补丁');
+    }
+  });
+
   test('布尔字段缺失就不进补丁，避免把默认值当用户选择写回去', () => {
     const patch = readMainConfig({ main: { pets: [] } });
     assert.equal('notificationsEnabled' in (patch ?? {}), false);

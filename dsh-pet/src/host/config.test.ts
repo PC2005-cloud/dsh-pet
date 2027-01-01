@@ -1283,7 +1283,7 @@ describe('saveUserConfig —— 碎碎念 / 对话模型（白名单 + 透传保
 });
 
 describe('saveUserConfig —— 语音细分开关（白名单 + 透传保留）', () => {
-  test('随请求体写入（设置页「语音播报」卡的两个开关）', () => {
+  test('随请求体写入（设置页「音效与语音」卡的两个开关）', () => {
     const out = saveOnce({ pets: PETS, voiceWhisperEnabled: true, voiceTodoEnabled: true });
     assert.equal(out?.voiceWhisperEnabled, true);
     assert.equal(out?.voiceTodoEnabled, true);
@@ -1321,7 +1321,7 @@ describe('saveUserConfig —— 语音细分开关（白名单 + 透传保留）
 });
 
 describe('saveUserConfig —— 工作状态播报开关（白名单 + 透传保留）', () => {
-  test('随请求体写入（设置页「语音播报」卡的第四个开关）', () => {
+  test('随请求体写入（设置页「音效与语音」卡的第四个开关）', () => {
     const out = saveOnce({ pets: PETS, voiceNotifyEnabled: true });
     assert.equal(out?.voiceNotifyEnabled, true);
   });
@@ -1948,5 +1948,20 @@ describe('readAllConfig —— 撞击动画（animations.impacts / physics.impac
   test('impactAnimEnabled 不是布尔 → 整段 physics 非法，回落内置默认', () => {
     const paths = withBase({}, { physics: { ...BASE.physics, impactAnimEnabled: 'yes' } });
     assert.equal((mainOf(paths).physics as Record<string, unknown>).impactAnimEnabled, undefined);
+  });
+});
+
+describe('saveUserConfig —— 点击音效音量（clickSoundVolume）', () => {
+  test('0–1 合法值落盘，未传时保留用户旧值', () => {
+    const saved = saveOnce({ pets: PETS, clickSoundVolume: 0.25 });
+    assert.equal(saved?.clickSoundVolume, 0.25, 'clickSoundVolume 必须在 saveUserConfig 的白名单里');
+    const kept = saveOnce({ pets: PETS }, { clickSoundVolume: 0.8 });
+    assert.equal(kept?.clickSoundVolume, 0.8, '请求未带该字段时透传保留');
+  });
+
+  test('越界或非数字 → 整体拒绝（与读取侧 topFieldValid 同一套规则）', () => {
+    for (const invalid of [-0.01, 1.01, Number.NaN, '0.5']) {
+      assert.equal(saveOnce({ pets: PETS, clickSoundVolume: invalid }), null, String(invalid) + ' 应被拒绝');
+    }
   });
 });

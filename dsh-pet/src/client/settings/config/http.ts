@@ -36,6 +36,8 @@ export interface SaveFields {
   /** 前台聚焦时也提醒：默认 false，只在 main 顶层生效。 */
   notifyWhenFocused: boolean;
   clickSoundEnabled: boolean;
+  /** 点击音效音量：0–1，默认 0.5；与语音音量独立。 */
+  clickSoundVolume: number;
   /** 悬浮显示名字：与 clickSoundEnabled 同为全局布尔，只读 main 条目。 */
   nameTooltipEnabled: boolean;
   /** 自动化任务静默：与 nameTooltipEnabled 同为全局布尔，只读 main 条目。 */
@@ -105,6 +107,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     notificationsEnabled: fields.notificationsEnabled,
     notifyWhenFocused: fields.notifyWhenFocused,
     clickSoundEnabled: fields.clickSoundEnabled,
+    clickSoundVolume: fields.clickSoundVolume,
     nameTooltipEnabled: fields.nameTooltipEnabled,
     automationSilent: fields.automationSilent,
     menu: fields.menu,

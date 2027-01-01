@@ -225,6 +225,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       pets: [],
       notificationsEnabled: true,
       clickSoundEnabled: false,
+      clickSoundVolume: 0.5,
       nameTooltipEnabled: false,
       automationSilent: false,
       menu: [],
@@ -259,6 +260,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       'chatMemoryRounds',
       'chatModel',
       'clickSoundEnabled',
+      'clickSoundVolume',
       'confineToScreen',
       'environmentCity',
       'font',
@@ -290,6 +292,7 @@ describe('buildSaveBody —— 请求体字段', () => {
       pets: [{ id: 'pet-1' }],
       notificationsEnabled: false,
       clickSoundEnabled: true,
+      clickSoundVolume: 0.25,
       whisperImageEnabled: true,
       whisperScreenshotEnabled: true,
       chatImageEnabled: true,
@@ -309,6 +312,7 @@ describe('buildSaveBody —— 请求体字段', () => {
     assert.equal(body.chatMemoryRounds, 0);
     assert.deepEqual(body.physics, { gravity: 3 });
     assert.equal(body.notificationsEnabled, false);
+    assert.equal(body.clickSoundVolume, 0.25);
     assert.equal(body.whisperScreenshotEnabled, true);
     assert.equal(body.alwaysOnTop, false);
     assert.equal(body.showInTaskbar, false);

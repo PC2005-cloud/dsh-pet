@@ -137,6 +137,9 @@ export const en: Record<Key, string> = {
   automationSilentToggleHint: 'Stay silent when scheduled tasks run; manual messages are unaffected.',
   clickSoundToggle: 'Click sound',
   clickSoundToggleHint: 'Play a sound when the pet is clicked.',
+  clickSoundVolumeLabel: 'Click sound volume',
+  clickSoundVolumeHint:
+    'Click sound volume: 0 mutes it, 0.5 is the default, 1 is maximum. Does not affect voice playback.',
   whisperImageToggle: 'Whisper images',
   whisperImageToggleHint:
     'Whisper images: random by default; with screen capture on, the model picks one to fit the screenshot.',
@@ -158,8 +161,9 @@ export const en: Record<Key, string> = {
   trayToggle: 'System tray',
   trayToggleHint:
     'Show a system tray icon for switching each pet’s display position. If no pet is shown on the desktop, the tray will not start after restarting DSH; restore at least one pet under “Display”.',
-  voiceTitle: 'Voice',
-  voiceHint: 'Each of the four speech types has its own switch; all share the voice and volume.',
+  voiceTitle: 'Sound & voice',
+  voiceHint:
+    'Click sound, voice playback and speech recognition; the click sound volume is independent of the speech volume.',
   voiceEnabled: 'Speak manual whispers',
   voiceEnabledHint: 'Read manual whispers and chat replies aloud.',
   voiceWhisperEnabled: 'Speak whispers',
