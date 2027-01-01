@@ -36,15 +36,14 @@ user-invocable: true
 | `dsh-pet/package.json` | `version` | 发版号本体 |
 | `openapi.yaml` | `info.version` | 与 package.json 完全一致 |
 
-### 一处开发环境版本
+### 一处实际开发环境 DSH 版本
 
-`INSTALL.md` 里那一行兼容性说明（「本插件当前在 dsh **`x.y.z-rc.n`** 下开发并测试」）。写的是当前开发测试用的 DSH 版本，必须与 `dsh-pet/package.json` 的 `peerDependencies` / `devDependencies` 里 `@deepseek-ai/*` 的版本对齐；两边不一致时以依赖声明为准。
+`INSTALL.md` 里那一行兼容性说明（「本插件当前在 dsh **`x.y.z-rc.n`** 下开发并测试」）写的是当前开发测试用的 DSH 版本，以实际开发测试环境为准，不从插件声明的适配版本或依赖版本推定。
 
 ### 其他相关项（按需，不要无脑改）
 
-- `dsh-pet/package.json` 的 `dsh.compatibility.dshReleases`：只保留最新三个 DSH 版本，新增一版就删最旧一版；没有新 DSH 版本就不动。
-- `peerDependencies` / `devDependencies` 里的 `@deepseek-ai/*`：DSH 升级时才同步，且两处一起改。
-- `dsh-pet/pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`：随 DSH 版本同步。
+- `dsh-pet/package.json` 的 `dsh.compatibility.dshReleases`：插件声明适配的 DSH 版本清单；只在插件明确调整适配范围时更新，只保留最新三个已声明版本，新增一版就删最旧一版。
+- `dsh-pet/pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`：随插件声明的 DSH 依赖版本同步，不随实际开发环境版本变化。
 - `dsh-pet/pnpm-lock.yaml`：只有依赖真的变了才重新生成，版本号改动不需要动 lockfile。
 - Electron 版本：`dsh-pet/scripts/ensure-electron.mjs` 的 `VERSION` 与 `dsh-pet/electron-builder.yml` 的 `electronVersion` **必须一起改**（配置文件里写了这条约定）。只在用户明确要求升级桌面运行时的时候动。
 
@@ -175,7 +174,7 @@ dsh plugin --profile web add dsh-pet@{版本}
 - 两级结构：`## 📦 安装 / 更新` → `## ✨ 新功能` → `## 🐛 修复` → `**Full Changelog**`。`##` 下面直接平铺 bullet，**不要 `###` 子分组**，**不要兼容性小节**。
 - 标题固定 `# dsh-pet v{版本}`，Full Changelog 用「上一版...本版」的对比链接。
 - 每个 bullet 是「**粗体短语**：正文」，一句话只说一件事；别把四个改动塞进一句。
-- 功能条目不带 issue 号；修复条目在句末带 `（#123）`。
+- 有关联 issue 的条目在句末标注 `（#123）`。
 - 提到附件时只说「按平台打的独立包」，不要把包名或系统名写进正文——多支持一个平台不该让旧文案过期。
 - 中文，语气参照最近几个已发布版本：平实、少形容词、不加自作聪明的收尾句。写之前 `gh release view <上一版> --json body -q .body` 看一眼排版，但不要抄它的条目。
 - 清单与实现冲突时（例如清单写「桌面端最小化也暂停」，代码其实只拦网页端），先在对话里报告冲突、由用户决定怎么写；不要为了「准确」自行删改清单条目。
