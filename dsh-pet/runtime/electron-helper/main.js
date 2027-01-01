@@ -259,7 +259,7 @@ const petWindows = createWindows({
   taskbarWatchdogEnabled: taskbarWatchdogEnabledFromEnv(process.env.DSH_PET_TASKBAR_WATCHDOG),
   showInTaskbarEnabled: () => showInTaskbarFromEnv(process.env.DSH_PET_SHOW_IN_TASKBAR),
 });
-/** 桌面「指定位置」：仅在选点期间存在的透明选点窗。 */
+/** 桌面「指定位置」：仅在选点期间存在，每块屏各一个透明选点窗。 */
 const positionPicker = createPositionPicker({
   BrowserWindow,
   petWindows,

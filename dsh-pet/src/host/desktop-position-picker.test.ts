@@ -1,7 +1,7 @@
 /**
  * 桌面「指定位置」选点窗（main/position-picker.js）的契约测试。
  *
- * 覆盖建窗参数、坐标回传与校验、取消路径，以及重复启动、源窗关闭、选点窗自行关闭时都不遗留窗口。
+ * 覆盖每屏建窗、跨屏坐标换算、坐标回传与校验、取消路径，以及重复启动、源窗关闭、选点窗自行关闭时都不遗留窗口。
  * 用替身 BrowserWindow，不启动真实 Electron。
  */
 import assert from 'node:assert/strict';
@@ -14,6 +14,15 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const helperDir = fileURLToPath(new URL('../../runtime/electron-helper', import.meta.url));
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+const SINGLE_HULL: Rect = { x: 0, y: 0, width: 1920, height: 1040 };
+const MULTI_HULL: Rect = { x: 0, y: 0, width: 3840, height: 1040 };
+const MULTI_AREAS: Rect[] = [
+  { x: 0, y: 0, width: 1920, height: 1040 },
+  { x: 1920, y: 0, width: 1920, height: 1040 },
+];
 
 type FakeWebContents = EventEmitter & {
   sent: Array<{ channel: string; payload: unknown }>;
@@ -72,7 +81,7 @@ class StubWindow extends EventEmitter {
 type PickerDeps = {
   BrowserWindow: new (options: Record<string, unknown>) => StubWindow;
   petWindows: {
-    geometry: () => { hull: { x: number; y: number; width: number; height: number } };
+    geometry: () => { hull: Rect; areas: Rect[] };
     state: { windows: Map<number, StubWindow> };
   };
   helperDir: string;
@@ -91,28 +100,31 @@ const { createPositionPicker } = require('../../runtime/electron-helper/main/pos
 };
 const { createDisplaySync } = require('../../runtime/electron-helper/main/displays.js');
 
-/** 造一套窗口替身；hull 与加载错误可改，用于验证几何失效和加载失败路径。 */
+/** 造一套窗口替身；几何与加载错误可改，用于验证多屏、几何失效和加载失败路径。 */
 function setup(
   options: {
-    hull?: { x: number; y: number; width: number; height: number };
+    hull?: Rect;
+    areas?: Rect[];
     loadError?: Error;
+    failLoadAt?: number;
   } = {},
 ) {
   const created: StubWindow[] = [];
   const source = new StubWindow();
   const other = new StubWindow();
-  const hull = options.hull ?? { x: -1920, y: -200, width: 5760, height: 1440 };
+  const hull = options.hull ?? SINGLE_HULL;
+  const areas = options.areas ?? [hull];
   class FakeBrowserWindow extends StubWindow {
     constructor(opts: Record<string, unknown>) {
       super(opts);
-      this.loadError = options.loadError ?? null;
+      this.loadError = options.loadError ?? (options.failLoadAt === created.length ? new Error('boom') : null);
       created.push(this);
     }
   }
   const picker = createPositionPicker({
     BrowserWindow: FakeBrowserWindow,
     petWindows: {
-      geometry: () => ({ hull }),
+      geometry: () => ({ hull, areas }),
       state: {
         windows: new Map([
           [1, source],
@@ -131,16 +143,16 @@ const resultPayloads = (win: StubWindow): unknown[] =>
   win.webContents.sent.filter((entry) => entry.channel === resultChannel).map((entry) => entry.payload);
 
 describe('position-picker —— 建窗', () => {
-  test('按工作区并集创建透明、无边框、置顶的临时选点窗，就绪后才显示', () => {
+  test('按每块屏的工作区创建透明、无边框、置顶的临时选点窗，就绪后才显示', () => {
     const { picker, source, created } = setup();
 
     assert.equal(picker.start(source), true);
     assert.equal(created.length, 1);
     const win = created[0]!;
-    assert.equal(win.options.x, -1920);
-    assert.equal(win.options.y, -200);
-    assert.equal(win.options.width, 5760);
-    assert.equal(win.options.height, 1440);
+    assert.equal(win.options.x, 0);
+    assert.equal(win.options.y, 0);
+    assert.equal(win.options.width, 1920);
+    assert.equal(win.options.height, 1040);
     assert.equal(win.options.useContentSize, true);
     assert.equal(win.options.show, false);
     assert.equal(win.options.transparent, true);
@@ -167,6 +179,27 @@ describe('position-picker —— 建窗', () => {
     assert.equal(win.topCalls[0]?.level, 'screen-saver');
   });
 
+  test('多屏：每块屏各建一个选点窗，窗口不横跨整个桌面，各自就绪后显示', () => {
+    const { picker, source, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
+
+    assert.equal(picker.start(source), true);
+    assert.equal(created.length, 2, '有几块屏就建几个选点窗');
+    for (const [index, win] of created.entries()) {
+      const area = MULTI_AREAS[index]!;
+      assert.equal(win.options.x, area.x);
+      assert.equal(win.options.y, area.y);
+      assert.equal(win.options.width, area.width);
+      assert.equal(win.options.height, area.height);
+      assert.ok(Number(win.options.width) < MULTI_HULL.width, '选点窗不得跨屏铺成整个外接矩形');
+      assert.equal(win.visible, false);
+    }
+    created[1]!.emit('ready-to-show');
+    assert.equal(created[1]!.visible, true);
+    assert.equal(created[0]!.visible, false, '未就绪的屏不跟着显示');
+    created[0]!.emit('ready-to-show');
+    assert.equal(created[0]!.visible, true);
+  });
+
   test('拒绝非宠物窗口、已销毁窗口和非法几何，且不误关进行中的选点', () => {
     const { picker, source, other, created } = setup();
     const stray = new StubWindow();
@@ -187,11 +220,15 @@ describe('position-picker —— 建窗', () => {
     const bad = setup({ hull: { x: 0, y: 0, width: 0, height: 100 } });
     assert.equal(bad.picker.start(bad.source), false);
     assert.equal(bad.created.length, 0);
+
+    const noAreas = setup({ areas: [] });
+    assert.equal(noAreas.picker.start(noAreas.source), false);
+    assert.equal(noAreas.created.length, 0);
   });
 });
 
 describe('position-picker —— 结果与取消', () => {
-  test('只接受当前选点窗回传的有限数值，正确坐标回传源窗后销毁', () => {
+  test('单屏只接受当前选点窗回传的有限数值，正确坐标回传源窗后销毁', () => {
     const { picker, source, other, created } = setup();
     picker.start(source);
     const win = created[0]!;
@@ -209,6 +246,43 @@ describe('position-picker —— 结果与取消', () => {
     boundary.picker.start(boundary.source);
     boundary.picker.choose(boundary.created[0]!.webContents, { x: 0, y: 1 });
     assert.deepEqual(resultPayloads(boundary.source), [{ x: 0, y: 1 }]);
+  });
+
+  test('多屏：点击从屏先补上该屏原点再归一化到桌面 hull，不落到主屏', () => {
+    const cases = [
+      {
+        name: '从屏在主屏右侧',
+        areas: MULTI_AREAS,
+        hull: MULTI_HULL,
+        windowIndex: 1,
+        click: { x: 0.25, y: 0.5 },
+        expected: { x: 0.625, y: 0.5 },
+      },
+      {
+        name: '从屏在主屏左侧且外接矩形原点为负',
+        areas: [
+          { x: -1920, y: 0, width: 1920, height: 1040 },
+          { x: 0, y: 0, width: 1920, height: 1040 },
+        ],
+        hull: { x: -1920, y: 0, width: 3840, height: 1040 },
+        windowIndex: 0,
+        click: { x: 0.25, y: 0.5 },
+        expected: { x: 0.125, y: 0.5 },
+      },
+    ];
+    for (const item of cases) {
+      const { picker, source, created } = setup({ hull: item.hull, areas: item.areas });
+      picker.start(source);
+      assert.equal(created.length, 2, item.name + '：两块屏各一个选点窗');
+
+      picker.choose(created[item.windowIndex]!.webContents, item.click);
+
+      assert.deepEqual(resultPayloads(source), [item.expected], item.name);
+      assert.ok(
+        created.every((win) => win.destroyed),
+        item.name + '：选点结束后所有屏的窗口都要销毁',
+      );
+    }
   });
 
   test('非法值按取消处理，不得被 Number 强转成左上角', () => {
@@ -233,77 +307,96 @@ describe('position-picker —— 结果与取消', () => {
     }
   });
 
-  test('右键取消只关闭当前选点窗并回 null；非当前窗的取消调用被忽略', () => {
-    const { picker, source, other, created } = setup();
+  test('多屏：任一块屏右键取消都会销毁全部选点窗并回 null；非当前窗的取消调用被忽略', () => {
+    const { picker, source, other, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
     picker.start(source);
-    const win = created[0]!;
 
     picker.cancel(other.webContents);
-    assert.equal(win.destroyed, false);
+    assert.ok(
+      created.every((win) => !win.destroyed),
+      '别的宠物窗口不能取消当前选点',
+    );
     assert.deepEqual(resultPayloads(source), []);
-    picker.cancel(win.webContents);
-    assert.equal(win.destroyed, true);
+    picker.cancel(created[1]!.webContents);
+    assert.ok(
+      created.every((win) => win.destroyed),
+      '任一屏取消后所有屏的选点窗都要销毁',
+    );
     assert.deepEqual(resultPayloads(source), [null]);
+    picker.cancel(created[0]!.webContents);
+    assert.deepEqual(resultPayloads(source), [null], '旧选点窗的重复取消不得再回传');
   });
 
   test('重复启动先给旧源窗回 null，再为新宠物开窗', () => {
-    const { picker, source, other, created } = setup();
+    const { picker, source, other, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
     picker.start(source);
-    const first = created[0]!;
+    const first = created.slice();
+    assert.equal(first.length, 2);
     picker.start(other);
-    assert.equal(first.destroyed, true);
+    assert.ok(
+      first.every((win) => win.destroyed),
+      '重开前旧选点的所有屏窗口都要销毁',
+    );
     assert.deepEqual(resultPayloads(source), [null]);
-    const second = created[1]!;
-    picker.choose(second.webContents, { x: 0.4, y: 0.6 });
-    assert.deepEqual(resultPayloads(other), [{ x: 0.4, y: 0.6 }]);
+    assert.equal(created.length, 4);
+    const second = created[3]!;
+    picker.choose(second.webContents, { x: 0.25, y: 0.5 });
+    assert.deepEqual(resultPayloads(other), [{ x: 0.625, y: 0.5 }]);
     assert.deepEqual(resultPayloads(source), [null], '旧源窗不应收到新一次选点的结果');
   });
 });
 
 describe('position-picker —— 生命周期清理', () => {
   test('源宠物窗关闭时销毁选点窗且不再回传', () => {
-    const { picker, source, created } = setup();
+    const { picker, source, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
     picker.start(source);
-    const win = created[0]!;
     source.destroyed = true;
     source.emit('closed');
-    assert.equal(win.destroyed, true);
+    assert.ok(created.every((win) => win.destroyed));
     assert.deepEqual(resultPayloads(source), []);
   });
 
   test('选点窗自行关闭时给源窗回 null，清掉活动状态后还能再次发起', () => {
-    const { picker, source, created } = setup();
+    const { picker, source, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
     picker.start(source);
     const first = created[0]!;
-    first.destroyed = true;
-    first.emit('closed');
+    const second = created[1]!;
+    second.destroyed = true;
+    second.emit('closed');
+    assert.ok(
+      created.every((win) => win.destroyed),
+      '一块屏的选点窗关闭要连带清理其他屏',
+    );
     assert.deepEqual(resultPayloads(source), [null]);
 
     picker.cancel(first.webContents); // 旧 sender 已失效：不得再发一次
     assert.deepEqual(resultPayloads(source), [null]);
     assert.equal(picker.start(source), true);
-    assert.equal(created.length, 2, '清理后必须允许重新选点');
+    assert.equal(created.length, 4, '清理后必须允许重新选点');
   });
 
   test('cancelActive 幂等：取消一次后再次调用不重复回传，也不遗留窗口', () => {
-    const { picker, source, created } = setup();
+    const { picker, source, created } = setup({ hull: MULTI_HULL, areas: MULTI_AREAS });
     picker.start(source);
-    const win = created[0]!;
     picker.cancelActive();
-    assert.equal(win.destroyed, true);
+    assert.ok(created.every((win) => win.destroyed));
     assert.deepEqual(resultPayloads(source), [null]);
     picker.cancelActive();
     assert.deepEqual(resultPayloads(source), [null]);
-    assert.equal(created.length, 1);
+    assert.equal(created.length, 2);
   });
 
-  test('选点页加载失败：清理窗口并回 null', async () => {
-    const { picker, source, created } = setup({ loadError: new Error('boom') });
+  test('多屏时任一选点页加载失败：清理全部窗口并回 null', async () => {
+    const { picker, source, created } = setup({
+      hull: MULTI_HULL,
+      areas: MULTI_AREAS,
+      failLoadAt: 1,
+    });
     picker.start(source);
-    const win = created[0]!;
-    assert.equal(win.loads.length, 1);
+    assert.equal(created.length, 2);
+    assert.ok(created.every((win) => win.loads.length === 1));
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(win.destroyed, true);
+    assert.ok(created.every((win) => win.destroyed));
     assert.deepEqual(resultPayloads(source), [null]);
   });
 });
