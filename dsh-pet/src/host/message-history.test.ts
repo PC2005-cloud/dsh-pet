@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import {
   MESSAGE_HISTORY_FILE,
   appendPetMessage,
+  deletePetMessages,
   isStoredPetMessage,
   readPetMessages,
   recordMessage,
@@ -65,6 +66,60 @@ describe('message-history', () => {
       );
       const list = await readPetMessages(dir);
       assert.deepEqual(list.map((m) => m.text), ['ok', '该喝水了']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('deletePetMessages：按宠物 + ts 精准删除，保留其它宠物、其它消息与无法解析的行', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-pet-msg-'));
+    try {
+      const file = join(dir, MESSAGE_HISTORY_FILE);
+      const rows = [
+        '{broken',
+        { ts: 100, petId: 'main', kind: 'glance-auto', text: '看屏幕1', shot: '2026-12-31_225530_auto.jpg' },
+        { ts: 200, petId: 'main', kind: 'whisper', text: '碎碎念' },
+        { ts: 100, petId: 'other', kind: 'glance-auto', text: '别的宠物同一毫秒', shot: '2026-12-31_225530_auto-2.jpg' },
+        { ts: 300, petId: 'main', kind: 'glance-manual', text: '看屏幕2', shot: '2026-12-31_225630_manual.jpg' },
+      ];
+      await writeFile(file, rows.map((row) => (typeof row === 'string' ? row : JSON.stringify(row))).join('\n') + '\n');
+
+      const removed = await deletePetMessages(dir, 'main', [100]);
+      assert.deepEqual(removed.map((m) => [m.ts, m.petId, m.shot]), [[100, 'main', '2026-12-31_225530_auto.jpg']]);
+      assert.match(await readFile(file, 'utf8'), /\{broken/, '看不懂的行原样保留');
+      assert.deepEqual(
+        (await readPetMessages(dir)).map((m) => [m.petId, m.ts]),
+        [['main', 200], ['other', 100], ['main', 300]],
+        '别的宠物同一 ts 不受影响',
+      );
+
+      // ts 缺省 = 清空这只宠物的全部；其它宠物保留
+      const all = await deletePetMessages(dir, 'main');
+      assert.deepEqual(all.map((m) => m.ts), [200, 300]);
+      assert.deepEqual((await readPetMessages(dir)).map((m) => [m.petId, m.ts]), [['other', 100]]);
+
+      // 没有命中：不动文件
+      const before = await readFile(file, 'utf8');
+      assert.deepEqual(await deletePetMessages(dir, 'main', [999]), []);
+      assert.equal(await readFile(file, 'utf8'), before);
+      // 文件不存在：当作没有消息
+      assert.deepEqual(await deletePetMessages(join(dir, 'nope'), 'main'), []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('deletePetMessages 与 recordMessage 串行：删除重写不会覆盖同时新追加的消息', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-pet-msg-'));
+    try {
+      await appendPetMessage(dir, { ts: 1, petId: 'main', kind: 'whisper', text: '旧1' });
+      await appendPetMessage(dir, { ts: 2, petId: 'main', kind: 'whisper', text: '旧2' });
+      const errors: unknown[] = [];
+      recordMessage(dir, { ts: 3, petId: 'main', kind: 'glance-auto', text: '删除期间的新消息' }, (e) => errors.push(e));
+      const removed = await deletePetMessages(dir, 'main', [1, 2]);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(removed.map((m) => m.ts).sort(), [1, 2]);
+      assert.deepEqual((await readPetMessages(dir)).map((m) => m.ts), [3], '新追加的消息不能丢');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

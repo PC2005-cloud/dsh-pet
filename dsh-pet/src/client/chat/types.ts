@@ -29,6 +29,8 @@ export interface PanelData {
   readonly orphans: OrphanHistory[];
   /** 正在等待确认的破坏性操作；null = 没有。 */
   readonly pending: ConfirmKind | null;
+  /** `pending === 'delete-event'` 时要删的那条冒泡消息（确认文案据此判断是否带截图）。 */
+  readonly pendingEvent: ChatEvent | null;
   /** 当前展示多少轮（默认 10）：更早的留在内存里，点「加载更早」再放出来。 */
   readonly visibleRounds: number;
   /** 正在放大的图片地址；undefined = 没有预览。 */
@@ -46,7 +48,7 @@ export interface PanelData {
 }
 
 /** 需要二次确认的破坏性操作：用面板内的确认条，不用浏览器原生 `confirm`。 */
-export type ConfirmKind = 'delete-selected' | 'clear-all' | 'clear-orphans';
+export type ConfirmKind = 'delete-selected' | 'clear-all' | 'clear-orphans' | 'delete-event';
 
 /** 输入框按键的最小形状：原生 KeyboardEvent 与 React 合成事件都能直接传。 */
 export interface DraftKeyEvent {
@@ -97,6 +99,8 @@ export interface ChatPanelState extends PanelData {
   readonly toggleSelecting: () => void;
   readonly deleteSelected: () => void;
   readonly clearAll: () => void;
+  /** 请求确认删除一条冒泡消息（看屏幕记录会连带删除对应截图）。 */
+  readonly askDeleteEvent: (event: ChatEvent) => void;
   /** 清掉已删宠物残留的历史（顶部提示条上的「清理」）。 */
   readonly clearOrphans: () => void;
   /** 请求确认某个破坏性操作（只弹出确认条，不执行）。 */

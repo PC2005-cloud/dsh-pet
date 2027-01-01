@@ -302,6 +302,8 @@ export function eventNode(rt: ChatPanelRuntime, state: ChatPanelState, event: Ch
   const { h, t } = rt;
   const kindKey = EVENT_KIND_KEYS[event.kind];
   const kindLabel = kindKey === undefined ? event.kind : t(kindKey);
+  // 看屏幕记录（自动/手动）可单条删除：宿主会同时删掉对应归档截图；其它冒泡消息没有截图，不提供此入口。
+  const glance = event.kind === 'glance-auto' || event.kind === 'glance-manual';
   return h('div', {
     key: 'event:' + String(event.ts) + ':' + event.kind,
     className: 'pet-chat-event',
@@ -325,6 +327,16 @@ export function eventNode(rt: ChatPanelRuntime, state: ChatPanelState, event: Ch
         children: [
           h('span', { className: 'pet-chat-event-kind', children: kindLabel }),
           formatStamp(event.ts, Date.now(), t),
+          glance && typeof state.askDeleteEvent === 'function'
+            ? h('button', {
+                type: 'button',
+                className: 'pet-chat-event-del',
+                title: t('eventDeleteTitle'),
+                'aria-label': t('eventDeleteTitle'),
+                onClick: () => state.askDeleteEvent(event),
+                children: t('eventDelete'),
+              })
+            : null,
         ],
       }),
     ],

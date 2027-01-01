@@ -9,6 +9,8 @@ import { encodeImageFile } from '../../shared/chat/encode.ts';
 import {
   clearHistory,
   clearOrphans as clearOrphansApi,
+  clearEvents,
+  deleteEvents,
   deleteRounds,
   fetchChatConfig,
   fetchOrphans,
@@ -33,6 +35,7 @@ export interface ActionPorts {
 export function createHistoryActions(ports: ActionPorts): {
   deleteSelected: () => void;
   clearAll: () => void;
+  deleteEvent: (ts: number) => void;
 } {
   /** 跑一次删除：失败只报错；成功后清勾选并以服务端为准重读。 */
   const apply = async (run: () => Promise<DeleteResult>): Promise<void> => {
@@ -55,10 +58,29 @@ export function createHistoryActions(ports: ActionPorts): {
       if (petId === '' || selected.length === 0) return;
       void apply(() => deleteRounds(petId, selected));
     },
+    /** 清空 = 聊天记忆 + 冒泡消息一起清（看屏幕归档截图由宿主随消息一起删）；部分失败也重读，界面以磁盘为准。 */
     clearAll: (): void => {
       const { petId } = ports.read();
       if (petId === '') return;
-      void apply(() => clearHistory(petId));
+      void (async () => {
+        let failure: unknown = null;
+        try {
+          const [chats, events] = await Promise.all([clearHistory(petId), clearEvents(petId)]);
+          if (!chats.ok) failure = new Error(chats.message);
+          else if (!events.ok) failure = new Error(events.message);
+        } catch (error) {
+          failure = error;
+        }
+        if (failure !== null) ports.fail(failure);
+        else ports.patch({ selected: [], error: '' });
+        await ports.reload(petId);
+      })();
+    },
+    /** 删除一条冒泡消息（看屏幕记录对应的截图由宿主一并删除）。 */
+    deleteEvent: (ts: number): void => {
+      const { petId } = ports.read();
+      if (petId === '') return;
+      void apply(() => deleteEvents(petId, [ts]));
     },
   };
 }
@@ -110,7 +132,11 @@ export function createSendActions(ports: ActionPorts): {
 export interface ShellDeps {
   readonly ports: ActionPorts;
   /** 记忆删除动作（确认后要分发到它们）。 */
-  readonly history: { deleteSelected: () => void; clearAll: () => void };
+  readonly history: {
+    deleteSelected: () => void;
+    clearAll: () => void;
+    deleteEvent: (ts: number) => void;
+  };
   /** 消息列表容器：展开更早的轮时要按高度差补偿滚动。 */
   readonly listRef: { current: HTMLDivElement | null };
   /** 每次「加载更早」放出的轮数。 */
@@ -147,10 +173,12 @@ export function createShellActions(deps: ShellDeps): {
   /** 确认条点「确定」后按待办类型分发；先清 pending，避免重复触发。 */
   const confirmAsk = (): void => {
     const kind = ports.read().pending;
-    ports.patch({ pending: null });
+    const pendingEvent = ports.read().pendingEvent;
+    ports.patch({ pending: null, pendingEvent: null });
     if (kind === 'delete-selected') history.deleteSelected();
     else if (kind === 'clear-all') history.clearAll();
     else if (kind === 'clear-orphans') clearOrphans();
+    else if (kind === 'delete-event' && pendingEvent !== null) history.deleteEvent(pendingEvent.ts);
   };
 
   /** 多放一批更早的轮；按高度差补偿滚动位置，视线不跳。 */
@@ -191,8 +219,8 @@ export function createShellActions(deps: ShellDeps): {
 
   return {
     clearOrphans,
-    ask: (kind: ConfirmKind) => ports.patch({ pending: kind }),
-    cancelAsk: () => ports.patch({ pending: null }),
+    ask: (kind: ConfirmKind) => ports.patch({ pending: kind, pendingEvent: null }),
+    cancelAsk: () => ports.patch({ pending: null, pendingEvent: null }),
     confirmAsk,
     refresh,
     showOlder,

@@ -40,6 +40,7 @@ const INITIAL: PanelData = {
   selecting: false,
   orphans: [],
   pending: null,
+  pendingEvent: null,
   visibleRounds: PAGE_ROUNDS,
   previewUrl: undefined,
   roundsByEntry: {},
@@ -138,12 +139,14 @@ export function createPetChatState(rt: ChatPanelRuntime): () => ChatPanelState {
           selected: [],
           selecting: false,
           pending: null,
+          pendingEvent: null,
           visibleRounds: PAGE_ROUNDS,
           error: '',
         });
         void reload(petId);
       },
       toggleSelecting: () => patch({ selecting: !data.selecting, selected: [] }),
+      askDeleteEvent: (event) => patch({ pending: 'delete-event', pendingEvent: event }),
       toggleRound: (ts: number) =>
         patch({
           selected: data.selected.includes(ts) ? data.selected.filter((one) => one !== ts) : [...data.selected, ts],

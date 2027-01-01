@@ -11,6 +11,7 @@ import {
   archiveExtOf,
   archiveGlanceShot,
   archiveStamp,
+  deleteGlanceArchivedFile,
   resolveGlanceArchivedFile,
 } from './glance-archive.ts';
 import { SCREEN_WATCH_DEFAULT_DIR, screenWatchSaveOf } from './screen-watch-config.ts';
@@ -144,6 +145,33 @@ describe('resolveGlanceArchivedFile', () => {
       // 关掉归档开关后旧图仍可回看（目录还按配置读）
       await writeFile(join(root, 'screen-watch.json'), JSON.stringify({ save: { enabled: false, dir: out } }));
       assert.equal((await resolveGlanceArchivedFile(root, name))?.file, join(out, name));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('deleteGlanceArchivedFile', () => {
+  test('只删合法归档名对应的那张图；不存在/非法名/路径穿越返回 false，绝不误删别的文件', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-pet-del-'));
+    const out = join(root, 'shots');
+    try {
+      await mkdir(out, { recursive: true });
+      const name = '2026-12-31_225530_auto.jpg';
+      await writeFile(join(out, name), JPEG);
+      await writeFile(join(out, 'secret.jpg'), JPEG);
+      await writeFile(join(out, 'keep.txt'), 'keep');
+      await writeFile(join(root, 'screen-watch.json'), JSON.stringify({ save: { enabled: true, dir: out } }));
+
+      assert.equal(await deleteGlanceArchivedFile(root, '../screen-watch.json'), false);
+      assert.equal(await deleteGlanceArchivedFile(root, 'secret.jpg'), false, '不是本功能命名的文件不能删');
+      assert.equal(await deleteGlanceArchivedFile(root, ''), false);
+      assert.deepEqual((await readdir(out)).sort(), ['2026-12-31_225530_auto.jpg', 'keep.txt', 'secret.jpg']);
+
+      assert.equal(await deleteGlanceArchivedFile(root, name), true);
+      assert.deepEqual((await readdir(out)).sort(), ['keep.txt', 'secret.jpg']);
+      assert.equal(await deleteGlanceArchivedFile(root, name), false, '已经删掉/不存在：false 而不是抛错');
+      assert.deepEqual(JSON.parse(await readFile(join(root, 'screen-watch.json'), 'utf8')).save.dir, out);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

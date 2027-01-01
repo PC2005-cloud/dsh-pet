@@ -10,7 +10,9 @@ import assert from 'node:assert/strict';
 
 import {
   attachmentUrl,
+  clearEvents,
   clearHistory,
+  deleteEvents,
   deleteRounds,
   EVENTS_LIMIT,
   fetchChatConfig,
@@ -220,6 +222,22 @@ describe('删除对话记忆 —— 请求形状与失败归一', () => {
   test('clearHistory 不带 ts（= 清空整只）', async () => {
     const { calls } = await withFetch({ ok: true, removed: 0 }, () => clearHistory('main'));
     assert.deepEqual(calls, [{ url: '/dsh-pet-7340/chat?pet=main', method: 'DELETE' }]);
+  });
+
+  test('deleteEvents 按 ts 删冒泡消息；空选择不发请求；宿主回执被收窄', async () => {
+    const one = await withFetch({ ok: true, removed: 1, removedShots: 1 }, () => deleteEvents('main', [1500]));
+    assert.deepEqual(one.calls, [{ url: '/dsh-pet-7340/history?pet=main&ts=1500', method: 'DELETE' }]);
+    assert.deepEqual(one.value, { ok: true, removed: 1 });
+    const none = await withFetch({ ok: true, removed: 0 }, () => deleteEvents('main', []));
+    assert.deepEqual(none.calls, [], '没有选中时不打扰宿主');
+  });
+
+  test('clearEvents 不带 ts（= 清空这只宠物的全部冒泡消息，宿主连带清理截图）', async () => {
+    const { calls, value } = await withFetch({ ok: true, removed: 5, removedShots: 2 }, () => clearEvents('main'));
+    assert.deepEqual(calls, [{ url: '/dsh-pet-7340/history?pet=main', method: 'DELETE' }]);
+    assert.deepEqual(value, { ok: true, removed: 5 });
+    const bad = await withFetch({ ok: false, message: '没有这只桌宠' }, () => deleteEvents('nobody', [1]));
+    assert.deepEqual(bad.value, { ok: false, message: '没有这只桌宠' });
   });
 
   test('空选择不发请求（没有可删的轮）', async () => {

@@ -3,7 +3,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -172,5 +172,119 @@ describe('GET /history', () => {
       ],
     );
     assert.equal(body.hasMore, false);
+  });
+});
+
+describe('DELETE /history', () => {
+  async function exists(path: string): Promise<boolean> {
+    try {
+      await stat(path);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function withDeleteHistory<T>(
+    stored: Record<string, unknown>[],
+    shots: string[],
+    fn: (deps: PetRouteDeps, dir: string, out: string) => Promise<T>,
+  ): Promise<T> {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-pet-hist-del-'));
+    const out = join(dir, 'shots');
+    try {
+      await mkdir(out, { recursive: true });
+      await writeFile(join(dir, 'screen-watch.json'), JSON.stringify({ save: { enabled: true, dir: out } }));
+      for (const name of shots) await writeFile(join(out, name), 'jpeg');
+      await writeFile(join(dir, MESSAGE_HISTORY_FILE), stored.map((m) => JSON.stringify(m)).join('\n') + '\n');
+      return await fn(makeDeps(dir), dir, out);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  test('按 ts 删除看屏幕记录并删对应截图；聊天记忆、其它消息与别的宠物不受影响', async () => {
+    await withDeleteHistory(
+      [
+        { ts: 100, petId: 'main', kind: 'glance-auto', text: '看屏幕1', shot: '2026-12-31_225530_auto.jpg' },
+        { ts: 200, petId: 'main', kind: 'whisper', text: '碎碎念' },
+        { ts: 300, petId: 'main', kind: 'glance-manual', text: '看屏幕2', shot: '2026-12-31_225630_manual.jpg' },
+        { ts: 150, petId: 'other', kind: 'glance-auto', text: '别的宠物', shot: '2026-12-31_225600_auto.jpg' },
+      ],
+      ['2026-12-31_225530_auto.jpg', '2026-12-31_225630_manual.jpg', '2026-12-31_225600_auto.jpg'],
+      async (deps, _dir, out) => {
+        const body = jsonBody(await handleHistoryRoutes(deps, get('pet=main&ts=100', 'DELETE')));
+        assert.deepEqual(body, { ok: true, removed: 1, removedShots: 1 });
+        assert.equal(await exists(join(out, '2026-12-31_225530_auto.jpg')), false, '删掉的记录对应截图应删除');
+        assert.equal(await exists(join(out, '2026-12-31_225630_manual.jpg')), true);
+        assert.equal(await exists(join(out, '2026-12-31_225600_auto.jpg')), true, '别的宠物截图不删');
+        const left = jsonBody(await handleHistoryRoutes(deps, get('pet=main&events=1')));
+        assert.deepEqual((left.messages as Record<string, unknown>[]).map((m) => m.ts), [200, 300]);
+        const all = jsonBody(await handleHistoryRoutes(deps, get('')));
+        assert.equal((all.messages as Record<string, unknown>[]).some((m) => m.kind === 'chat'), true, 'memory.json 不受影响');
+      },
+    );
+  });
+
+  test('同一张截图仍被其它记录引用时保留文件，最后一条删掉才删图', async () => {
+    await withDeleteHistory(
+      [
+        { ts: 100, petId: 'main', kind: 'glance-auto', text: '第一条', shot: '2026-12-31_225530_auto.jpg' },
+        { ts: 120, petId: 'main', kind: 'glance-auto', text: '引用同一张', shot: '2026-12-31_225530_auto.jpg' },
+      ],
+      ['2026-12-31_225530_auto.jpg'],
+      async (deps, _dir, out) => {
+        let body = jsonBody(await handleHistoryRoutes(deps, get('pet=main&ts=100', 'DELETE')));
+        assert.deepEqual(body, { ok: true, removed: 1, removedShots: 0 });
+        assert.equal(await exists(join(out, '2026-12-31_225530_auto.jpg')), true);
+        body = jsonBody(await handleHistoryRoutes(deps, get('pet=main&ts=120', 'DELETE')));
+        assert.deepEqual(body, { ok: true, removed: 1, removedShots: 1 });
+        assert.equal(await exists(join(out, '2026-12-31_225530_auto.jpg')), false);
+      },
+    );
+  });
+
+  test('ts 缺省 = 清空这只宠物的全部冒泡消息及其中看屏幕记录的截图；别的宠物保留', async () => {
+    await withDeleteHistory(
+      [
+        { ts: 100, petId: 'main', kind: 'glance-auto', text: '看屏幕', shot: '2026-12-31_225530_auto.jpg' },
+        { ts: 200, petId: 'main', kind: 'whisper', text: '碎碎念' },
+        { ts: 300, petId: 'main', kind: 'todo', text: '待办提醒' },
+        { ts: 150, petId: 'other', kind: 'glance-auto', text: '别的宠物', shot: '2026-12-31_225600_auto.jpg' },
+      ],
+      ['2026-12-31_225530_auto.jpg', '2026-12-31_225600_auto.jpg'],
+      async (deps, _dir, out) => {
+        const body = jsonBody(await handleHistoryRoutes(deps, get('pet=main', 'DELETE')));
+        assert.deepEqual(body, { ok: true, removed: 3, removedShots: 1 });
+        assert.equal(await exists(join(out, '2026-12-31_225530_auto.jpg')), false);
+        assert.equal(await exists(join(out, '2026-12-31_225600_auto.jpg')), true);
+        const left = jsonBody(await handleHistoryRoutes(deps, get('pet=main&events=1')));
+        assert.deepEqual(left.messages, []);
+        const allEvents = jsonBody(await handleHistoryRoutes(deps, get('events=1')));
+        assert.deepEqual(
+          (allEvents.messages as Record<string, unknown>[]).map((m) => [m.petId, m.ts]),
+          [['other', 150]],
+          '别的宠物的冒泡消息保留',
+        );
+      },
+    );
+  });
+
+  test('坏 ts → 400 且不删任何东西；文件名不合规的 shot 不会碰截图目录外的文件', async () => {
+    await withDeleteHistory(
+      [{ ts: 100, petId: 'main', kind: 'glance-auto', text: '伪造路径', shot: '../screen-watch.json' }],
+      [],
+      async (deps, dir) => {
+        const raw = await readFile(join(dir, MESSAGE_HISTORY_FILE), 'utf8');
+        for (const query of ['pet=main&ts=abc', 'pet=main&ts=', 'pet=main&ts=-1', 'pet=main&ts=1.5']) {
+          const bad = jsonBody(await handleHistoryRoutes(deps, get(query, 'DELETE')));
+          assert.equal(bad.reason, 'bad-request', query);
+        }
+        assert.equal(await readFile(join(dir, MESSAGE_HISTORY_FILE), 'utf8'), raw, '坏参数不删消息');
+        const ok = jsonBody(await handleHistoryRoutes(deps, get('pet=main&ts=100', 'DELETE')));
+        assert.deepEqual(ok, { ok: true, removed: 1, removedShots: 0 });
+        assert.deepEqual(JSON.parse(await readFile(join(dir, 'screen-watch.json'), 'utf8')).save.dir, join(dir, 'shots'));
+      },
+    );
   });
 });

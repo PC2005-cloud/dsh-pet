@@ -158,6 +158,26 @@ export async function resolveGlanceArchivedFile(
 }
 
 /**
+ * 删除一张看屏幕归档截图（删除看屏幕记录 / 清空历史时调用）。
+ *
+ * 与回看走同一套校验：只认本功能写出的归档文件名、只碰 `save.dir` 里的那个普通文件，
+ * 绝不按任意路径删除。文件本来就不在（或已被手动删掉）返回 false，不算失败。
+ *
+ * @returns 真的删掉了文件为 true；名字非法、不存在或不是普通文件为 false。
+ */
+export async function deleteGlanceArchivedFile(userRoot: string, name: string): Promise<boolean> {
+  const found = await resolveGlanceArchivedFile(userRoot, name);
+  if (found === undefined) return false;
+  try {
+    await unlink(found.file);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw e;
+  }
+}
+
+/**
  * 删掉本次 glance 在 DSH 附件库落下的图片对象。模型已读完、引用也不存进会话/聊天记忆，
  * 该对象不会再有合法读者；删除失败不抛（不影响看屏幕结果）。
  *

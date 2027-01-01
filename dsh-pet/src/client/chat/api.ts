@@ -352,6 +352,40 @@ export async function clearHistory(petId: string): Promise<DeleteResult> {
   return deleteChat(petId, []);
 }
 
+/** 删除某只宠物的冒泡消息（`ts` 为空 = 这只宠物的全部冒泡消息）。 */
+async function deleteHistoryEvents(petId: string, ts: readonly number[]): Promise<DeleteResult> {
+  const query = ts.map((value) => '&ts=' + encodeURIComponent(String(value))).join('');
+  const res = await fetch(ROUTE_PATH + '/history?pet=' + encodeURIComponent(petId) + query, { method: 'DELETE' });
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body?.ok === true) return { ok: true, removed: Number(body.removed ?? 0) };
+  const reason = typeof body?.message === 'string' ? body.message : 'HTTP ' + res.status;
+  return { ok: false, message: reason };
+}
+
+/**
+ * 删除若干条冒泡消息（按 `ts`）；看屏幕记录对应的归档截图由宿主一并清理。
+ *
+ * @param petId - 宠物 id。
+ * @param ts - 要删除的消息时间戳；空数组表示没有选中，不发请求。
+ * @returns 实际删除的条数，或失败文案。
+ * @throws 网络中断时。
+ */
+export async function deleteEvents(petId: string, ts: readonly number[]): Promise<DeleteResult> {
+  if (ts.length === 0) return { ok: true, removed: 0 };
+  return deleteHistoryEvents(petId, ts);
+}
+
+/**
+ * 清空某只宠物的全部冒泡消息；其中看屏幕记录对应的归档截图一并删除。
+ *
+ * @param petId - 宠物 id。
+ * @returns 实际删除的条数，或失败文案。
+ * @throws 网络中断时。
+ */
+export async function clearEvents(petId: string): Promise<DeleteResult> {
+  return deleteHistoryEvents(petId, []);
+}
+
 /** 已删宠物残留的一段历史（只给条数与最后时间，不含正文）。 */
 export interface OrphanHistory {
   readonly entry: string;

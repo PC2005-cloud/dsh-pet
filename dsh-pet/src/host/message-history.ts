@@ -6,7 +6,7 @@
  * 追加失败只让调用方的 Promise reject（由调用方 catch 记日志），绝不能反过来影响她说话。
  * @module dsh-pet/src/host/message-history
  */
-import { appendFile, readFile } from 'node:fs/promises';
+import { appendFile, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** 消息日志文件名（位于插件数据根，即 `~/.dsh/dsh-pet/`）。 */
@@ -62,9 +62,25 @@ export function isStoredPetMessage(value: unknown): value is StoredPetMessage {
   return true;
 }
 
+/**
+ * 所有写操作（追加 / 删除重写）共用一条串行队列：recordMessage 是即发即忘的追加，
+ * 删除却是读-改-写；不排队的话「读完之后、写回之前」新追加的那条会被旧快照覆盖掉。
+ */
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+function enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(task, task);
+  writeQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 /** 追加一条消息到 messages.jsonl；调用方负责 catch（不让写历史影响说话）。 */
 export async function appendPetMessage(userRoot: string, message: StoredPetMessage): Promise<void> {
-  await appendFile(join(userRoot, MESSAGE_HISTORY_FILE), JSON.stringify(message) + '\n', 'utf8');
+  const file = join(userRoot, MESSAGE_HISTORY_FILE);
+  await enqueueWrite(() => appendFile(file, JSON.stringify(message) + '\n', 'utf8'));
 }
 
 /**
@@ -93,6 +109,56 @@ export async function readPetMessages(userRoot: string): Promise<StoredPetMessag
     }
   }
   return out;
+}
+
+/**
+ * 删除某只宠物的冒泡消息：`ts` 缺省 = 删这只宠物的全部；给了 ts = 只删命中的那些条。
+ *
+ * 与追加共用同一条串行队列；先写临时文件再原子替换，避免半截 JSONL。
+ * 空行丢弃，解析失败或形状不认识的行原样保留（不替用户销毁看不懂的数据）。
+ * 没有命中时不动文件。
+ *
+ * @returns 真正被删掉的那些消息（调用方据此清理看屏幕归档截图）。
+ */
+export async function deletePetMessages(
+  userRoot: string,
+  petId: string,
+  ts?: readonly number[],
+): Promise<StoredPetMessage[]> {
+  const file = join(userRoot, MESSAGE_HISTORY_FILE);
+  const wanted = ts === undefined ? null : new Set(ts);
+  return enqueueWrite(async () => {
+    let raw: string;
+    try {
+      raw = await readFile(file, 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw e;
+    }
+    const kept: string[] = [];
+    const removed: StoredPetMessage[] = [];
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed === '') continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        kept.push(trimmed);
+        continue;
+      }
+      if (isStoredPetMessage(parsed) && parsed.petId === petId && (wanted === null || wanted.has(parsed.ts))) {
+        removed.push(parsed);
+        continue;
+      }
+      kept.push(trimmed);
+    }
+    if (removed.length === 0) return removed;
+    const tmp = file + '.tmp-' + process.pid + '-' + Date.now();
+    await writeFile(tmp, kept.length > 0 ? kept.join('\n') + '\n' : '', 'utf8');
+    await rename(tmp, file);
+    return removed;
+  });
 }
 
 /**

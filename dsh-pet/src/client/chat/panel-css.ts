@@ -610,4 +610,19 @@ export const PANEL_CSS = `
   line-height: 1.5;
   white-space: nowrap;
 }
+
+/* 看屏幕记录尾部的小「删除」：低调的链接式按钮，悬停才变警示色 */
+.pet-chat-event-del {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--dsw-alias-label-caption);
+  cursor: pointer;
+}
+
+.pet-chat-event-del:hover {
+  color: var(--dsw-alias-state-error-primary);
+  text-decoration: underline;
+}
 `;

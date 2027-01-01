@@ -121,8 +121,8 @@ export function toolsNode(h: ChatPanelRuntime['h'], t: ChatPanelRuntime['t'], st
   });
 }
 
-/** 待确认操作的文案键：每条都说清「删什么、不可恢复」。 */
-const CONFIRM_TEXT: Record<ConfirmKind, Key> = {
+/** 待确认操作的文案键：每条都说清「删什么、不可恢复」。单条看屏幕记录的文案在 confirmNode 里按有无截图选。 */
+const CONFIRM_TEXT: Record<Exclude<ConfirmKind, 'delete-event'>, Key> = {
   'delete-selected': 'confirmDeleteSelected',
   'clear-all': 'confirmClearAll',
   'clear-orphans': 'confirmClearOrphans',
@@ -136,13 +136,19 @@ const CONFIRM_TEXT: Record<ConfirmKind, Key> = {
 export function confirmNode(rt: ChatPanelRuntime, state: ChatPanelState): unknown {
   if (state.pending === null) return null;
   const { h, ui, t } = rt;
-  const count =
-    state.pending === 'delete-selected'
-      ? t('confirmCountRounds', { n: state.selected.length })
-      : state.pending === 'clear-orphans'
-        ? t('confirmCountOrphans', { n: state.orphans.length })
-        : '';
-  const description = t(CONFIRM_TEXT[state.pending]) + count + t('confirmIrreversible');
+  let description: string;
+  if (state.pending === 'delete-event') {
+    const withShot = state.pendingEvent?.shot !== undefined;
+    description = t(withShot ? 'confirmDeleteGlanceShot' : 'confirmDeleteGlance') + t('confirmIrreversible');
+  } else {
+    const count =
+      state.pending === 'delete-selected'
+        ? t('confirmCountRounds', { n: state.selected.length })
+        : state.pending === 'clear-orphans'
+          ? t('confirmCountOrphans', { n: state.orphans.length })
+          : '';
+    description = t(CONFIRM_TEXT[state.pending]) + count + t('confirmIrreversible');
+  }
   // 平台原语缺失（旧宿主）时退化为内联确认条，功能不丢、样式差一点
   if (ui === undefined) {
     return h('div', {

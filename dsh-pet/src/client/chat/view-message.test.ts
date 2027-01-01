@@ -105,6 +105,29 @@ describe('eventNode', () => {
     assert.match(stamp, /^\d{2}:\d{2}:\d{2}$/);
   });
 
+  test('看屏幕记录带「删除」按钮，点击请求确认；碎碎念不渲染删除按钮', () => {
+    const asked: unknown[] = [];
+    const stateWithDelete = {
+      ...state,
+      askDeleteEvent: (event: unknown) => asked.push(event),
+    } as unknown as ChatPanelState;
+    const event = { ts: 123, kind: 'glance-manual', text: '看屏幕', shot: '2027-01-01_090131_manual.jpg' };
+    const node = eventNode(rt, stateWithDelete, event) as unknown as Node;
+    const meta = (node.props.children as unknown[])[1] as Node;
+    const children = meta.props.children as unknown[];
+    const del = children[2] as Node;
+    assert.equal(del.tag, 'button');
+    assert.equal(del.props.className, 'pet-chat-event-del');
+    assert.equal(del.props.children, '删除');
+    assert.match(String(del.props.title), /看屏幕/);
+    (del.props.onClick as () => void)();
+    assert.deepEqual(asked, [event]);
+
+    const whisper = eventNode(rt, stateWithDelete, { ts: 124, kind: 'whisper', text: '碎碎念' }) as unknown as Node;
+    const whisperMeta = (whisper.props.children as unknown[])[1] as Node;
+    assert.equal((whisperMeta.props.children as unknown[])[2], null);
+  });
+
   test('配图走表情包地址；手动看屏幕 / 投喂 / 待办各有标签', () => {
     const node = eventNode(
       rt,
