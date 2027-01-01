@@ -64,7 +64,7 @@ describe('GET /history', () => {
   test('合并聊天回复（带 context/配图/动作）与气泡消息，按时间升序；只收 assistant 回复', async () => {
     const body = await withHistory(
       [
-        { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕', shot: '2026-12-31_231049_manual.jpg' },
+        { ts: 1500, petId: 'main', kind: 'glance-auto', text: '在看屏幕', shot: '2026-12-31_231049_auto.jpg' },
         { ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿', image: '就一碗' },
         { ts: 1800, petId: 'other', kind: 'whisper', text: '别的宠物' },
       ],
@@ -75,14 +75,14 @@ describe('GET /history', () => {
     assert.equal(body.hasMore, false);
     assert.deepEqual(messages.map((m) => [m.ts, m.kind, m.text]), [
       [1000, 'chat', '在吃米饭呀'],
-      [1500, 'glance-manual', '在看屏幕'],
+      [1500, 'glance-auto', '在看屏幕'],
       [2000, 'chat', '看起来是网络超时'],
       [2500, 'whisper', '有点饿'],
     ]);
     assert.equal(messages[0]?.context, '你在干嘛');
     assert.equal(messages[0]?.image, '就一碗');
     assert.equal(messages[0]?.action, '端碗');
-    assert.equal(messages[1]?.shot, '2026-12-31_231049_manual.jpg', '看屏幕截图归档名随历史原样返回');
+    assert.equal(messages[1]?.shot, '2026-12-31_231049_auto.jpg', '看屏幕截图归档名随历史原样返回');
     assert.equal(messages[2]?.context, '帮我看看这个报错');
     assert.equal(messages[3]?.image, '就一碗');
     assert.equal(messages.some((m) => m.text === '你在干嘛'), false, 'user 消息不单列');
@@ -113,7 +113,7 @@ describe('GET /history', () => {
 
   test('limit 取最新一段且 hasMore=true；before 取更早一段', async () => {
     const stored = [
-      { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕' },
+      { ts: 1500, petId: 'main', kind: 'glance-auto', text: '在看屏幕' },
       { ts: 2500, petId: 'main', kind: 'whisper', text: '有点饿' },
     ];
     await withHistory(stored, async (deps) => {
@@ -150,7 +150,7 @@ describe('GET /history', () => {
   test('events=1：只返回气泡消息（碎碎念/看屏幕/投喂/待办），不含聊天回复与梦话', async () => {
     const body = await withHistory(
       [
-        { ts: 1500, petId: 'main', kind: 'glance-manual', text: '在看屏幕' },
+        { ts: 1500, petId: 'main', kind: 'glance-auto', text: '在看屏幕' },
         { ts: 1600, petId: 'main', kind: 'sleep-talk', text: '梦话刷屏' },
         { ts: 1700, petId: 'main', kind: 'whisper', text: '碎碎念' },
         { ts: 1800, petId: 'main', kind: 'broadcast', text: '投喂' },
@@ -164,7 +164,7 @@ describe('GET /history', () => {
     assert.deepEqual(
       (body.messages as Record<string, unknown>[]).map((m) => [m.kind, m.text]),
       [
-        ['glance-manual', '在看屏幕'],
+        ['glance-auto', '在看屏幕'],
         ['whisper', '碎碎念'],
         ['broadcast', '投喂'],
         ['todo', '待办提醒'],

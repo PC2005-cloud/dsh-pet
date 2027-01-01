@@ -37,6 +37,7 @@ const MAX_LIMIT = 300;
 const EVENT_KINDS: ReadonlySet<string> = new Set<string>([
   'whisper',
   'whisper-manual',
+  'glance-auto',
   'glance-manual',
   'broadcast',
   'todo',

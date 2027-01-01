@@ -65,6 +65,7 @@ const { buildDeskGeometry } = require('./desktop-geometry.js');
 const { runSmokeCheck } = require('./main/smoke.js');
 const { createDpi } = require('./main/dpi.js');
 const { createBridge } = require('./main/bridge.js');
+const { startScreenWatch } = require('./main/screen-watch.js');
 const { createTray } = require('./main/tray.js');
 const { createWindows } = require('./main/windows.js');
 const { registerIpc } = require('./main/ipc.js');
@@ -340,6 +341,9 @@ app.whenReady().then(() => {
 
   linuxPointer?.start();
   petWindows.create();
+  // 自动「看屏幕」：定时截宠物所在屏 → 宿主 /glance?trigger=auto。配置在 ~/.dsh/dsh-pet/screen-watch.json，
+// 默认 10–20 分钟随机、锁屏/离开/睡着/画面没变跳过。主人手动「看屏幕」走渲染端菜单，不经过这里。
+  startScreenWatch({ hostRequest: bridge.hostRequest, petRoute: PET_ROUTE, petWindows });
 
   // 合盖/唤醒是任务栏按钮重建最集中的时刻：resume / unlock-screen 后把每只宠物重新摘一次。
   // powerMonitor 只能在 ready 之后使用，所以挂在这里而不是模块顶层。

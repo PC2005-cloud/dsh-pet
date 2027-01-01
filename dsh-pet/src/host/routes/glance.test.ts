@@ -1,6 +1,8 @@
 /**
- * `POST /glance` 契约测试：图片准入、睡觉拒绝、并发去重、归档与回看；
- * 看屏幕只有手动触发。
+ * `POST /glance` 契约测试：图片准入、manual/auto 的睡觉规则、[SKIP] 透传与并发去重。
+ *
+ * 直接测导出的路由处理函数，不走 apply()；最小依赖桩同时钉住顺序不变量：
+ * 睡着时自动与手动都不看屏幕——不落图、不生成、不叫醒。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { GlanceGenerateResult } from '../glance.ts';
+import type { GlanceGenerateResult, GlanceTrigger } from '../glance.ts';
 import type { PetImageRef, PetImageSink } from '../image-attachment.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import { handleGlanceRoutes } from './glance.ts';
@@ -22,14 +24,19 @@ interface HarnessOptions {
   readonly sleeping?: boolean;
   readonly petId?: string;
   readonly result?: GlanceGenerateResult;
-  readonly publish?: (petId: string, image: PetImageRef, shot?: string) => Promise<GlanceGenerateResult>;
+  readonly publish?: (
+    petId: string,
+    image: PetImageRef,
+    trigger: GlanceTrigger,
+    shot?: string,
+  ) => Promise<GlanceGenerateResult>;
   readonly userRoot?: string;
   readonly attachments?: PetImageSink;
 }
 
 interface Harness {
   readonly deps: PetRouteDeps;
-  readonly calls: { petId: string; image: PetImageRef; shot?: string }[];
+  readonly calls: { petId: string; image: PetImageRef; trigger: GlanceTrigger; shot?: string }[];
   readonly wakes: string[];
   readonly sleeping: () => boolean;
 }
@@ -60,9 +67,9 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     },
     optionalService: (name: string) =>
       name === 'attachments' ? (options.attachments ?? options.sink) : undefined,
-    publishGlance: async (id: string, image: PetImageRef, shot?: string) => {
-      calls.push({ petId: id, image, ...(shot === undefined ? {} : { shot }) });
-      if (options.publish) return options.publish(id, image, shot);
+    publishGlance: async (id: string, image: PetImageRef, trigger: GlanceTrigger, shot?: string) => {
+      calls.push({ petId: id, image, trigger, ...(shot === undefined ? {} : { shot }) });
+      if (options.publish) return options.publish(id, image, trigger, shot);
       return options.result ?? { ok: true as const, text: '在忙呢？' };
     },
   } as unknown as PetRouteDeps;
@@ -121,23 +128,48 @@ function jsonBody(result: Awaited<ReturnType<typeof handleGlanceRoutes>>): Recor
 }
 
 describe('POST /glance', () => {
-  test('图片落盘 → publishGlance 收到引用 → 返回文本', async () => {
+  test('manual：图片落盘 → publishGlance 收到引用与 manual → 返回文本', async () => {
     const { sink, saved } = makeSink();
     const h = makeHarness({ sink });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.deepEqual(body, { ok: true, text: '在忙呢？' });
     assert.equal(saved.length, 1);
     assert.equal(saved[0]?.mediaType, 'image/png');
     assert.deepEqual([...saved[0]!.data], [...PNG_BYTES]);
-    assert.deepEqual(h.calls.map((c) => c.petId), ['main']);
+    assert.deepEqual(h.calls.map((c) => [c.petId, c.trigger]), [['main', 'manual']]);
     assert.equal(h.calls[0]?.image.attachmentId, 'sha256:' + 'b'.repeat(64));
     assert.deepEqual(h.wakes, []);
   });
 
-  test('桌宠在睡：拒绝 sleeping，不落图、不生成、不叫醒', async () => {
+  test('trigger 缺省按 manual 处理（主人显式入口不能因为漏参被迫保持安静）', async () => {
+    const h = makeHarness({ sink: makeSink().sink });
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    assert.equal(body.ok, true);
+    assert.equal(h.calls[0]?.trigger, 'manual');
+  });
+
+  test('auto：模型 SKIP → 响应 {ok:true,skipped:true}，不伪造文本', async () => {
+    const h = makeHarness({ sink: makeSink().sink, result: { ok: true, skipped: true } });
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=auto', SHOT)));
+    assert.deepEqual(body, { ok: true, skipped: true });
+    assert.equal(h.calls[0]?.trigger, 'auto');
+  });
+
+  test('auto 且桌宠在睡：直接 sleeping，不落图、不生成、不叫醒', async () => {
     const { sink, saved } = makeSink();
     const h = makeHarness({ sink, sleeping: true });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=auto', SHOT)));
+    assert.equal(body.ok, false);
+    assert.equal(body.reason, 'sleeping');
+    assert.equal(h.calls.length, 0);
+    assert.equal(saved.length, 0);
+    assert.deepEqual(h.wakes, []);
+  });
+
+  test('manual 且桌宠在睡：同样拒绝 sleeping，不落图、不生成、不叫醒', async () => {
+    const { sink, saved } = makeSink();
+    const h = makeHarness({ sink, sleeping: true });
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.equal(body.ok, false);
     assert.equal(body.reason, 'sleeping');
     assert.equal(h.calls.length, 0);
@@ -146,9 +178,12 @@ describe('POST /glance', () => {
     assert.equal(h.sleeping(), true);
   });
 
-  test('缺 attachment / 错误方法 → 直接拒绝', async () => {
+  test('trigger 非法 / 缺 attachment / 错误方法 → 直接拒绝', async () => {
     const h = makeHarness({ sink: makeSink().sink });
-    const noShot = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', {})));
+    const badTrigger = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=cheat', SHOT)));
+    assert.equal(badTrigger.reason, 'bad-request');
+
+    const noShot = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', {})));
     assert.equal(noShot.reason, 'bad-request');
 
     const wrongMethod = await handleGlanceRoutes(h.deps, {
@@ -163,7 +198,7 @@ describe('POST /glance', () => {
 
   test('没有附件服务 → bad-request，不调用 publishGlance', async () => {
     const h = makeHarness({ sink: undefined });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.equal(body.reason, 'bad-request');
     assert.match(String(body.message), /不支持图片/);
     assert.equal(h.calls.length, 0);
@@ -174,7 +209,7 @@ describe('POST /glance', () => {
       sink: makeSink().sink,
       result: { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' },
     });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.deepEqual(body, { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' });
   });
 
@@ -188,10 +223,12 @@ describe('POST /glance', () => {
       petId: 'concurrent-pet',
       publish: () => gate,
     });
-    const first = handleGlanceRoutes(h.deps, postGlance('pet=concurrent-pet&surface=desktop', SHOT));
+    const first = handleGlanceRoutes(h.deps, postGlance('pet=concurrent-pet&surface=desktop&trigger=manual', SHOT));
     // 让第一条请求先走到 publishGlance（图片准入是异步的）。
     await new Promise((resolve) => setTimeout(resolve, 10));
-    const second = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=concurrent-pet&surface=desktop', SHOT)));
+    const second = jsonBody(
+      await handleGlanceRoutes(h.deps, postGlance('pet=concurrent-pet&surface=desktop&trigger=manual', SHOT)),
+    );
     assert.equal(second.ok, false);
     assert.equal(second.reason, 'glance-busy');
     release({ ok: true, text: '看清了' });
@@ -206,7 +243,7 @@ describe('POST /glance', () => {
     writeFileSync(objectPath, 'stored-image-bytes');
     const { sink } = makeSinkWith({ imageHostPath: () => objectPath });
     const h = makeHarness({ sink });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.equal(body.ok, true);
     assert.equal(existsSync(objectPath), false, 'DSH 附件库里的临时对象应被删掉');
   });
@@ -219,7 +256,7 @@ describe('POST /glance', () => {
       JSON.stringify({ save: { enabled: true, dir: shotsDir } }),
     );
     const h = makeHarness({ sink: makeSink().sink, userRoot });
-    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop', SHOT)));
+    const body = jsonBody(await handleGlanceRoutes(h.deps, postGlance('pet=main&surface=desktop&trigger=manual', SHOT)));
     assert.equal(body.ok, true);
     const files = readdirSync(shotsDir).filter((name) => name.includes('_manual.'));
     assert.equal(files.length, 1);
@@ -239,9 +276,9 @@ describe('POST /glance', () => {
     const bad = await handleGlanceRoutes(h.deps, getShot('../screen-watch.json'));
     assert.equal(bad?.kind, 'text');
     assert.equal((bad as { status?: number }).status, 404);
-    const missing = await handleGlanceRoutes(h.deps, getShot('2026-12-31_000000_manual.jpg'));
+    const missing = await handleGlanceRoutes(h.deps, getShot('2026-12-31_000000_auto.jpg'));
     assert.equal((missing as { status?: number }).status, 404);
-    const wrongMethod = await handleGlanceRoutes(h.deps, getShot('2026-12-31_000000_manual.jpg', 'POST'));
+    const wrongMethod = await handleGlanceRoutes(h.deps, getShot('2026-12-31_000000_auto.jpg', 'POST'));
     assert.equal(wrongMethod?.kind, 'json');
     assert.equal((wrongMethod as { status?: number }).status, 405);
   });

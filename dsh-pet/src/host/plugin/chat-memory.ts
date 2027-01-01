@@ -26,8 +26,11 @@ import { generateWhisper, SLEEP_TALK_INSTRUCTION, type WhisperTrigger } from '..
 import { recordMessage, type StoredPetMessage } from '../message-history.ts';
 import {
   GLANCE_ANIMATION,
+  GLANCE_AUTO_INSTRUCTION,
   GLANCE_MANUAL_INSTRUCTION,
+  isSkipSignal,
   type GlanceGenerateResult,
+  type GlanceTrigger,
 } from '../glance.ts';
 import { animationNames } from '../anim.ts';
 import { createMemoryOrphans } from './memory-orphans.ts';
@@ -348,14 +351,16 @@ export function createChatMemory(deps: ChatMemoryInput) {
   };
 
   /**
-   * 看屏幕：主人主动发起，把一帧已落盘的截图交给模型，让它按人设说一句。
+   * 看屏幕：把一帧已落盘的截图交给模型，让它按人设说一句。
    *
    * 只用内置生成（`generateWhisper` 的图片支路）：第三方 whisper provider 的接口不收图片。
+   * auto = 定时偷瞄，模型回 [SKIP] 时静默不写气泡；manual = 主人点「看屏幕」，必说一句。
    * 不写对话记忆、不配表情包、不念语音——与碎碎念共用 pets.<id>.say 气泡链路。
    */
   const publishGlance = async (
     petId: string,
     image: PetImageRef,
+    trigger: GlanceTrigger,
     shot?: string,
   ): Promise<GlanceGenerateResult> => {
     const cfg = readAllConfig(configPaths);
@@ -373,25 +378,29 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const result = await generateWhisper(ctx, {
       system,
       preferred: configuredModel(found.conf, 'whisperModel'),
-      instruction: GLANCE_MANUAL_INSTRUCTION,
+      instruction: trigger === 'manual' ? GLANCE_MANUAL_INSTRUCTION : GLANCE_AUTO_INSTRUCTION,
       image,
     });
     if (!result.ok) {
       log.warn(
-        `[dsh-pet] 看屏幕生成失败 pet=${petId} reason=${result.reason}` +
+        `[dsh-pet] 看屏幕生成失败 pet=${petId} trigger=${trigger} reason=${result.reason}` +
           (result.message ? ' ' + result.message : ''),
       );
       return result;
+    }
+    if (trigger === 'auto' && isSkipSignal(result.text)) {
+      log.info(`[dsh-pet] 看屏幕跳过 pet=${petId}（模型回 SKIP）`);
+      return { ok: true, skipped: true };
     }
     // 气泡不联动碎碎念动画（anim:false）：否则 say 叶子会把刚播的「东张西望」顶掉。
     state.writePet(petId, 'say', { text: result.text, anim: false });
     rememberSaid({
       petId,
-      kind: 'glance-manual',
+      kind: trigger === 'manual' ? 'glance-manual' : 'glance-auto',
       text: result.text,
       ...(shot ? { shot } : {}),
     });
-    log.info(`[dsh-pet] 看屏幕成功 pet=${petId}，${result.text.length} 字`);
+    log.info(`[dsh-pet] 看屏幕成功 pet=${petId} trigger=${trigger}，${result.text.length} 字`);
     return { ok: true, text: result.text };
   };
 

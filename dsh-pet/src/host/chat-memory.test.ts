@@ -819,14 +819,14 @@ describe('createChatMemory —— 并发', () => {
   });
 });
 
-describe('createChatMemory —— 手动看屏幕时播放「东张西望」', () => {
+describe('createChatMemory —— 看屏幕时播放「东张西望」', () => {
   test('手动看屏幕：生成前先写 anim 叶子，气泡带 anim:false，并记入冒泡历史', async () => {
     const ws = tempWorkspace();
     const records: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
     try {
       mkdirSync(ws.userRoot, { recursive: true });
       const memory = createMemory('在研究代码呀', ws, undefined, { records });
-      const r = await memory.publishGlance('main', IMAGE, '2026-12-31_234752_manual.jpg');
+      const r = await memory.publishGlance('main', IMAGE, 'manual', '2026-12-31_234752_manual.jpg');
       assert.deepEqual(r, { ok: true, text: '在研究代码呀' });
       assert.deepEqual(
         records.map((one) => one.leaf),
@@ -859,6 +859,26 @@ describe('createChatMemory —— 手动看屏幕时播放「东张西望」', (
     }
   });
 
+  test('自动看屏幕被模型跳过：东张西望照演，但不写气泡、不记历史', async () => {
+    const ws = tempWorkspace();
+    const records: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
+    try {
+      mkdirSync(ws.userRoot, { recursive: true });
+      const memory = createMemory('[SKIP]', ws, undefined, { records });
+      const r = await memory.publishGlance('main', IMAGE, 'auto');
+      assert.deepEqual(r, { ok: true, skipped: true });
+      assert.deepEqual(
+        records.map((one) => one.leaf),
+        ['anim'],
+        '看过了就演了，沉默不等于没看屏幕',
+      );
+      assert.equal(records[0]?.data.name, '东张西望');
+      assert.throws(() => readFileSync(join(ws.userRoot, 'messages.jsonl'), 'utf8'));
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
   test('动画池里没有「东张西望」：跳过动作，气泡照常写', async () => {
     const ws = tempWorkspace({
       animations: {
@@ -874,7 +894,7 @@ describe('createChatMemory —— 手动看屏幕时播放「东张西望」', (
     const records: Array<{ petId: string; leaf: string; data: Record<string, unknown> }> = [];
     try {
       const memory = createMemory('好呀', ws, undefined, { records });
-      const r = await memory.publishGlance('main', IMAGE);
+      const r = await memory.publishGlance('main', IMAGE, 'manual');
       assert.deepEqual(r, { ok: true, text: '好呀' });
       assert.deepEqual(records.map((one) => one.leaf), ['say']);
       assert.equal(records[0]?.data.anim, false);

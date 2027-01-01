@@ -18,12 +18,12 @@ import {
 
 describe('message-history', () => {
   test('isStoredPetMessage 校验必备字段与合法 kind', () => {
-    const ok: StoredPetMessage = { ts: 1, petId: 'main', kind: 'glance-manual', text: '在看什么' };
+    const ok: StoredPetMessage = { ts: 1, petId: 'main', kind: 'glance-auto', text: '在看什么' };
     assert.equal(isStoredPetMessage(ok), true);
     assert.equal(isStoredPetMessage({ ...ok, kind: 'chat' }), false, 'chat 不属于落盘 kind（来自 memory.json）');
     assert.equal(isStoredPetMessage({ ...ok, kind: 'whisper', image: '可爱' }), true);
     assert.equal(
-      isStoredPetMessage({ ...ok, kind: 'glance-manual', shot: '2026-12-31_231049_manual.jpg' }),
+      isStoredPetMessage({ ...ok, kind: 'glance-auto', shot: '2026-12-31_231049_auto.jpg' }),
       true,
       '看屏幕回复可带归档截图文件名',
     );

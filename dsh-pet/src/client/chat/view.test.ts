@@ -90,7 +90,7 @@ describe('listNode —— 聊天轮与冒泡消息合并', () => {
       rounds: [roundOf(100, '早'), roundOf(300, '晚')],
       events: [
         { ts: 50, kind: 'whisper', text: '碎碎念最早' },
-        { ts: 200, kind: 'glance-manual', text: '看了屏幕' },
+        { ts: 200, kind: 'glance-auto', text: '看了屏幕' },
         { ts: 400, kind: 'todo', text: '提醒' },
       ],
       memoryRounds: 1,
@@ -99,7 +99,7 @@ describe('listNode —— 聊天轮与冒泡消息合并', () => {
     assert.deepEqual(listKeys(state), [
       'event:50:whisper',
       '100',
-      'event:200:glance-manual',
+      'event:200:glance-auto',
       'memory-line',
       '300',
       'event:400:todo',
@@ -120,7 +120,7 @@ describe('listNode —— 聊天轮与冒泡消息合并', () => {
 
   test('只有冒泡消息没有聊天时也正常显示，不落空态', () => {
     const state = stateOf({
-      events: [{ ts: 10, kind: 'glance-manual', text: '只剩冒泡' }],
+      events: [{ ts: 10, kind: 'glance-auto', text: '只剩冒泡' }],
     });
     const root = buildPanel({ h, t, useState: (() => {}) as never, useEffect: () => {}, useRef: (() => {}) as never }, state) as unknown as Node;
     const list = (root.props.children as unknown[]).find(
@@ -131,7 +131,7 @@ describe('listNode —— 聊天轮与冒泡消息合并', () => {
       (one) => one !== null && typeof one === 'object' && (one as Node).props.className === 'pet-chat-hint',
     );
     assert.equal(hasHint, false);
-    assert.deepEqual(listKeys(state), ['event:10:glance-manual']);
+    assert.deepEqual(listKeys(state), ['event:10:glance-auto']);
   });
 
   test('聊天与冒泡都为空才显示空态', () => {

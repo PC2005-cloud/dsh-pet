@@ -339,4 +339,12 @@ export const fr: Record<Key, string> = {
   animationDownloadAlreadyComplete: 'Toutes les animations sont déjà disponibles',
   animationDownloadDone: '{n} animations restaurées',
   animationDownloadFailed: 'Échec du téléchargement. Réessayez plus tard.',
+  screenWatchTitle: 'Mode espion',
+  screenWatchHint: 'Une fois activé, la mascotte jette un œil à l’écran toutes les 10 à 20 minutes et ne parle que si elle a quelque chose à dire.',
+  screenWatchToggle: 'Espionnage automatique',
+  screenWatchToggleHint: 'Désactivez-le pour arrêter les coups d’œil automatiques. « Regarder l’écran » reste disponible manuellement (sauf quand elle dort).',
+  screenWatchNote: 'Aucun regard si elle dort, si l’écran est verrouillé, si vous êtes absent plus de 5 minutes ou si l’écran n’a pas changé. Un regard manuel est aussi refusé quand elle dort : réveillez-la d’abord.',
+  screenWatchSaved: 'Enregistré',
+  screenWatchSaveFailed: 'Échec de l’enregistrement. Réessayez plus tard.',
+  screenWatchLoadFailed: 'Impossible de charger les paramètres d’espionnage.',
 };

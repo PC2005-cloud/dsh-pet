@@ -90,10 +90,10 @@ describe('eventNode', () => {
     const node = eventNode(
       rt,
       state,
-      { ts: Date.now(), kind: 'glance-manual', text: '屏幕上是什么' },
+      { ts: Date.now(), kind: 'glance-auto', text: '屏幕上是什么' },
     ) as unknown as Node;
     assert.equal(node.props.className, 'pet-chat-event');
-    assert.equal(node.props['data-kind'], 'glance-manual');
+    assert.equal(node.props['data-kind'], 'glance-auto');
     const [body, meta] = node.props.children as [Node, Node];
     assert.equal(body.props.className, 'pet-chat-msg is-pet');
     const bubble = (body.props.children as unknown[])[1] as Node;
@@ -101,7 +101,7 @@ describe('eventNode', () => {
     assert.equal(text.props.children, '屏幕上是什么');
     assert.equal(meta.props.className, 'pet-chat-time is-pet pet-chat-event-meta');
     const [kind, stamp] = meta.props.children as [Node, string];
-    assert.equal(kind.props.children, '看屏幕·手动');
+    assert.equal(kind.props.children, '看屏幕·自动');
     assert.match(stamp, /^\d{2}:\d{2}:\d{2}$/);
   });
 

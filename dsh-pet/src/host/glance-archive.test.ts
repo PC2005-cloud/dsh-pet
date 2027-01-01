@@ -1,5 +1,5 @@
 /**
- * 看屏幕截图归档契约：命名、魔数扩展名、目录开关、重名后缀、旧归档保留。
+ * 看屏幕截图归档契约：命名、魔数扩展名、目录开关、重名后缀、不自动清理旧归档。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,14 +37,14 @@ describe('archiveGlanceShot', () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-pet-arch-'));
     try {
       await writeFile(join(root, 'screen-watch.json'), JSON.stringify({ save: { enabled: false, dir: join(root, 'out') } }));
-      const result = await archiveGlanceShot({ userRoot: root, bytes: JPEG });
+      const result = await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'auto' });
       assert.deepEqual(result, { saved: false });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   });
 
-  test('正常路径：写入 <时间>_manual.jpg，重名自动加 -2，旧归档不被自动删除', async () => {
+  test('正常路径：写入 <时间>_<trigger>.jpg，重名自动加 -2，旧归档不被自动删除', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-pet-arch-'));
     const out = join(root, 'shots');
     try {
@@ -53,16 +53,16 @@ describe('archiveGlanceShot', () => {
         JSON.stringify({ save: { enabled: true, dir: out } }),
       );
       const now = new Date(2026, 11, 31, 22, 55, 30);
-      const first = await archiveGlanceShot({ userRoot: root, bytes: JPEG, now });
+      const first = await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'auto', now });
       assert.equal(first.saved, true);
-      assert.equal(first.path, join(out, '2026-12-31_225530_manual.jpg'));
-      assert.equal(first.name, '2026-12-31_225530_manual.jpg');
-      const second = await archiveGlanceShot({ userRoot: root, bytes: JPEG, now });
-      assert.equal(second.path, join(out, '2026-12-31_225530_manual-2.jpg'));
-      assert.equal(second.name, '2026-12-31_225530_manual-2.jpg');
+      assert.equal(first.path, join(out, '2026-12-31_225530_auto.jpg'));
+      assert.equal(first.name, '2026-12-31_225530_auto.jpg');
+      const second = await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'auto', now });
+      assert.equal(second.path, join(out, '2026-12-31_225530_auto-2.jpg'));
+      assert.equal(second.name, '2026-12-31_225530_auto-2.jpg');
       assert.deepEqual([...((await readFile(second.path!)) as Uint8Array)], [...JPEG]);
 
-      // 造一个 8 天前的旧归档与一个无关旧文件：再归档一次也不该删掉它们
+      // 造一个 8 天前的旧归档与一个无关旧文件：再归档一次也不该删掉它们（已移除自动清理）
       const old = join(out, '2026-12-20_100000_manual.jpg');
       const unrelated = join(out, '我的便签.txt');
       await writeFile(old, 'old');
@@ -70,13 +70,12 @@ describe('archiveGlanceShot', () => {
       const oldTime = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000);
       await utimes(old, oldTime, oldTime);
       await utimes(unrelated, oldTime, oldTime);
-      const third = await archiveGlanceShot({ userRoot: root, bytes: JPEG, now });
-      assert.equal(third.saved, true);
-      assert.equal(third.name, '2026-12-31_225530_manual-3.jpg');
+      const manual = await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'manual', now });
+      assert.equal(manual.saved, true);
       assert.deepEqual((await readdir(out)).sort(), [
         '2026-12-20_100000_manual.jpg',
-        '2026-12-31_225530_manual-2.jpg',
-        '2026-12-31_225530_manual-3.jpg',
+        '2026-12-31_225530_auto-2.jpg',
+        '2026-12-31_225530_auto.jpg',
         '2026-12-31_225530_manual.jpg',
         '我的便签.txt',
       ]);
@@ -86,26 +85,26 @@ describe('archiveGlanceShot', () => {
     }
   });
 
-  test('目录里已有的旧归档会保留；配置 JSON 写坏时按不归档处理', async () => {
+  test('旧配置里的 maxDays 被忽略、不会自动删旧图；配置 JSON 写坏时按不归档处理', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-pet-arch-'));
     const out = join(root, 'shots');
     try {
       await mkdir(out, { recursive: true });
-      const old = join(out, '2026-12-01_000000_manual.jpg');
+      const old = join(out, '2026-12-01_000000_auto.jpg');
       await writeFile(old, 'old');
       const oldTime = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
       await utimes(old, oldTime, oldTime);
       await writeFile(
         join(root, 'screen-watch.json'),
-        JSON.stringify({ save: { enabled: true, dir: out } }),
+        JSON.stringify({ save: { enabled: true, dir: out, maxDays: 1 } }),
       );
-      const archived = await archiveGlanceShot({ userRoot: root, bytes: JPEG });
+      const archived = await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'manual' });
       assert.equal(archived.saved, true);
-      assert.deepEqual(await readdir(out), ['2026-12-01_000000_manual.jpg', archived.name].sort());
+      assert.deepEqual(await readdir(out), ['2026-12-01_000000_auto.jpg', archived.name].sort());
       assert.equal(await readFile(old, 'utf8'), 'old', '旧归档必须还在');
 
       await writeFile(join(root, 'screen-watch.json'), '{broken');
-      assert.deepEqual(await archiveGlanceShot({ userRoot: root, bytes: JPEG }), { saved: false });
+      assert.deepEqual(await archiveGlanceShot({ userRoot: root, bytes: JPEG, trigger: 'manual' }), { saved: false });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -118,25 +117,25 @@ describe('resolveGlanceArchivedFile', () => {
     const out = join(root, 'shots');
     try {
       await mkdir(out, { recursive: true });
-      const name = '2026-12-31_225530_manual.jpg';
+      const name = '2026-12-31_225530_auto.jpg';
       await writeFile(join(out, name), JPEG);
       await writeFile(join(root, 'screen-watch.json'), JSON.stringify({ save: { enabled: true, dir: out } }));
 
       const found = await resolveGlanceArchivedFile(root, name);
       assert.equal(found?.file, join(out, name));
       assert.equal(found?.contentType, 'image/jpeg');
-      assert.equal((await resolveGlanceArchivedFile(root, '2026-12-31_225530_manual-2.png'))?.contentType, undefined);
-      await writeFile(join(out, '2026-12-31_225530_manual-2.png'), PNG);
-      assert.equal((await resolveGlanceArchivedFile(root, '2026-12-31_225530_manual-2.png'))?.contentType, 'image/png');
+      assert.equal((await resolveGlanceArchivedFile(root, '2026-12-31_225530_auto-2.png'))?.contentType, undefined);
+      await writeFile(join(out, '2026-12-31_225530_manual.png'), PNG);
+      assert.equal((await resolveGlanceArchivedFile(root, '2026-12-31_225530_manual.png'))?.contentType, 'image/png');
 
       // 不是本功能命名 / 带路径 / 不存在的文件：一律 undefined
       for (const bad of [
         '../screen-watch.json',
         '..\\screen-watch.json',
         'secret.jpg',
-        '2026-12-31_225530_manual.exe',
-        '2026-12-31_225530_manual.jpg/x',
-        '2026-12-30_000000_manual.jpg',
+        '2026-12-31_225530_auto.exe',
+        '2026-12-31_225530_auto.jpg/x',
+        '2026-12-30_000000_auto.jpg',
         '',
       ]) {
         assert.equal(await resolveGlanceArchivedFile(root, bad), undefined, bad);
@@ -152,9 +151,9 @@ describe('resolveGlanceArchivedFile', () => {
 });
 
 describe('screenWatchSaveOf', () => {
-  test('缺字段回默认（enabled / dir）；自定义目录保留，无关字段忽略', () => {
+  test('缺字段回默认（enabled / dir）；旧配置里的 maxDays 字段忽略', () => {
     assert.deepEqual(screenWatchSaveOf(undefined), { enabled: true, dir: SCREEN_WATCH_DEFAULT_DIR });
-    assert.deepEqual(screenWatchSaveOf(JSON.stringify({ save: { enabled: false, dir: ' D:\\shots ', extra: 3 } })), {
+    assert.deepEqual(screenWatchSaveOf(JSON.stringify({ save: { enabled: false, dir: ' D:\\shots ', maxDays: 3 } })), {
       enabled: false,
       dir: 'D:\\shots',
     });

@@ -11,7 +11,7 @@ import type { BalanceCatalog } from '../balance/types.ts';
 import type { MemoryCatalog } from '../chat-memory-provider.ts';
 import type { ConfigPaths } from '../config.ts';
 import type { EnvironmentFacts } from '../environment.ts';
-import type { GlanceGenerateResult } from '../glance.ts';
+import type { GlanceGenerateResult, GlanceTrigger } from '../glance.ts';
 import type { RouteResult } from '../http.ts';
 import type { PetImageRef } from '../image-attachment.ts';
 import type { LockStore } from '../lock.ts';
@@ -153,12 +153,13 @@ export interface PetRouteDeps {
     voiceTo?: VoiceTarget,
     kind?: 'whisper' | 'manual',
   ) => Promise<GeneratedReply>;
-  /** 看屏幕（手动触发）：把一帧已落盘的截图交给模型说一句；
+  /** 看屏幕：把一帧已落盘的截图交给模型说一句（auto 可 [SKIP] 静默，manual 必说）；
    *  成功写进 pets.<id>.say 气泡，不写对话记忆；shot 是这张截图在工作区的归档文件名（有归档时），
    *  记进消息历史供「桌宠对话」回看。 */
   readonly publishGlance: (
     petId: string,
     image: PetImageRef,
+    trigger: GlanceTrigger,
     shot?: string,
   ) => Promise<GlanceGenerateResult>;
   /** 读取对话记忆文件。 */

@@ -326,4 +326,12 @@ export const ja: Record<Key, string> = {
   animationDownloadAlreadyComplete: 'アニメーションは揃っています',
   animationDownloadDone: '{n} 個のアニメーションを補いました',
   animationDownloadFailed: 'ダウンロードに失敗しました。しばらくしてから再試行してください。',
+  screenWatchTitle: '覗き見モード',
+  screenWatchHint: 'オンにすると、10–20 分おきに画面をこっそり見て、言うことがあればだけ話します。',
+  screenWatchToggle: '自動覗き見',
+  screenWatchToggleHint: 'オフにすると自動の画面覗き見をやめます。右クリックの「画面を見る」は手動で使えます（寝ている間は見ません）。',
+  screenWatchNote: '寝ている間・ロック中・5 分以上離席・画面に変化がないときは見ません。寝ている間は手動の「画面を見る」もできません。先に起こしてください。',
+  screenWatchSaved: '保存しました',
+  screenWatchSaveFailed: '保存に失敗しました。時間をおいて再度お試しください。',
+  screenWatchLoadFailed: '覗き見設定を読み込めませんでした。',
 };

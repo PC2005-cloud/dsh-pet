@@ -289,7 +289,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
     /** 看屏幕是否正在进行：浏览器抓屏要弹系统选择器，连按 S 不能叠出多个。 */
     const glanceBusyRef = useRef(false);
     /**
-     * 看屏幕（悬停 S 键）：抓一帧桌面压到 1280 → POST /glance → 评论经 /state 回来弹气泡。
+     * 看屏幕（悬停 S 键）：抓一帧桌面压到 1280 → POST /glance（manual）→ 评论经 /state 回来弹气泡。
      * 抓屏被取消或接口失败只记日志，不弹对话弹窗。
      */
     const glance = (): void => {
@@ -302,7 +302,8 @@ export function createCardEntry(rt: CardEntryRuntime) {
             maxSide: GLANCE_FRAME_MAX_SIDE,
             qualities: GLANCE_FRAME_QUALITIES,
           });
-          const url = ROUTE_PATH + '/glance?pet=' + encodeURIComponent(petId) + '&surface=web';
+          const url =
+            ROUTE_PATH + '/glance?pet=' + encodeURIComponent(petId) + '&surface=web&trigger=manual';
           const response = await fetch(url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },

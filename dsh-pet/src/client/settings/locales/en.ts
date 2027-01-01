@@ -321,4 +321,12 @@ export const en: Record<Key, string> = {
   animationDownloadAlreadyComplete: 'All animations are already available',
   animationDownloadDone: 'Restored {n} animations',
   animationDownloadFailed: 'Download failed. Please try again later.',
+  screenWatchTitle: 'Peek mode',
+  screenWatchHint: 'When on, the pet sneaks a look at the screen every 10–20 minutes and only speaks up if she has something to say.',
+  screenWatchToggle: 'Auto peek',
+  screenWatchToggleHint: 'Turn off to stop automatic screen peeks. “Look at screen” in the right-click menu still works manually (not while she is asleep).',
+  screenWatchNote: 'Skipped while she sleeps, the screen is locked, you are away for 5+ minutes, or when the screen has not changed. Manual peeks also refuse while she sleeps — wake her first.',
+  screenWatchSaved: 'Saved',
+  screenWatchSaveFailed: 'Could not save. Please try again later.',
+  screenWatchLoadFailed: 'Could not load peek settings.',
 };

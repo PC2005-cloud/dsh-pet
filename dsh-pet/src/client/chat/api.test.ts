@@ -347,7 +347,7 @@ describe('fetchEvents —— 冒泡消息（/history?events=1）', () => {
         JSON.stringify({
           ok: true,
           messages: [
-            { ts: 10, kind: 'glance-manual', text: '你在看什么', shot: '2026-12-31_231049_manual.jpg' },
+            { ts: 10, kind: 'glance-auto', text: '你在看什么', shot: '2026-12-31_231049_auto.jpg' },
             { ts: 15, kind: 'glance-manual', text: '空截图名', shot: '' },
             { ts: 20, kind: 'whisper', text: '碎碎念', image: '表情', petId: 'main', action: 'x' },
             { ts: 'bad', kind: 'whisper', text: '坏时间' },
@@ -365,7 +365,7 @@ describe('fetchEvents —— 冒泡消息（/history?events=1）', () => {
       '/dsh-pet-7340/history?events=1&pet=main&limit=' + String(EVENTS_LIMIT),
     );
     assert.deepEqual(events, [
-      { ts: 10, kind: 'glance-manual', text: '你在看什么', shot: '2026-12-31_231049_manual.jpg' },
+      { ts: 10, kind: 'glance-auto', text: '你在看什么', shot: '2026-12-31_231049_auto.jpg' },
       { ts: 15, kind: 'glance-manual', text: '空截图名' },
       { ts: 20, kind: 'whisper', text: '碎碎念', image: '表情' },
       { ts: 50, kind: 'whisper', text: '空的配图' },
@@ -386,8 +386,8 @@ describe('fetchEvents —— 冒泡消息（/history?events=1）', () => {
 describe('glanceShotUrl —— 看屏幕截图的取图地址', () => {
   test('归档文件名编码进查询串', () => {
     assert.equal(
-      glanceShotUrl('2026-12-31_231049_manual.jpg'),
-      '/dsh-pet-7340/glance-shot?name=2026-12-31_231049_manual.jpg',
+      glanceShotUrl('2026-12-31_231049_auto.jpg'),
+      '/dsh-pet-7340/glance-shot?name=2026-12-31_231049_auto.jpg',
     );
     assert.equal(glanceShotUrl('a b+中文.jpg'), '/dsh-pet-7340/glance-shot?name=a%20b%2B%E4%B8%AD%E6%96%87.jpg');
   });

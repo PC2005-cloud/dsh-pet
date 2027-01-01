@@ -307,6 +307,14 @@ export const zh = {
   animationDownloadAlreadyComplete: '动画已齐全，无需下载',
   animationDownloadDone: '已补齐 {n} 个动画',
   animationDownloadFailed: '下载失败，请稍后重试',
+  screenWatchTitle: '窥屏模式',
+  screenWatchHint: '开启后，桌宠会每隔 10–20 分钟偷偷看一眼屏幕，有话说才开口。',
+  screenWatchToggle: '自动窥屏',
+  screenWatchToggleHint: '关闭后不再自动看屏幕；右键的「看屏幕」仍可手动触发（她睡着时不会看）。',
+  screenWatchNote: '睡觉、锁屏、离开超过 5 分钟或画面没变时都不会看；她睡着时手动「看屏幕」也不会看，要先叫醒。',
+  screenWatchSaved: '已保存',
+  screenWatchSaveFailed: '保存失败，请稍后再试',
+  screenWatchLoadFailed: '读取窥屏设置失败',
 };
 
 /** 文案键；zh 的键集即全集。 */

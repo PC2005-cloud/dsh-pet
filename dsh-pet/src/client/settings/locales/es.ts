@@ -338,4 +338,12 @@ export const es: Record<Key, string> = {
   animationDownloadAlreadyComplete: 'Todas las animaciones ya están disponibles',
   animationDownloadDone: 'Se han restaurado {n} animaciones',
   animationDownloadFailed: 'No se pudo descargar. Inténtalo de nuevo más tarde.',
+  screenWatchTitle: 'Modo mirón',
+  screenWatchHint: 'Si está activado, la mascota echa un vistazo a la pantalla cada 10–20 minutos y solo habla si tiene algo que decir.',
+  screenWatchToggle: 'Espiar automáticamente',
+  screenWatchToggleHint: 'Desactívalo para dejar de mirar la pantalla automáticamente. “Mirar pantalla” del menú contextual sigue disponible (salvo si está dormida).',
+  screenWatchNote: 'No mira si está dormida, la pantalla está bloqueada, llevas más de 5 minutos ausente o si la pantalla no cambió. Tampoco mira manualmente mientras duerme: despiértala primero.',
+  screenWatchSaved: 'Guardado',
+  screenWatchSaveFailed: 'No se pudo guardar. Inténtalo de nuevo más tarde.',
+  screenWatchLoadFailed: 'No se pudo cargar la configuración de espionaje.',
 };

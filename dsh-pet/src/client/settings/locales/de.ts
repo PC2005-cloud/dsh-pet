@@ -330,4 +330,12 @@ export const de: Record<Key, string> = {
   animationDownloadAlreadyComplete: 'Alle Animationen sind bereits vorhanden',
   animationDownloadDone: '{n} Animationen ergänzt',
   animationDownloadFailed: 'Download fehlgeschlagen. Bitte versuche es später erneut.',
+  screenWatchTitle: 'Spähmodus',
+  screenWatchHint: 'Wenn aktiv, wirft das Haustier alle 10–20 Minuten einen heimlichen Blick auf den Bildschirm und sagt nur etwas, wenn es etwas zu sagen hat.',
+  screenWatchToggle: 'Automatisches Spähen',
+  screenWatchToggleHint: 'Ausschalten beendet die automatischen Blicke. „Bildschirm ansehen“ im Kontextmenü funktioniert weiterhin manuell (nicht, wenn sie schläft).',
+  screenWatchNote: 'Kein Blick, wenn sie schläft, der Bildschirm gesperrt ist, du länger als 5 Minuten weg bist oder sich der Bildschirm nicht verändert hat. Auch manuelles Ansehen ist im Schlaf nicht möglich – wecke sie zuerst.',
+  screenWatchSaved: 'Gespeichert',
+  screenWatchSaveFailed: 'Speichern fehlgeschlagen. Bitte später erneut versuchen.',
+  screenWatchLoadFailed: 'Späh-Einstellungen konnten nicht geladen werden.',
 };

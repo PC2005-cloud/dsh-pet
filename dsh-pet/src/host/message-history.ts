@@ -16,6 +16,7 @@ export const MESSAGE_HISTORY_FILE = 'messages.jsonl';
 export type StoredMessageKind =
   | 'whisper'
   | 'whisper-manual'
+  | 'glance-auto'
   | 'glance-manual'
   | 'sleep-talk'
   | 'broadcast'
@@ -24,6 +25,7 @@ export type StoredMessageKind =
 const STORED_KINDS: ReadonlySet<string> = new Set<StoredMessageKind>([
   'whisper',
   'whisper-manual',
+  'glance-auto',
   'glance-manual',
   'sleep-talk',
   'broadcast',
@@ -38,7 +40,7 @@ export interface StoredPetMessage {
   readonly text: string;
   /** 表情包配图名（碎碎念/投喂的配图），只是名字不是图本体。 */
   readonly image?: string;
-  /** 看屏幕截图在工作区的归档文件名（`<日期>_<时分秒>_manual.jpg`），回看时据此取图。 */
+  /** 看屏幕截图在工作区的归档文件名（`<日期>_<时分秒>_<auto|manual>.jpg`），回看时据此取图。 */
   readonly shot?: string;
   readonly action?: string;
   /** 上下文（目前只有合并进来的聊天回复带：主人那一句）。 */

@@ -283,6 +283,7 @@ export function roundNode(
 const EVENT_KIND_KEYS: Readonly<Record<string, Key>> = {
   whisper: 'historyKindWhisper',
   'whisper-manual': 'historyKindWhisper',
+  'glance-auto': 'historyKindGlanceAuto',
   'glance-manual': 'historyKindGlanceManual',
   broadcast: 'historyKindBroadcast',
   todo: 'historyKindTodo',

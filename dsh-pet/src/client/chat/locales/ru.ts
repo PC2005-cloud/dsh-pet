@@ -55,6 +55,7 @@ export const ru: Record<Key, string> = {
   stampMonthDay: '{day}.{month}',
   stampFullDate: '{day}.{month}.{year}',
   historyKindWhisper: 'Бормотание',
+  historyKindGlanceAuto: 'Взгляд · авто',
   historyKindGlanceManual: 'Взгляд · вручную',
   historyKindBroadcast: 'Внешнее сообщение',
   historyKindTodo: 'Напоминание',

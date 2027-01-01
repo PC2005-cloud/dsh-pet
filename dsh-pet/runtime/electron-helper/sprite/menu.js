@@ -344,7 +344,7 @@ Object.assign(PetSprite.prototype, {
   },
 
   /**
-   * 「看屏幕」菜单 / 悬停 S 键（主人主动）：截宠物所在屏 → 缩到长边 1280 的 JPEG → POST /glance。
+   * 「看屏幕」菜单 / 悬停 S 键（主人主动）：截宠物所在屏 → 缩到长边 1280 的 JPEG → POST /glance?trigger=manual。
    * 成功时回复由宿主写进 say，经 /state 长轮询回来弹气泡（与碎碎念同一展示链路）；
    * 失败给一句短提示，不静默。截图本身不落本地文件，只经宿主附件服务交给模型。
    */
@@ -355,7 +355,7 @@ Object.assign(PetSprite.prototype, {
     this.showWhisper('让我看看…', undefined, undefined, 20000, false);
     try {
       const shot = await this.shrinkShotForGlance(await this.captureEncoded(), 1280, 0.68);
-      const url = BASE + '/glance?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop';
+      const url = BASE + '/glance?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop&trigger=manual';
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
