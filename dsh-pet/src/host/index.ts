@@ -24,6 +24,7 @@ import { createDownloadReport } from './plugin/download-report.ts';
 import { createAnimationDownload } from './animation-download.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
 import { listOpenWorkTargets, openWorkTarget } from './open-work-target.ts';
+import { ensureCodexWorkTarget } from './codex-work-target.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
 import {
   DEEPSEEK_OFFICIAL_PROVIDER_ID,
@@ -163,6 +164,9 @@ export function apply(ctx: any): void {
   };
   ensureDeepseekTtsProvider({ resolveKey: resolveDeepseekKey });
   ensureDeepseekAsrProvider({ resolveKey: resolveDeepseekKey });
+
+  // 内置 Codex 工作目标也通过同一注册表登记；ensure 自身幂等，重复装配不会重复注册。
+  ensureCodexWorkTarget();
 
   /** 读配置里的长期记忆段：每次现读，改完配置不必重启。 */
   const memoryBlock = (): Record<string, unknown> => {

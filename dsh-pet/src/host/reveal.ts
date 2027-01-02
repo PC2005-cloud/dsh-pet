@@ -30,7 +30,7 @@ export function revealUrl(scheme: string): string {
 }
 
 /**
- * 唤起用到的平台命令。
+ * 打开任意 URL 用到的平台命令。
  *
  * win32 只能是 explorer：`cmd /c start` 与 PowerShell 都是宿主的子进程，继承不到前台权限；
  * explorer 走 shell 的 `ShellExecute`，把请求交给已运行的 shell 处理。
@@ -39,20 +39,35 @@ export function revealUrl(scheme: string): string {
  * 按名字起会直接 `ENOENT`——唤起一次都不会发生，而且只表现为「点了没反应」。
  *
  * @param platform - `process.platform` 的取值。
- * @param scheme - 唤起协议名（配置 `revealScheme`）。
+ * @param url - 要交给系统 opener 的完整 URL。
  * @param systemRoot - Windows 目录；缺省取 `SystemRoot` / `WINDIR`，都没有才退回 `C:\Windows`。
  * @returns 可执行文件名与参数（URL 就是唯一参数）。
+ */
+export function openUrlCommand(
+  platform: NodeJS.Platform,
+  url: string,
+  systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows',
+): { command: string; args: string[] } {
+  // win32 分支必须用 win32.join：语义上是 Windows 路径，拼在别的平台上跑测试也不能出现混合分隔符。
+  if (platform === 'win32') return { command: win32.join(systemRoot, 'explorer.exe'), args: [url] };
+  if (platform === 'darwin') return { command: 'open', args: [url] };
+  return { command: 'xdg-open', args: [url] };
+}
+
+/**
+ * 唤起 DSH 主窗口用到的平台命令。
+ *
+ * @param platform - `process.platform` 的取值。
+ * @param scheme - 唤起协议名（配置 `revealScheme`）。
+ * @param systemRoot - Windows 目录；缺省取 `SystemRoot` / `WINDIR`，都没有才退回 `C:\Windows`。
+ * @returns 可执行文件名与参数（`<scheme>://open` 就是唯一参数）。
  */
 export function revealCommand(
   platform: NodeJS.Platform,
   scheme: string,
-  systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows',
+  systemRoot?: string,
 ): { command: string; args: string[] } {
-  // win32 分支必须用 win32.join：语义上是 Windows 路径，拼在别的平台上跑测试也不能出现混合分隔符。
-  const url = revealUrl(scheme);
-  if (platform === 'win32') return { command: win32.join(systemRoot, 'explorer.exe'), args: [url] };
-  if (platform === 'darwin') return { command: 'open', args: [url] };
-  return { command: 'xdg-open', args: [url] };
+  return openUrlCommand(platform, revealUrl(scheme), systemRoot);
 }
 
 /**

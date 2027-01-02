@@ -1108,6 +1108,12 @@ describe('/open-work-target —— 第三方工作目标协议', () => {
     assert.equal(after.platforms.includes('route-test-platform-a'), false);
     assert.equal(after.platforms.includes('route-test-platform-b'), false);
   });
+
+  test('apply() 后工作目录包含内置 codex 协议', async () => {
+    const response = await call('/dsh-pet-7340/work-platforms');
+    assert.equal(response.status, 200);
+    assert.equal((JSON.parse(response.body) as { platforms: string[] }).platforms.includes('codex'), true);
+  });
 });
 
 describe('对外 Cordis 服务 —— 第三方注册余额查询', () => {

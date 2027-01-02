@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   openerEnv,
   openerSpawnOptions,
+  openUrlCommand,
   revealCommand,
   revealDesktopWindow,
   revealUrl,
@@ -54,6 +55,23 @@ describe('revealCommand —— 经 shell 打开唤起协议', () => {
 
   test('win32 的 explorer 用系统目录拼绝对路径：PATH 里未必有 C:\\Windows', () => {
     assert.equal(revealCommand('win32', 'dsh', 'D:\\SYSTEM').command, 'D:\\SYSTEM\\explorer.exe');
+  });
+});
+
+describe('openUrlCommand —— 通用 URL 打开命令', () => {
+  test('按平台把完整 URL 作为唯一参数交给系统 opener', () => {
+    assert.deepEqual(openUrlCommand('win32', 'codex://threads/thread-1', 'C:\\Windows'), {
+      command: 'C:\\Windows\\explorer.exe',
+      args: ['codex://threads/thread-1'],
+    });
+    assert.deepEqual(openUrlCommand('darwin', 'codex://threads/thread-1'), {
+      command: 'open',
+      args: ['codex://threads/thread-1'],
+    });
+    assert.deepEqual(openUrlCommand('linux', 'codex://threads/thread-1'), {
+      command: 'xdg-open',
+      args: ['codex://threads/thread-1'],
+    });
   });
 });
 
