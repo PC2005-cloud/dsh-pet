@@ -15,6 +15,7 @@ import { PET_DISPLAYS } from '../shared/config.ts';
 import { DEFAULT_CLICK_SOUND_NAME } from '../shared/click-sound.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
 import { DEFAULT_FONT, FONT_PRESETS } from '../shared/fonts.ts';
+import { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER } from '../shared/menu/catalog.ts';
 import { POWERCONTEXT_MEMORY_ID } from '../shared/memory.ts';
 import { DEFAULT_PHYSICS } from '../shared/physics.ts';
 import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
@@ -23,6 +24,7 @@ import { avatarScript } from './settings-page/script/avatar.ts';
 import { bootScript } from './settings-page/script/boot.ts';
 import { coreScript } from './settings-page/script/core.ts';
 import { globalsScript } from './settings-page/script/globals.ts';
+import { menuCardScript } from './settings-page/script/menu-card.ts';
 import { modelPickerScript } from './settings-page/script/model-picker.ts';
 import { overlayScript } from './settings-page/script/overlay.ts';
 import { petCardScript } from './settings-page/script/pet-card.ts';
@@ -55,6 +57,11 @@ export const settingsScript = [
     font: DEFAULT_FONT,
     weights: DEFAULT_WEIGHTS,
     powerContextProviderId: POWERCONTEXT_MEMORY_ID,
+    menu: {
+      order: MENU_ORDER,
+      labels: MENU_LABELS,
+      desktopOnly: [...MENU_DESKTOP_ONLY],
+    },
   }),
   widgetsScript(),
   overlayScript(),
@@ -62,6 +69,7 @@ export const settingsScript = [
   petCardScript(),
   petsScript(),
   globalsScript(),
+  menuCardScript(),
   modelPickerScript(),
   aiScript(),
   bootScript(),

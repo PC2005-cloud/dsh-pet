@@ -7,6 +7,7 @@
  * @module dsh-pet/src/standalone/settings-page/style
  */
 import { PANEL_CSS } from '../../client/chat/panel-css.ts';
+import { SETTINGS_CSS } from '../../client/settings/css.ts';
 
 /** 设置页样式表。 */
 export const settingsStyle = `:root{
@@ -40,6 +41,7 @@ export const settingsStyle = `:root{
   --dsw-alias-label-primary-foreground:var(--dsw-static-neutral-bluish-00);
   --dsw-alias-state-business-primary:var(--dsw-static-blue-500);
   --dsw-alias-state-error-primary:var(--dsw-static-red-500);--dsw-alias-state-error-secondary:var(--dsw-static-red-500);
+  --dsw-alias-state-success-primary:var(--dsw-static-green-600);--dsw-alias-label-dimmed:#9aa0a6;--dsw-alias-bg-mask:#0000008c;
   --dsw-alias-tooltip-bg:#1f2329;
   --ds-ease-in-out:cubic-bezier(.4,0,.2,1);--ds-transition-duration-fast:.12s;
 }
@@ -69,6 +71,8 @@ a{color:var(--dsw-static-blue-500)}
 .panel{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
 .scroll{flex:1;min-height:0;overflow-y:auto;padding:22px 30px 4px}
 .scroll>*{width:100%;max-width:var(--dsh-content-width);margin-left:auto;margin-right:auto}
+#pet-config{max-width:720px;margin-left:auto;margin-right:auto}
+#pet-cards{display:flex;flex-direction:column;gap:12px;min-width:0}
 /* 对话面板自己管内边距与滚动，这里只负责给它一个确定高度的容器；宽度与配置页对齐。 */
 .pet-chat-host{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;width:100%;max-width:var(--dsh-content-width);margin-left:auto;margin-right:auto}
 .card{background:var(--dsw-alias-settings-card-fill);border:1px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-lg);padding:18px 20px;margin-bottom:14px}
@@ -174,4 +178,7 @@ input:disabled,select:disabled,textarea:disabled{background:var(--dsw-static-neu
 }
 @media(prefers-reduced-motion:no-preference){.navCell,.btn,.tab{transition:background-color .1s ease}}
 ${PANEL_CSS}
+${SETTINGS_CSS}
+.dsh-pet-sel__trigger[aria-expanded=true] .dsh-pet-sel__chevron{transform:rotate(180deg)}
+.dsh-pet-cfg__menuPanel{font-size:13px;line-height:20px}
 `;

@@ -35,6 +35,12 @@ export interface ScriptConsts {
   readonly weights: unknown;
   /** 内置 PowerContext 记忆实现的 id（来自 shared/memory.ts）。 */
   readonly powerContextProviderId: string;
+  /** 右键菜单项的目录、文案与桌面专属标记（来自 shared/menu/catalog.ts）。 */
+  readonly menu?: {
+    readonly order: readonly string[];
+    readonly labels: Readonly<Record<string, string>>;
+    readonly desktopOnly: readonly string[];
+  };
 }
 
 /**
@@ -59,6 +65,9 @@ const FALLBACK_PHYSICS = ${JSON.stringify(consts.physics)};
 const FALLBACK_FONT = ${JSON.stringify(consts.font)};
 const FALLBACK_WEIGHTS = ${JSON.stringify(consts.weights)};
 const POWERCONTEXT_ID = ${JSON.stringify(consts.powerContextProviderId)};
+const MENU_ORDER = ${JSON.stringify(consts.menu?.order ?? [])};
+const MENU_LABELS = ${JSON.stringify(consts.menu?.labels ?? {})};
+const MENU_DESKTOP_ONLY = ${JSON.stringify(consts.menu?.desktopOnly ?? [])};
 const FALLBACK_INTERVAL_SEC = 300;
 const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null, soundFiles: null };
 

@@ -144,6 +144,7 @@ async function loadAi() {
 }
 
 function boot() {
+  wireTips();
   wireTabs();
   selectTab('chat');
   // 刷新后地址栏里的令牌已被清掉，此时靠首次访问换来的 HttpOnly cookie 继续；

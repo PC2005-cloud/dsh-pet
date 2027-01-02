@@ -19,7 +19,8 @@ function closeMenu() {
   dispose();
 }
 
-function chevron() {
+function chevron(plugin) {
+  if (plugin) return make('span', { class: 'dsh-pet-sel__chevron', 'aria-hidden': 'true' });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('class', 'selectChevron');
@@ -43,8 +44,13 @@ function placeMenu(menu, trigger, widthOf) {
   menu.style.left = Math.round(span.left) + 'px';
   menu.style.width = Math.round(span.width) + 'px';
   menu.style.maxHeight = Math.round(height) + 'px';
-  if (below > 200 || rect.top < 220) menu.style.top = Math.round(rect.bottom + 4) + 'px';
-  else menu.style.top = Math.round(rect.top - height - 4) + 'px';
+  if (below > 200 || rect.top < 220) {
+    menu.style.top = Math.round(rect.bottom + 4) + 'px';
+    menu.style.bottom = '';
+  } else {
+    menu.style.top = '';
+    menu.style.bottom = Math.round(window.innerHeight - rect.top + 4) + 'px';
+  }
 }
 
 /**
@@ -56,10 +62,13 @@ function placeMenu(menu, trigger, widthOf) {
  * @param widthOf - 菜单对齐宽度的参照元素；缺省与 trigger 同宽，用于触发按钮比菜单窄的组合框。
  * @param search - 搜索框占位文案；给出时菜单顶部固定一个过滤输入框。
  */
-function openSelectMenu(trigger, options, current, onPick, widthOf, search) {
+function openSelectMenu(trigger, options, current, onPick, widthOf, search, plugin) {
   closeMenu();
-  const menu = make('ul', { class: 'selectMenu' });
+  if (typeof closeMenuCard === 'function') closeMenuCard();
+  const menu = make(plugin ? 'div' : 'ul', { class: plugin ? 'dsh-pet-sel__panel' : 'selectMenu' });
   menu.setAttribute('role', 'listbox');
+  const list = plugin ? make('div', { class: 'dsh-pet-sel__list' }) : menu;
+  if (plugin) menu.append(list);
   const items = [];
   // 分组标题只是分隔行：不进 items，键盘索引与高亮完全不受影响
   let prevGroup = null;
@@ -75,23 +84,31 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search) {
   }
   for (const option of options) {
     if (option.group && option.group !== prevGroup) {
-      const title = make('li', { class: 'selectGroup', text: option.group });
+      const title = make(plugin ? 'div' : 'li', {
+        class: plugin ? 'dsh-pet-sel__group' : 'selectGroup',
+        text: option.group,
+      });
       title.setAttribute('role', 'presentation');
-      menu.append(title);
+      list.append(title);
       prevGroup = option.group;
     }
-    const item = make('li', { class: 'selectItem', text: option.label });
+    const item = plugin
+      ? make(plugin ? 'button' : 'li', { type: 'button', class: 'dsh-pet-sel__item' }, [
+          make('span', { class: 'dsh-pet-sel__name', text: option.label }),
+          make('span', { class: 'dsh-pet-sel__check', text: option.value === current ? '✓' : '' }),
+        ])
+      : make('li', { class: 'selectItem', text: option.label });
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', option.value === current ? 'true' : 'false');
     item.addEventListener('click', () => pick(option.value));
-    menu.append(item);
+    list.append(item);
     items.push({ node: item, value: option.value });
   }
   // 过滤后一个都不剩时的说明行；没有搜索框时永远隐藏
-  const emptyRow = make('li', { class: 'selectEmpty', text: '没有匹配的模型' });
+  const emptyRow = make(plugin ? 'div' : 'li', { class: 'selectEmpty', text: '没有匹配的模型' });
   emptyRow.setAttribute('role', 'presentation');
   emptyRow.hidden = true;
-  menu.append(emptyRow);
+  list.append(emptyRow);
   document.body.append(menu);
   placeMenu(menu, trigger, widthOf);
   trigger.setAttribute('aria-expanded', 'true');
@@ -124,7 +141,7 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search) {
       if (hit) visible.push(entry);
     }
     // 搜索期间分组标题只会挡路，有查询词时一并藏起来
-    for (const title of menu.querySelectorAll('.selectGroup')) title.hidden = query !== '';
+    for (const title of menu.querySelectorAll('.selectGroup, .dsh-pet-sel__group')) title.hidden = query !== '';
     emptyRow.hidden = visible.length > 0;
     highlight(0);
   }
@@ -195,13 +212,17 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search) {
  * @param onChange - 用户选择后回调。
  * @returns 根节点与读写当前值、替换选项的方法。
  */
-function createSelect(options, value, onChange) {
-  const root = make('div', { class: 'select' });
-  const trigger = make('button', { type: 'button', class: 'selectTrigger' });
+function createSelect(options, value, onChange, opts) {
+  const plugin = !!(opts && opts.plugin);
+  const root = make('div', { class: plugin ? 'dsh-pet-sel' : 'select' });
+  const trigger = make('button', {
+    type: 'button',
+    class: plugin ? 'dsh-pet-cfg__inp dsh-pet-sel__trigger' : 'selectTrigger',
+  });
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
-  const label = make('span', { class: 'selectValue' });
-  trigger.append(label, chevron());
+  const label = make('span', { class: plugin ? 'dsh-pet-sel__label' : 'selectValue' });
+  trigger.append(label, chevron(plugin));
   root.append(trigger);
   let current = value;
 
@@ -220,7 +241,7 @@ function createSelect(options, value, onChange) {
       current = picked;
       paint();
       onChange(picked);
-    });
+    }, undefined, undefined, plugin);
   });
 
   paint();

@@ -56,6 +56,7 @@ function pickGlobals(main) {
       typeof source.clickSoundName === 'string' && source.clickSoundName ? source.clickSoundName : DEFAULT_CLICK_SOUND_NAME,
     nameTooltipEnabled: source.nameTooltipEnabled !== false,
     automationSilent: source.automationSilent === true,
+    menu: Array.isArray(source.menu) ? source.menu.filter((item) => typeof item === 'string') : [],
     whisperImageEnabled: source.whisperImageEnabled === true,
     whisperScreenshotEnabled: source.whisperScreenshotEnabled === true,
     chatImageEnabled: source.chatImageEnabled === true,
@@ -80,7 +81,9 @@ function pickGlobals(main) {
     // 与 voiceTodo/voiceWhisper 的 !== false 写法不同：本项默认关，字段缺失时不能显示成已勾选，
     // 否则设置页显示「开」而播放端拿到 undefined 当成「关」，两边打架。
     voiceNotifyEnabled: source.voiceNotifyEnabled === true,
-    physics: Object.assign({}, FALLBACK_PHYSICS, source.physics || {}),
+    physics: Object.assign({}, FALLBACK_PHYSICS, source.physics || {}, {
+      impactAnimEnabled: !source.physics || source.physics.impactAnimEnabled !== false,
+    }),
     font: Object.assign({}, FALLBACK_FONT, source.font || {}),
     chatMemoryRounds: Number.isFinite(Number(source.chatMemoryRounds)) ? Number(source.chatMemoryRounds) : 0,
     chatImageLimit: Number.isFinite(Number(source.chatImageLimit)) ? Number(source.chatImageLimit) : 0,
@@ -116,27 +119,69 @@ function currentPet() {
   return currentPets()[state.petIndex];
 }
 
-function entryTabs(keys) {
-  const tabs = keys.map((key) => tabButton(key === 'main' ? '默认条目' : key, key === state.entry, () => {
-    state.entry = key;
-    state.petIndex = 0;
-    renderPetsPanel();
-  }));
-  return make('div', { class: 'tabs' }, tabs);
+function kindTabs() {
+  const keys = Object.keys(state.pets);
+  return make('div', { class: 'dsh-pet-cfg__kinds' }, [
+    make('span', { class: 'dsh-pet-cfg__tabsLabel', text: '种类' }),
+    ...keys.map((key) => {
+      const tab = make('button', {
+        type: 'button',
+        class: 'dsh-pet-cfg__tab' + (key === state.entry ? ' is-active' : ''),
+        text: (key === 'main' ? '内置' : key) + ' (' + state.pets[key].length + ')',
+      });
+      tab.addEventListener('click', () => {
+        state.entry = key;
+        state.petIndex = 0;
+        renderPetsPanel();
+      });
+      return tab;
+    }),
+  ]);
+}
+
+function petTabs() {
+  const list = currentPets();
+  const tabs = list.map((pet, index) => {
+    const percent =
+      pet.sizePercent === undefined || pet.sizePercent >= 100 ? '' : ' / ' + pet.sizePercent + '%';
+    const tab = make('button', {
+      type: 'button',
+      class: 'dsh-pet-cfg__tab' + (index === state.petIndex ? ' is-active' : ''),
+      text: (pet.name || pet.id) + ' (' + pet.size + 'px' + percent + ')',
+    });
+    tab.addEventListener('click', () => {
+      state.petIndex = index;
+      renderPetsPanel();
+    });
+    return tab;
+  });
+  const add = make('button', {
+    type: 'button',
+    class: 'dsh-pet-cfg__tab is-ghost',
+    text: '+ 添加宠物',
+  });
+  add.addEventListener('click', addPet);
+  return make('div', { class: 'dsh-pet-cfg__tabs' }, [
+    make('span', { class: 'dsh-pet-cfg__tabsLabel', text: '宠物列表' }),
+    ...tabs,
+    add,
+  ]);
 }
 
 function packNote() {
   return card('条目说明', null, [
-    make('p', { class: 'cardHint', text: '这个条目来自文件宠物，只保存它自己的实例；全局开关与语音外观在「默认条目」里改。' }),
+    make('p', { class: 'dsh-pet-cfg__note', text: '这个条目来自文件宠物，只保存它自己的实例；全局开关与语音外观在「内置」里改。' }),
   ]);
 }
 
 function renderPetsPanel() {
   const host = byId('pet-cards');
   if (!host) return;
+  if (typeof closeMenu === 'function') closeMenu();
+  if (typeof closeMenuCard === 'function') closeMenuCard();
   host.textContent = '';
-  const keys = Object.keys(state.pets);
-  if (keys.length > 1) host.append(entryTabs(keys));
+  host.append(kindTabs());
+  host.append(petTabs());
   host.append(petCard());
   if (state.entry === 'main') {
     for (const builder of globalCards()) host.append(builder());
@@ -163,6 +208,7 @@ function petsBody() {
     clickSoundName: state.globals.clickSoundName,
     nameTooltipEnabled: state.globals.nameTooltipEnabled,
     automationSilent: state.globals.automationSilent,
+    menu: state.globals.menu,
     whisperImageEnabled: state.globals.whisperImageEnabled,
     whisperScreenshotEnabled: state.globals.whisperScreenshotEnabled,
     chatImageEnabled: state.globals.chatImageEnabled,

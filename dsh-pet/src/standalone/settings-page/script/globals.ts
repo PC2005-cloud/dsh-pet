@@ -9,8 +9,18 @@
 /** 生成全局卡片片段。 */
 export function globalsScript(): string {
   return `
+const FONT_LABELS = {
+  candy: '软糖体（内置）',
+  yahei: '微软雅黑 / 苹方',
+  youyuan: '幼圆',
+  kaiti: '楷体',
+  simsun: '宋体',
+  comic: '漫画体',
+  system: '系统默认',
+};
+
 function globalCards() {
-  return [globalFlagsCard, voiceCard, balanceCard, fontCard, physicsCard, motionCard, modelCard, memoryCard, environmentCard, advancedCard];
+  return [globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, menuCard, advancedCard];
 }
 
 function setGlobal(key, value) {
@@ -19,31 +29,47 @@ function setGlobal(key, value) {
 
 function globalFlagsCard() {
   const g = state.globals;
-  return card('全局开关', '对所有宠物生效；保存后立即写盘。', [
-    toggleRow('g-notify', '系统通知', '对话完成、生成失败、权限申请等事件弹出系统通知。', g.notificationsEnabled, (value) => setGlobal('notificationsEnabled', value)),
-    toggleRow('g-notify-focused', '前台聚焦时也提醒', '开着本页、窗口在前台时照样弹通知、照样播报工作状态语音。默认关闭。', g.notifyWhenFocused, (value) => setGlobal('notifyWhenFocused', value)),
-    toggleRow('g-name-tip', '悬浮显示名字', '鼠标移到宠物身上时弹出名字提示；关掉后只留宠物本体。', g.nameTooltipEnabled, (value) => setGlobal('nameTooltipEnabled', value)),
-    toggleRow('g-auto-silent', '自动化任务静默', '定时任务触发的轮次完全静默：不显示工作状态、不播报、不弹通知；手动消息不受影响。', g.automationSilent, (value) => setGlobal('automationSilent', value)),
-    toggleRow('g-whisper-image', '碎碎念配图', '碎碎念时配一张表情包：只开配图或本次无截图时随机；和屏幕截图同开且本次有截图时由模型按截图挑选。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
-    toggleRow('g-whisper-screenshot', '碎碎念屏幕截图', '碎碎念时附带当前屏幕截图作为语境；和配图同开时由模型按截图挑配图。默认关闭。', g.whisperScreenshotEnabled, (value) => setGlobal('whisperScreenshotEnabled', value)),
-    toggleRow('g-chat-image', '对话配图', '对话时把表情包清单交给模型按语境选图。', g.chatImageEnabled, (value) => setGlobal('chatImageEnabled', value)),
-    toggleRow('g-chat-anim', '对话动作联动', '对话时让模型挑一个动作当场表演。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
-    toggleRow('g-confine', '锁定在当前屏幕', '抛掷与自主漫游只在当前所在的这块屏幕里活动。', g.confineToScreen, (value) => setGlobal('confineToScreen', value)),
-    toggleRow('g-always-on-top', '窗口置顶', '开启时桌面宠物始终浮在其他窗口之上；关闭后可被其他窗口正常遮挡。', g.alwaysOnTop, (value) => setGlobal('alwaysOnTop', value)),
-    toggleRow('g-show-in-taskbar', '显示任务栏', '在任务栏显示桌宠窗口。Windows 10 的直播/录屏软件需要任务栏按钮才能捕获桌宠；没有这类需求时无需开启。', g.showInTaskbar, (value) => setGlobal('showInTaskbar', value)),
-    toggleRow('g-tray', '系统托盘图标', '桌面模式常驻托盘；关掉后只能从任务栏找回。', g.trayEnabled, (value) => setGlobal('trayEnabled', value)),
+  return card('全局开关', '这些开关作用于所有宠物；修改后点「保存」。', [
+    make('div', { class: 'dsh-pet-cfg__globalGroups' }, [
+      cfgGroup('通知与静默', [
+        make('div', { class: 'dsh-pet-cfg__globalItems' }, [
+          toggleRow('g-notify', '系统通知', '对话完成、出错或需要确认时弹出系统通知；默认仅失焦时提醒。', g.notificationsEnabled, (value) => setGlobal('notificationsEnabled', value)),
+          toggleRow('g-notify-focused', '前台聚焦时也提醒', '窗口在前台时也弹出通知并播报状态语音。', g.notifyWhenFocused, (value) => setGlobal('notifyWhenFocused', value)),
+          toggleRow('g-auto-silent', '自动化任务静默', '定时任务触发时保持静默，不影响手动消息。', g.automationSilent, (value) => setGlobal('automationSilent', value)),
+        ]),
+      ]),
+      cfgGroup('交互与显示', [
+        make('div', { class: 'dsh-pet-cfg__globalItems' }, [
+          toggleRow('g-name-tip', '悬浮显示名字', '鼠标悬停在宠物上时显示名字。', g.nameTooltipEnabled, (value) => setGlobal('nameTooltipEnabled', value)),
+        ]),
+      ]),
+      cfgGroup('桌面窗口', [
+        make('div', { class: 'dsh-pet-cfg__globalItems' }, [
+          toggleRow('g-confine', '锁定在当前屏幕', '宠物抛掷与漫游只限当前屏幕。', g.confineToScreen, (value) => setGlobal('confineToScreen', value)),
+          toggleRow('g-always-on-top', '窗口置顶', '开启时位于其他窗口上方；关闭后可被正常遮挡。', g.alwaysOnTop, (value) => setGlobal('alwaysOnTop', value)),
+          toggleRow('g-show-in-taskbar', '显示任务栏', '在任务栏显示桌宠窗口。Windows 10 的直播/录屏软件需要任务栏按钮才能捕获桌宠；没有这类需求时无需开启。', g.showInTaskbar, (value) => setGlobal('showInTaskbar', value)),
+          toggleRow('g-tray', '系统托盘', '桌面模式常驻托盘；关掉后只能从任务栏找回。', g.trayEnabled, (value) => setGlobal('trayEnabled', value)),
+        ]),
+      ]),
+    ]),
   ]);
 }
 
 function environmentCard() {
   const g = state.globals;
-  const feedback = make('p', { class: 'fieldHint', text: '', hidden: true });
-  const show = (text) => {
+  const feedback = make('p', { class: 'dsh-pet-cfg__msg', hidden: true });
+  const show = (text, error) => {
     feedback.textContent = text;
+    feedback.className = 'dsh-pet-cfg__msg' + (error ? ' is-err' : '');
     feedback.hidden = false;
   };
-  const input = make('input', { type: 'text', id: 'g-env-city', value: g.environmentCity || '' });
-  input.placeholder = '留空 = 自动定位';
+  const input = make('input', {
+    type: 'text',
+    id: 'g-env-city',
+    value: g.environmentCity || '',
+    class: 'dsh-pet-cfg__inp',
+    placeholder: '留空 = 自动定位',
+  });
   input.addEventListener('input', () => {
     setGlobal('environmentCity', input.value);
     markDirty(true);
@@ -59,7 +85,7 @@ function environmentCard() {
     callApi('POST', '/environment?fresh=1&ip=1')
       .then((facts) => {
         if (!facts || typeof facts.city !== 'string' || !facts.city) {
-          show('宿主没有返回城市（IP 定位失败），请手动填写。');
+          show('宿主没有返回城市（IP 定位失败），请手动填写。', true);
           return;
         }
         input.value = facts.city;
@@ -67,14 +93,14 @@ function environmentCard() {
         markDirty(true);
         show('已填入：' + facts.city + '（点保存生效）');
       })
-      .catch((error) => show('检测失败：' + (error && error.message ? error.message : String(error))))
+      .catch((error) => show('检测失败：' + (error && error.message ? error.message : String(error)), true))
       .finally(() => {
         detect.textContent = '检测';
         detect.disabled = false;
       });
   });
-  return card('环境与定位', '天气查哪座城市。留空 = 按出口 IP 自动定位；填了城市名就按它查。', [
-    fieldRow('g-env-city', '城市', make('div', { class: 'row' }, [input, detect]), '填城市名即可，「扬州」和「扬州市」都行。'),
+  return card('环境与定位', '天气查询使用的城市。', [
+    fieldRow('g-env-city', '城市', make('div', { class: 'dsh-pet-cfg__row' }, [input, detect]), '填写城市名，如「扬州」。'),
     feedback,
   ]);
 }
@@ -94,26 +120,30 @@ function voiceCard() {
   });
   const soundDir = state.meta && state.meta.sounds ? '（目录：' + state.meta.sounds + '）' : '';
   return card('音效与语音', '点击音效、语音播报与语音识别；点击音效音量与播报音量互相独立。', [
-    make('div', { class: 'fieldLabel', text: '点击' }),
-    toggleRow('g-click', '点击音效', '点击宠物时播放内置音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
-    make('div', { class: 'grid2' }, [
-      selectField('g-click-name', '音效', g.clickSoundName, clickSoundOptions, (value) => setGlobal('clickSoundName', value), '只显示去掉扩展名的文件名；把音频放到点击音效目录后刷新本页。' + soundDir),
-      numberField('g-click-volume', '点击音效音量（0–1）', g.clickSoundVolume, (value) => setGlobal('clickSoundVolume', clampNumber(value, 0, 1, 0.5)), { min: 0, max: 1, step: 0.05 }),
+    cfgGroup('点击', [
+      make('div', { class: 'dsh-pet-cfg__globalItems' }, [
+        toggleRow('g-click', '点击音效', '点击宠物时播放音效。', g.clickSoundEnabled, (value) => setGlobal('clickSoundEnabled', value)),
+      ]),
+      make('div', { class: 'dsh-pet-cfg__grid2' }, [
+        selectField('g-click-name', '音效', g.clickSoundName, clickSoundOptions, (value) => setGlobal('clickSoundName', value), '把 .wav / .mp3 / .ogg / .m4a 放进点击音效目录，刷新本页后即可选择。' + soundDir),
+        numberField('g-click-volume', '点击音效音量', g.clickSoundVolume, (value) => setGlobal('clickSoundVolume', clampNumber(value, 0, 1, 0.5)), { min: 0, max: 1, step: 0.05, hint: '点击音效音量：0 为静音，0.5 为默认，1 为最大。不影响语音播报。' }),
+      ]),
     ]),
-    make('div', { class: 'fieldLabel', text: '播报' }),
-    make('div', { class: 'grid2' }, [
-      toggleRow('g-voice', '手动播报', '右键菜单与斜杠命令触发的碎碎念、对话回复念出来。', g.voiceEnabled, (value) => setGlobal('voiceEnabled', value)),
-      toggleRow('g-voice-whisper', '周期碎碎念也念出来', '定时生成的那句碎碎念念出来。', g.voiceWhisperEnabled, (value) => setGlobal('voiceWhisperEnabled', value)),
+    cfgGroup('播报', [
+      make('div', { class: 'dsh-pet-cfg__grid4' }, [
+        toggleRow('g-voice', '手动播报', '朗读手动触发的碎碎念与对话回复。', g.voiceEnabled, (value) => setGlobal('voiceEnabled', value)),
+        toggleRow('g-voice-whisper', '碎碎念播报', '朗读定时生成的碎碎念。', g.voiceWhisperEnabled, (value) => setGlobal('voiceWhisperEnabled', value)),
+        toggleRow('g-voice-todo', '待办播报', '朗读到点的待办提醒。', g.voiceTodoEnabled, (value) => setGlobal('voiceTodoEnabled', value)),
+        toggleRow('g-voice-notify', '通知播报', '任务完成、出错或等待确认时朗读状态文案。', g.voiceNotifyEnabled, (value) => setGlobal('voiceNotifyEnabled', value)),
+      ]),
+      make('div', { class: 'dsh-pet-cfg__grid2' }, [
+        selectField('g-voice-name', '音色', g.voiceName, voices.map((voice) => ({ value: voice.id, label: voice.name + (voice.tag ? '（' + voice.tag + '）' : ''), group: voice.provider })), (value) => setGlobal('voiceName', value), '选择播报音色。'),
+        numberField('g-voice-volume', '音量', g.voiceVolume, (value) => setGlobal('voiceVolume', clampNumber(value, 0, 1, 1)), { min: 0, max: 1, step: 0.05, hint: '播报音量：0 为静音，1 为最大。' }),
+      ]),
     ]),
-    make('div', { class: 'grid2' }, [
-      toggleRow('g-voice-todo', '待办提醒也念出来', '到点的待办提醒念出来。', g.voiceTodoEnabled, (value) => setGlobal('voiceTodoEnabled', value)),
-      toggleRow('g-voice-notify', '通知播报', '任务完成、出错、等你确认时念一句配置的工作状态文案；页面被藏起来也照样念。', g.voiceNotifyEnabled, (value) => setGlobal('voiceNotifyEnabled', value)),
+    make('div', { class: 'dsh-pet-cfg__grid2' }, [
+      selectField('g-speech-provider', '语音识别', g.speechProvider, speechProviders.map((item) => ({ value: item.id, label: item.name })), (value) => setGlobal('speechProvider', value), '语音输入使用的识别实现。'),
     ]),
-    make('div', { class: 'grid2' }, [
-      selectField('g-voice-name', '音色', g.voiceName, voices.map((voice) => ({ value: voice.id, label: voice.name + (voice.tag ? ' · ' + voice.tag : ''), group: voice.provider })), (value) => setGlobal('voiceName', value)),
-      numberField('g-voice-volume', '音量（0–1）', g.voiceVolume, (value) => setGlobal('voiceVolume', clampNumber(value, 0, 1, 1)), { min: 0, max: 1, step: 0.05 }),
-    ]),
-    selectField('g-speech-provider', '语音识别', g.speechProvider, speechProviders.map((item) => ({ value: item.id, label: item.name })), (value) => setGlobal('speechProvider', value), '按住录音后交给哪个实现转写。装了对应插件才会出现多个选项；选中的实现不可用时识别会明确报错，不会自动换一个。'),
   ]);
 }
 
@@ -124,42 +154,49 @@ function balanceCard() {
   const options = [{ value: '', label: '跟随当前对话服务商' }].concat(
     providers.map((item) => ({ value: item.id, label: item.name })),
   );
-  return card('余额', '查余额用哪个服务商。默认跟随当前对话服务商，用同一家的密钥。', [
-    selectField('g-balance-provider', '余额服务商', g.balanceProvider, options, (value) => setGlobal('balanceProvider', value), '指定某一家时改用那一栏已保存的密钥；选项来自已注册的服务商，装了第三方余额插件才会出现更多。'),
+  return card('余额', '查询余额使用的服务商。', [
+    selectField('g-balance-provider', '余额服务商', g.balanceProvider, options, (value) => setGlobal('balanceProvider', value), '查询余额使用的服务商；默认跟随当前对话。'),
   ]);
 }
 
 function fontCard() {
   const g = state.globals;
-  return card('外观与字体', '气泡、悬浮提示与对话窗共用的字体。', [
-    selectField('g-font-family', '字体', g.font.family, FONT_IDS.map((id) => ({ value: id, label: id })), (value) => { g.font = Object.assign({}, g.font, { family: value }); }),
-    numberField('g-font-size', '字号（px）', g.font.size, (value) => { g.font = Object.assign({}, g.font, { size: clampNumber(value, 4, 200, 21) }); }, { min: 4, max: 200, step: 1, hint: '只影响气泡与悬浮提示，对话窗字号不变。' }),
-    toggleRow('g-font-follow', '字号随宠物大小缩放', '关掉后恒为上面的字号，不随窗口尺寸变化。', g.font.followPet, (value) => { g.font = Object.assign({}, g.font, { followPet: value }); }),
+  return card('外观与字体', '气泡、提示、对话窗与得分弹窗的字体；字号仅影响气泡与提示。', [
+    make('div', { class: 'dsh-pet-cfg__grid2' }, [
+      selectField('g-font-family', '字体', g.font.family, FONT_IDS.map((id) => ({ value: id, label: FONT_LABELS[id] || id })), (value) => { g.font = Object.assign({}, g.font, { family: value }); }, '非内置字体使用系统字体，缺失时自动回退。'),
+      numberField('g-font-size', '字号（px）', g.font.size, (value) => { g.font = Object.assign({}, g.font, { size: clampNumber(value, 4, 200, 21) }); }, { min: 4, max: 200, step: 1, hint: '气泡正文字号（4~200），提示文字按比例缩放。' }),
+    ]),
+    make('div', { class: 'dsh-pet-cfg__grid2' }, [
+      toggleRow('g-font-follow', '字号随宠物大小缩放', '字号是否随宠物大小缩放。', g.font.followPet, (value) => { g.font = Object.assign({}, g.font, { followPet: value }); }),
+    ]),
     // 笔记面板大小：三档预设，只改面板的宽与高（一屏多读几行），不改文字大小——
     // 文字仍由上面的「字号」决定。宽度锚在气泡字号上，所以紧凑档也不会窄于待办面板。
-    selectField('g-note-scale', '笔记面板大小', String(state.globals.notePanelScale), [
-      { value: '0.85', label: '紧凑' },
-      { value: '1', label: '标准' },
-      { value: '1.25', label: '宽松' },
-    ], (value) => setGlobal('notePanelScale', Number(value)), '只改面板的宽与高（一屏多读几行），文字大小仍由上面的字号决定；不影响气泡与待办面板。'),
+    make('div', { class: 'dsh-pet-cfg__grid2' }, [
+      selectField('g-note-scale', '笔记面板大小', String(state.globals.notePanelScale), [
+        { value: '0.85', label: '紧凑' },
+        { value: '1', label: '标准' },
+        { value: '1.25', label: '宽松' },
+      ], (value) => setGlobal('notePanelScale', Number(value)), '只调整笔记面板大小，不改变文字字号。'),
+    ]),
   ]);
 }
 
 function physicsCard() {
   const g = state.globals;
-  return card('拖拽与抛掷手感', '所有宠物共用；数值改动保存后生效。', [
-    make('div', { class: 'grid2' }, [
-      numberField('g-gravity', '重力加速度（px/s²）', g.physics.gravity, (value) => { g.physics = Object.assign({}, g.physics, { gravity: clampNumber(value, 0, 10000, 1400) }); }, { min: 0, max: 10000, step: 10 }),
-      numberField('g-restitution', '碰壁弹性（0–1）', g.physics.restitution, (value) => { g.physics = Object.assign({}, g.physics, { restitution: clampNumber(value, 0, 1, 0.78) }); }, { min: 0, max: 1, step: 0.01 }),
+  return card('物理（拖拽抛掷手感）', '拖拽与抛掷手感，对所有宠物生效。', [
+    make('div', { class: 'dsh-pet-cfg__grid4' }, [
+      numberField('g-gravity', '重力', g.physics.gravity, (value) => { g.physics = Object.assign({}, g.physics, { gravity: clampNumber(value, 0, 10000, 1400) }); }, { min: 0, max: 10000, step: 50, hint: '越大下落越快；0 为无重力。' }),
+      numberField('g-restitution', '弹性', g.physics.restitution, (value) => { g.physics = Object.assign({}, g.physics, { restitution: clampNumber(value, 0, 1, 0.78) }); }, { min: 0, max: 1, step: 0.01, hint: '反弹力度：0 不反弹，1 完全弹性。' }),
+      numberField('g-friction', '接触摩擦', g.physics.groundFriction, (value) => { g.physics = Object.assign({}, g.physics, { groundFriction: clampNumber(value, 0, 30, 2.5) }); }, { min: 0, max: 30, step: 0.1, hint: '接触面的减速强度；0 像冰面。' }),
+      numberField('g-power', '总力度', g.physics.throwPower, (value) => { g.physics = Object.assign({}, g.physics, { throwPower: clampNumber(value, 0.1, 5, 1) }); }, { min: 0.05, max: 5, step: 0.05, hint: '拖拽跟手与抛掷力度的倍率，1 为默认。' }),
     ]),
-    make('div', { class: 'grid2' }, [
-      numberField('g-friction', '接触面摩擦（/s）', g.physics.groundFriction, (value) => { g.physics = Object.assign({}, g.physics, { groundFriction: clampNumber(value, 0, 30, 2.5) }); }, { min: 0, max: 30, step: 0.1 }),
-      numberField('g-power', '总力度', g.physics.throwPower, (value) => { g.physics = Object.assign({}, g.physics, { throwPower: clampNumber(value, 0.1, 5, 1) }); }, { min: 0.1, max: 5, step: 0.1 }),
+    make('div', { class: 'dsh-pet-cfg__grid3' }, [
+      toggleRow('g-ceiling', '顶部反弹', '关闭后宠物可从屏幕顶部飞出。', g.physics.ceilingBounce !== false, (value) => { g.physics = Object.assign({}, g.physics, { ceilingBounce: value }); }),
+      toggleRow('g-collide', '宠物互撞', '飞行中撞到其他宠物时互相弹开。', g.physics.petCollision !== false, (value) => { g.physics = Object.assign({}, g.physics, { petCollision: value }); }),
+      toggleRow('g-spring', '弹簧跟手', '开启时拖拽略有延迟，关闭后紧跟鼠标。', g.physics.dragSpring !== false, (value) => { g.physics = Object.assign({}, g.physics, { dragSpring: value }); }),
+      toggleRow('g-impact', '撞击动画', '撞到边界或其他宠物时播放碰撞动画。', g.physics.impactAnimEnabled !== false, (value) => { g.physics = Object.assign({}, g.physics, { impactAnimEnabled: value }); }),
+      toggleRow('g-tilt', '飞行倾斜', '开启后飞行时随速度方向倾斜。', g.physics.flightTilt !== false, (value) => { g.physics = Object.assign({}, g.physics, { flightTilt: value }); }),
     ]),
-    toggleRow('g-ceiling', '顶部反弹', '关掉后上方没有边界，抛掷可以飞出屏幕顶部。', g.physics.ceilingBounce !== false, (value) => { g.physics = Object.assign({}, g.physics, { ceilingBounce: value }); }),
-    toggleRow('g-collide', '宠物互相碰撞', '飞行中的宠物撞到其它宠物时按动量弹开。', g.physics.petCollision !== false, (value) => { g.physics = Object.assign({}, g.physics, { petCollision: value }); }),
-    toggleRow('g-spring', '弹簧跟手', '开（默认）= 拖拽时用弹簧追指针，有一点延迟、手感柔和；关 = 刚性实时跟随，宠物直接贴住鼠标。不影响甩出力度。', g.physics.dragSpring !== false, (value) => { g.physics = Object.assign({}, g.physics, { dragSpring: value }); }),
-    toggleRow('g-tilt', '飞行倾斜', '开（默认）= 甩出去后身体随速度方向倾斜，落地或静止后回正；关 = 身体始终直立。只改姿态，不改飞行轨迹。', g.physics.flightTilt !== false, (value) => { g.physics = Object.assign({}, g.physics, { flightTilt: value }); }),
   ]);
 }
 
@@ -179,22 +216,28 @@ function motionCard() {
       weights[key] = Math.round(Math.min(Math.max(value, 0), max));
       syncAction();
     }, { min: 0, max: 100, step: 1 });
-  return card('动作频率', '四个框：待机 / 转向 / 移动可改，随机动作自动算（= 100 − 其余三项）。所有宠物共用；pet pack 可在自己种类文件里覆盖。', [
-    make('div', { class: 'grid2' }, [
-      weightField('idle', '待机（%）'),
-      weightField('turn', '转向（%）'),
-      weightField('move', '移动（%）'),
-      numberField(actionId, '随机动作（%，自动）', actionValue(), () => {}, { min: 0, max: 100, step: 1, readOnly: true }),
+  return card('动作频率', '待机、转向、移动可调，随机动作占剩余比例。', [
+    make('div', { class: 'dsh-pet-cfg__grid4' }, [
+      weightField('idle', '待机'),
+      weightField('turn', '转向'),
+      weightField('move', '移动'),
+      numberField(actionId, '随机动作', actionValue(), () => {}, { min: 0, max: 100, step: 1, readOnly: true }),
     ]),
   ]);
 }
 
 function modelCard() {
   const g = state.globals;
-  return card('对话上下文', '模型与接入方式在「AI 服务商」页配置；这里管对话保留多少上下文。', [
-    make('div', { class: 'grid2' }, [
-      numberField('g-memory', '对话记忆轮数', g.chatMemoryRounds, (value) => setGlobal('chatMemoryRounds', Math.round(clampNumber(value, 0, 100, 0))), { min: 0, max: 100, step: 1, hint: '0 表示不带历史。' }),
-      numberField('g-image-limit', '配图张数上限', g.chatImageLimit, (value) => setGlobal('chatImageLimit', Math.round(clampNumber(value, 0, 50, 0))), { min: 0, max: 50, step: 1, hint: '对话及带截图的碎碎念最多发给模型的表情包数量；0 表示不限制。' }),
+  return card('对话与上下文', '模型与接入方式在下方「模型连接」里设置；这里管对话保留多少上下文和对话开关。', [
+    make('div', { class: 'dsh-pet-cfg__grid4' }, [
+      numberField('g-memory', '对话历史条数', g.chatMemoryRounds, (value) => setGlobal('chatMemoryRounds', Math.round(clampNumber(value, 0, 100, 0))), { min: 0, max: 100, step: 1, hint: '每次对话携带的历史轮数；0 为不带历史。' }),
+      numberField('g-image-limit', '对话配图张数上限', g.chatImageLimit, (value) => setGlobal('chatImageLimit', Math.round(clampNumber(value, 0, 50, 0))), { min: 0, max: 50, step: 1, hint: '对话及带截图的碎碎念最多提供给模型的表情包数量；0 为不限制。' }),
+    ]),
+    make('div', { class: 'dsh-pet-cfg__grid4' }, [
+      toggleRow('g-whisper-image', '碎碎念配图', '碎碎念配图：和屏幕截图同开且本次有截图时由模型按画面挑选，否则随机附一张。', g.whisperImageEnabled, (value) => setGlobal('whisperImageEnabled', value)),
+      toggleRow('g-whisper-screenshot', '碎碎念屏幕截图', '碎碎念时附带当前屏幕截图作为参考。默认关闭。', g.whisperScreenshotEnabled, (value) => setGlobal('whisperScreenshotEnabled', value)),
+      toggleRow('g-chat-image', '对话配图', '对话时由 AI 按语境选择一张表情包。', g.chatImageEnabled, (value) => setGlobal('chatImageEnabled', value)),
+      toggleRow('g-chat-anim', '对话动作联动', '对话时由 AI 选择动作并当场播放。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
     ]),
   ]);
 }
@@ -205,26 +248,26 @@ function memoryCard() {
   const isPowerContext = g.memory.provider === POWERCONTEXT_ID;
   // PowerContext 的参数只属于它：选中别家时整块隐藏。用 hidden 切换而不是整卡重渲染——
   // 重渲染会把正在输入的光标位置丢掉。
-  const details = make('div', { class: 'grid2', hidden: !isPowerContext }, [
+  const details = make('div', { class: 'dsh-pet-cfg__grid2', hidden: !isPowerContext }, [
     textField('g-pc-endpoint', 'PowerContext 地址', g.memory.powercontext.endpoint, (value) => {
       g.memory.powercontext = Object.assign({}, g.memory.powercontext, { endpoint: value });
-    }, { hint: '本机 PowerContext 服务的根地址，例如 http://127.0.0.1:8000。' }),
+    }, { hint: 'PowerContext 服务地址。' }),
     textField('g-pc-token', '访问令牌', g.memory.powercontext.token, (value) => {
       g.memory.powercontext = Object.assign({}, g.memory.powercontext, { token: value });
-    }, { secret: true, hint: '服务端没开认证时留空。令牌只存在本机配置里，不进日志。' }),
+    }, { secret: true, hint: '访问令牌；无需认证时留空，只保存在本机。' }),
   ]);
-  const optimize = make('div', { hidden: !isPowerContext }, [
-    toggleRow('g-pc-optimize', '查询优化', '开启后用模型把这句话改写成检索查询，并带上最近两轮还原指代。默认关闭：指代通常指向刚说过的话，那些轮次本来就在对话历史里。', g.memory.powercontext.optimizeQuery, (value) => {
+  const optimize = make('div', { class: 'dsh-pet-cfg__grid2', hidden: !isPowerContext }, [
+    toggleRow('g-pc-optimize', '查询优化', '用模型改写检索查询，提高记忆召回效果。', g.memory.powercontext.optimizeQuery, (value) => {
       g.memory.powercontext = Object.assign({}, g.memory.powercontext, { optimizeQuery: value });
     }),
   ]);
-  return card('长期记忆', '对话时用哪个记忆实现；下面的地址、令牌与开关只属于 PowerContext。', [
-    selectField('g-memory-provider', '记忆实现', g.memory.provider, memoryProviders.map((item) => ({ value: item.id, label: item.name })), (value) => {
+  return card('长期记忆', '选择对话使用的长期记忆实现。', [
+    selectField('g-memory-provider', '长期记忆', g.memory.provider, memoryProviders.map((item) => ({ value: item.id, label: item.name })), (value) => {
       g.memory.provider = value;
       const show = value === POWERCONTEXT_ID;
       details.hidden = !show;
       optimize.hidden = !show;
-    }, '对话时用哪个记忆实现。内置的只带最近若干轮历史；装了第三方记忆插件才会出现更多选项，找不到对应实现时回落内置。'),
+    }, '选择对话使用的长期记忆实现。'),
     details,
     optimize,
   ]);

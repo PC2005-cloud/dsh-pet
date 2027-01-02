@@ -79,8 +79,12 @@ async function loadAvatar(image, assetRoot) {
   }
 }
 
-async function uploadAvatar(assetRoot, file, result, image) {
-  setStatus(result, '正在上传…');
+async function uploadAvatar(assetRoot, file, image, mask) {
+  const status = typeof byId === 'function' ? byId('pet-status') : null;
+  if (mask) {
+    if (mask.classList) mask.classList.add('is-busy');
+    mask.textContent = '上传中…';
+  }
   try {
     const base64 = await encodeAvatar(file);
     const response = await fetch(API + '/pet-avatar?root=' + encodeURIComponent(assetRoot), {
@@ -97,9 +101,17 @@ async function uploadAvatar(assetRoot, file, result, image) {
     // 用自增而不是 Date.now()：同一毫秒内连着传两张时，版本号必须仍然变化。
     avatarVersion += 1;
     await loadAvatar(image, assetRoot);
-    setStatus(result, '头像已更新。', 'ok');
+    if (mask) {
+      if (mask.classList) mask.classList.remove('is-busy');
+      mask.textContent = '更换';
+    }
+    if (status) setStatus(status, '头像已更新。', 'ok');
   } catch (error) {
-    setStatus(result, error && error.message ? error.message : String(error), 'error');
+    if (mask) {
+      if (mask.classList) mask.classList.remove('is-busy');
+      mask.textContent = '更换';
+    }
+    if (status) setStatus(status, error && error.message ? error.message : String(error), 'error');
   }
 }
 
@@ -108,30 +120,32 @@ function avatarRow(pet) {
   const assetRoot = pet.assetRoot || state.entry;
   // pet/ 只归 pet pack：内置条目用包内 logo，只给预览不给上传，与服务端的拒绝保持一致。
   const editable = assetRoot !== 'main';
-  const image = make('img', { class: 'avatarImg', alt: '头像' });
+  const image = make('img', { class: 'dsh-pet-cfg__avatarImg', alt: '头像' });
   void loadAvatar(image, editable ? assetRoot : '');
-  const result = make('p', { class: 'status' });
-  const children = [
-    make('p', {
-      class: 'fieldHint',
-      text: editable
-        ? '头像按素材根保存，同一素材根的宠物共用一张；支持 PNG / JPEG / WebP / GIF，超过长边 ' + AVATAR_MAX_SIDE + ' 会自动缩小。'
-        : '内置条目固定用包里的 logo，不能单独换；要给文件宠物换头像，请切到它所在的条目。',
-    }),
-  ];
-  if (editable) {
-    const input = make('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
-    const upload = make('button', { class: 'btn', type: 'button', text: '上传头像' });
-    upload.addEventListener('click', () => input.click());
-    input.addEventListener('change', () => {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (file) void uploadAvatar(assetRoot, file, result, image);
-    });
-    children.push(upload, input);
+  const column = make('div', { class: 'dsh-pet-cfg__avatarCol' });
+  if (!editable) {
+    column.append(image);
+    return column;
   }
-  children.push(result);
-  return make('div', { class: 'avatarRow' }, [image, make('div', { class: 'avatarBox' }, children)]);
+  const pick = make('div', {
+    class: 'dsh-pet-cfg__avatarPick',
+    'data-tip': '宠物在对话中显示的头像；上传后立即生效。',
+  });
+  const mask = make('span', { class: 'dsh-pet-cfg__avatarMask', text: '更换' });
+  const input = make('input', {
+    class: 'dsh-pet-cfg__file',
+    type: 'file',
+    accept: 'image/png,image/jpeg,image/webp,image/gif',
+    'aria-label': '上传头像',
+  });
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (file) void uploadAvatar(assetRoot, file, image, mask);
+  });
+  pick.append(image, mask, input);
+  column.append(pick);
+  return column;
 }
 `;
 }

@@ -75,6 +75,7 @@ function harness(options: { width?: number; height?: number; reply?: unknown } =
   const requests: Recorded[] = [];
   const reply = options.reply ?? { ok: true };
   let blobs = 0;
+  const status = make('p');
   const context: Record<string, unknown> = {
     API,
     TOKEN: 'test-token',
@@ -84,6 +85,7 @@ function harness(options: { width?: number; height?: number; reply?: unknown } =
       node.textContent = text;
       node.dataset.kind = kind ?? '';
     },
+    byId: () => status,
     encodeURIComponent,
     JSON,
     Math,
@@ -125,7 +127,7 @@ function harness(options: { width?: number; height?: number; reply?: unknown } =
     },
   };
   runInNewContext(avatarScript({ logoUrl: LOGO, maxSide: AVATAR_MAX_SIDE_PX }), context);
-  return { context, requests };
+  return { context, requests, status };
 }
 
 /** 等两轮事件循环：预览取图与上传都是异步的。 */
@@ -134,10 +136,10 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-/** 从行里取出隐藏的 file input（它在 .avatarBox 里，不在行根上）。 */
+/** 从行里取出头像格里的 file input。 */
 function fileInput(row: FakeNode): FakeNode {
-  const box = row.children.find((child) => child.props.class === 'avatarBox');
-  const input = box?.children.find((child) => child.props.type === 'file');
+  const pick = row.children.find((child) => child.props.class === 'dsh-pet-cfg__avatarPick');
+  const input = pick?.children.find((child) => child.props.type === 'file');
   assert.ok(input, '可换头像的条目必须带隐藏的 file input');
   return input;
 }
@@ -157,18 +159,8 @@ test('内置条目：照样显示预览，但没有上传按钮', async () => {
   assert.match(requests[0].url, /^\/dsh-pet-7340\/logo\?v=\d+$/, '内置条目取包内 logo，不带 root');
   assert.equal(requests[0].headers['X-DSH-Pet-Token'], 'test-token', '取图必须带令牌，否则打包版 403');
   assert.match(row.children[0].src, /^blob:avatar-/, '预览走 blob，不把地址直接塞进 img src');
-  const box = row.children.find((child) => child.props.class === 'avatarBox');
-  assert.ok(box);
-  assert.equal(
-    box.children.some((child) => child.props.type === 'file'),
-    false,
-    '内置条目不得出现文件选择框',
-  );
-  assert.equal(
-    box.children.some((child) => child.textContent === '上传头像'),
-    false,
-    '内置条目不得出现上传按钮',
-  );
+  assert.equal(row.children.length, 1, '内置条目只有头像预览，没有可点击的头像格');
+  assert.equal(row.children[0].props.class, 'dsh-pet-cfg__avatarImg');
 });
 
 test('素材根条目：条目名就是素材根，取图地址带 root 与版本号', async () => {
@@ -205,15 +197,15 @@ test('超过长边上限：先缩边再上传 PNG', async () => {
   assert.deepEqual(JSON.parse(upload.body), { base64: 'SCALED' });
 });
 
-test('服务端拒绝：把它的文案原样显示出来', async () => {
-  const { context } = harness({ reply: { ok: false, message: '只支持 PNG / JPEG / WebP / GIF' } });
+test('服务端拒绝：底部状态原样显示文案，头像遮罩恢复', async () => {
+  const { context, status } = harness({ reply: { ok: false, message: '只支持 PNG / JPEG / WebP / GIF' } });
   const row = (context.avatarRow as (pet: Record<string, never>) => FakeNode)({});
   await settle();
-  const box = row.children.find((child) => child.props.class === 'avatarBox');
-  assert.ok(box);
-  const status = box.children[box.children.length - 1];
   await pick(fileInput(row), { base64: 'ORIGINAL' });
+  const pickNode = row.children.find((child) => child.props.class === 'dsh-pet-cfg__avatarPick');
+  const mask = pickNode?.children.find((child) => child.props.class === 'dsh-pet-cfg__avatarMask');
   assert.equal(status.textContent, '只支持 PNG / JPEG / WebP / GIF');
+  assert.equal(mask?.textContent, '更换');
   assert.equal(status.dataset.kind, 'error');
 });
 

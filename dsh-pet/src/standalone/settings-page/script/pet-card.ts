@@ -8,22 +8,6 @@
 /** 生成宠物卡片片段。 */
 export function petCardScript(): string {
   return `
-function petBar() {
-  const list = currentPets();
-  const options = list.map((pet, index) => ({ value: String(index), label: (pet.name || pet.id) + '（' + pet.id + '）' }));
-  const picker = createSelect(options, String(state.petIndex), (value) => {
-    state.petIndex = Number(value);
-    renderPetsPanel();
-  });
-  picker.root.id = 'pet-picker';
-  picker.root.firstElementChild.setAttribute('aria-label', '选择宠物');
-  return make('div', { class: 'petBar' }, [
-    picker.root,
-    button('新增', addPet),
-    button('删除', removePet, { danger: true }),
-  ]);
-}
-
 function addPet() {
   const list = currentPets();
   let index = list.length + 1;
@@ -81,61 +65,64 @@ function petCard() {
   const list = currentPets();
   const pet = list[state.petIndex];
   if (!pet) {
-    return card('宠物', null, [
-      make('p', { class: 'empty', text: '这个条目下还没有实例，点「新增」加一只。' }),
-      make('div', { class: 'testRow' }, [button('新增', addPet)]),
+    return card('宠物配置', '编辑当前宠物的外观、显示位置与功能。', [
+      make('p', { class: 'dsh-pet-cfg__note', text: '暂无宠物，点击「添加宠物」创建。' }),
+      make('div', { class: 'dsh-pet-cfg__cardActs' }, [button('添加宠物', addPet)]),
     ]);
   }
   if (!pet.position) pet.position = { corner: 'bottom-right', marginX: 40, marginY: 40 };
-  const sizePercent = typeof pet.sizePercent === 'number' ? String(pet.sizePercent) : '';
   const children = [
-    petBar(),
-    avatarRow(pet),
-    textField('pet-name', '显示名', pet.name || '', (value) => { pet.name = value; }),
-    textField('pet-id', '标识（id）', pet.id, (value) => { pet.id = value.trim(); }, { disabled: true, hint: '标识决定素材目录与记忆文件，建好之后不能在这里改。' }),
-    make('div', { class: 'grid2' }, [
-      numberField('pet-size', '画框大小（px）', pet.size, (value) => { pet.size = value; }, { min: 1, step: 1 }),
-      textField('pet-size-percent', '占屏宽度（%）', sizePercent, (value) => {
-        if (value.trim() === '') delete pet.sizePercent;
-        else pet.sizePercent = Number(value);
-      }, { hint: '留空表示按 px 显示。' }),
+    make('div', { class: 'dsh-pet-cfg__topRow' }, [
+      avatarRow(pet),
+      make('div', { class: 'dsh-pet-cfg__grid2' }, [
+        textField('pet-name', '名字', pet.name || '', (value) => { pet.name = value; }, {
+          maxLength: 50,
+          hint: '显示名称；可重复，留空时使用宠物 id。',
+        }),
+        numberField('pet-size', '大小（宽度 px）', pet.size, (value) => { pet.size = value; }, {
+          min: 1,
+          step: 1,
+          hint: '高度自动按宽度 × 9/16 计算。',
+        }),
+        numberField('pet-size-percent', '屏幕宽度上限（%）', pet.sizePercent === undefined ? 20 : pet.sizePercent, (value) => {
+          pet.sizePercent = value;
+        }, {
+          min: 1,
+          step: 1,
+          hint: '最多占屏幕宽度的百分比；100 = 一屏宽。',
+        }),
+        selectField('pet-display', '显示位置', pet.display, DISPLAYS.map((value) => ({ value: value, label: displayLabel(value) })), (value) => { pet.display = value; }, 'web=浏览器 / desktop=桌面 / both=两者 / none=都不显示'),
+      ]),
     ]),
-    selectField('pet-display', '显示位置', pet.display, DISPLAYS.map((value) => ({ value: value, label: displayLabel(value) })), (value) => { pet.display = value; }, 'web=仅浏览器 / desktop=仅桌面 / both=两者都显示 / none=都不显示'),
-    make('div', { class: 'grid2' }, [
-      selectField('pet-corner', '停靠角落', pet.position.corner, CORNERS.map((value) => ({ value: value, label: cornerLabel(value) })), (value) => { pet.position.corner = value; }),
-      numberField('pet-margin-x', '水平边距（px）', pet.position.marginX, (value) => { pet.position.marginX = value; }, { step: 1 }),
+    make('div', { class: 'dsh-pet-cfg__grid3' }, [
+      selectField('pet-corner', '位置', pet.position.corner, CORNERS.map((value) => ({ value: value, label: cornerLabel(value) })), (value) => { pet.position.corner = value; }, '宠物贴近屏幕的哪个角。'),
+      numberField('pet-margin-x', '水平偏移', pet.position.marginX, (value) => { pet.position.marginX = value; }, { step: 1, hint: '距所选角落的水平偏移（px）。' }),
+      numberField('pet-margin-y', '垂直偏移', pet.position.marginY, (value) => { pet.position.marginY = value; }, { step: 1, hint: '距所选角落的垂直偏移（px）。' }),
     ]),
-    numberField('pet-margin-y', '垂直边距（px）', pet.position.marginY, (value) => { pet.position.marginY = value; }, { step: 1 }),
-    toggleRow('pet-balance', '余额功能', '开启后这只宠物会在余额变化时播动画并显示气泡。', pet.balanceEnabled !== false, (value) => { pet.balanceEnabled = value; }),
-    toggleRow('pet-whisper', '碎碎念', '按周期让模型生成一句话并播放；不需要就关掉，省调用额度。', pet.whisperEnabled !== false, (value) => { pet.whisperEnabled = value; }),
-    toggleRow('pet-work', '工作状态联动', '跟随会话状态切换动画与气泡，不调用模型。', pet.workStatusEnabled !== false, (value) => { pet.workStatusEnabled = value; }),
-    toggleRow('pet-fixed', '固定不动', '开启后随机链不再抽转向与移动；手动点播与拖拽照常。', pet.fixedEnabled === true, (value) => { pet.fixedEnabled = value; }),
-    make('div', { class: 'field' }, [
-      make('label', { for: 'pet-persona', text: '这只的人设（可选）' }),
-      personaWrap(pet),
-      make('p', { class: 'fieldHint', text: personaHint() }),
-      make('p', { class: 'fieldHint', text: '发给模型的 system = 这段 + 自动追加的名字与时间背景，别在这里重复写。' }),
+    make('div', { class: 'dsh-pet-cfg__grid4' }, [
+      toggleRow('pet-balance', '余额功能', '启用余额气泡与余额动画。', pet.balanceEnabled !== false, (value) => { pet.balanceEnabled = value; }),
+      toggleRow('pet-whisper', '碎碎念', '定时生成并显示一句碎碎念。', pet.whisperEnabled !== false, (value) => { pet.whisperEnabled = value; }),
+      toggleRow('pet-work', '工作状态联动', '跟随会话状态切换动画与气泡，不调用模型。', pet.workStatusEnabled !== false, (value) => { pet.workStatusEnabled = value; }),
+      toggleRow('pet-fixed', '宠物固定', '开启后宠物不会随机走动或转向。', pet.fixedEnabled === true, (value) => { pet.fixedEnabled = value; }),
     ]),
+    fieldRow('pet-persona', '人设（可选）', personaWrap(pet), '人设正文；名字与时间会自动追加，留空跟随所属条目。'),
   ];
-  return card('宠物', '这里编辑的是 ' + (state.entry === 'main' ? '默认条目' : state.entry) + ' 的实例；改动在点保存后写盘。', children);
-}
-
-/** 条目人设提示：占位符里放的就是条目人设正文，这里只说规则。 */
-function personaHint() {
-  if (state.prompts[state.entry]) return '留空 = 跟随所属条目的人设，输入框里的灰色文字就是那份内容。';
-  return '这个条目还没写人设；留空表示这只宠物没有系统提示词。';
+  return card('宠物配置', '编辑当前宠物的外观、显示位置与功能。', children, [
+    button('保存', savePets, { primary: true }),
+    button('删除', removePet, { danger: true }),
+  ]);
 }
 
 /** 人设输入框连同右下角的字数统计；占位符用条目人设全文。 */
 function personaWrap(pet) {
-  const wrap = make('div', { class: 'personaWrap' });
-  const area = make('textarea', { id: 'pet-persona' });
+  const wrap = make('div', { class: 'dsh-pet-cfg__persona' });
+  const area = make('textarea', { id: 'pet-persona', class: 'dsh-pet-cfg__inp dsh-pet-cfg__area' });
   area.value = typeof pet.whisperPrompt === 'string' ? pet.whisperPrompt : '';
   area.maxLength = 4000;
-  area.rows = 4;
+  area.rows = 3;
   const entryPrompt = state.prompts[state.entry] || '';
   area.placeholder = entryPrompt || '留空则没有系统提示词';
-  const count = make('span', { class: 'personaCount', text: area.value.length + ' 字' });
+  const count = make('span', { class: 'dsh-pet-cfg__count', text: area.value.length + ' 字' });
   area.addEventListener('input', () => {
     const text = area.value.trim();
     if (text) pet.whisperPrompt = area.value;

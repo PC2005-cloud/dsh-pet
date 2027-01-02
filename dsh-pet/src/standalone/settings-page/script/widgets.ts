@@ -9,16 +9,87 @@
 /** 生成控件层片段。 */
 export function widgetsScript(): string {
   return `
+let tipBubble = null;
+let tipCurrent = null;
+
+function hideTip() {
+  if (tipBubble) tipBubble.classList.remove('is-on');
+  tipCurrent = null;
+}
+
+function tipTarget(node) {
+  let current = node;
+  while (current && current.nodeType === 1) {
+    if (typeof current.getAttribute === 'function' && current.getAttribute('data-tip')) return current;
+    current = current.parentNode;
+  }
+  return null;
+}
+
+function placeTip(event) {
+  const gap = 10;
+  const width = tipBubble.offsetWidth;
+  const height = tipBubble.offsetHeight;
+  const maxX = window.innerWidth;
+  const maxY = window.innerHeight;
+  let x = event.clientX + gap;
+  if (x + width > maxX) x = event.clientX - gap - width;
+  x = Math.min(Math.max(x, 0), Math.max(0, maxX - width));
+  let y = event.clientY + gap;
+  if (y + height > maxY) y = event.clientY - gap - height;
+  y = Math.min(Math.max(y, 0), Math.max(0, maxY - height));
+  tipBubble.style.left = x + 'px';
+  tipBubble.style.top = y + 'px';
+}
+
+function showTip(target, event) {
+  const text = target.getAttribute('data-tip');
+  if (!text) return;
+  if (!tipBubble || tipBubble.parentNode !== document.body) {
+    tipBubble = make('div', { class: 'pet-cfg-tip', role: 'tooltip' });
+    document.body.append(tipBubble);
+  }
+  tipBubble.textContent = text;
+  tipBubble.classList.add('is-on');
+  placeTip(event);
+  tipCurrent = target;
+}
+
+function wireTips() {
+  document.addEventListener('pointerover', (event) => {
+    const target = tipTarget(event.target);
+    if (!target || target === tipCurrent) return;
+    showTip(target, event);
+  });
+  document.addEventListener('pointerout', (event) => {
+    const from = tipTarget(event.target);
+    if (!from) return;
+    if (tipTarget(event.relatedTarget) === from) return;
+    hideTip();
+  });
+  document.addEventListener('pointerdown', hideTip);
+  document.addEventListener('scroll', hideTip, true);
+}
+
+function q(hint) {
+  return make('i', {
+    class: 'dsh-pet-cfg__q',
+    'data-tip': hint,
+    'aria-label': hint,
+    role: 'img',
+    text: '?',
+  });
+}
+
 function fieldRow(id, label, control, hint) {
-  return make('div', { class: 'field' }, [
-    make('label', { for: id, text: label }),
+  return make('div', { class: 'dsh-pet-cfg__field' }, [
+    make('span', { class: 'dsh-pet-cfg__flabel' }, [label, hint ? q(hint) : null]),
     control,
-    hint ? make('p', { class: 'fieldHint', text: hint }) : null,
   ]);
 }
 
 function textField(id, label, value, onChange, opts) {
-  const input = make('input', { type: 'text', id: id, value: value });
+  const input = make('input', { type: 'text', id: id, value: value, class: 'dsh-pet-cfg__inp' });
   if (opts && opts.maxLength) input.maxLength = opts.maxLength;
   if (opts && opts.disabled) input.disabled = true;
   if (opts && opts.placeholder) input.placeholder = opts.placeholder;
@@ -34,7 +105,7 @@ function textField(id, label, value, onChange, opts) {
 }
 
 function numberField(id, label, value, onChange, opts) {
-  const input = make('input', { type: 'number', id: id, value: String(value) });
+  const input = make('input', { type: 'number', id: id, value: String(value), class: 'dsh-pet-cfg__inp' });
   if (opts) {
     if (opts.min !== undefined) input.min = String(opts.min);
     if (opts.max !== undefined) input.max = String(opts.max);
@@ -58,14 +129,13 @@ function selectField(id, label, value, options, onChange, hint) {
   const select = createSelect(options, value, (picked) => {
     onChange(picked);
     markDirty(true);
-  });
+  }, { plugin: true });
   select.root.id = id;
   const labelId = id + '-label';
   select.root.firstElementChild.setAttribute('aria-labelledby', labelId);
-  return make('div', { class: 'field' }, [
-    make('span', { class: 'fieldLabel', id: labelId, text: label }),
+  return make('div', { class: 'dsh-pet-cfg__field' }, [
+    make('span', { class: 'dsh-pet-cfg__flabel', id: labelId }, [label, hint ? q(hint) : null]),
     select.root,
-    hint ? make('p', { class: 'fieldHint', text: hint }) : null,
   ]);
 }
 
@@ -75,30 +145,51 @@ function toggleRow(id, title, hint, checked, onChange) {
     onChange(box.checked);
     markDirty(true);
   });
-  return make('label', { class: 'rowCheck' }, [
-    box,
-    make('span', { class: 'rowCheckText' }, [
-      make('span', { class: 'rowCheckTitle', text: title }),
-      hint ? make('span', { class: 'rowCheckHint', text: hint }) : null,
-    ]),
+  return make('div', { class: 'dsh-pet-cfg__toggle' }, [
+    make('label', {}, [box, make('span', { text: title })]),
+    hint ? q(hint) : null,
   ]);
 }
 
-function card(title, hint, kids) {
-  return make('div', { class: 'card' }, [
-    make('div', { class: 'cardHead' }, [make('h2', { class: 'cardTitle', text: title })]),
-    hint ? make('p', { class: 'cardHint', text: hint }) : null,
+function card(title, hint, kids, action) {
+  return make('div', { class: 'dsh-pet-cfg__card' }, [
+    make('div', { class: 'dsh-pet-cfg__cardHead' }, [
+      make('span', { class: 'dsh-pet-cfg__cardTitle', text: title }),
+      hint ? q(hint) : null,
+      action
+        ? make('div', { class: 'dsh-pet-cfg__cardActs' }, Array.isArray(action) ? action : [action])
+        : null,
+    ]),
+  ].concat(kids || []));
+}
+
+function cfgGroup(title, kids) {
+  return make('div', {
+    class: 'dsh-pet-cfg__globalGroup',
+    role: 'group',
+    'aria-label': title,
+  }, [
+    make('div', { class: 'dsh-pet-cfg__globalGroupTitle', text: title }),
   ].concat(kids || []));
 }
 
 function button(text, onClick, opts) {
-  const node = make('button', { type: 'button', class: opts && opts.danger ? 'btn ghost' : 'btn', text: text });
+  const cls =
+    'dsh-pet-cfg__btn' +
+    (opts && opts.primary ? ' is-primary' : '') +
+    (opts && opts.danger ? ' is-danger' : '') +
+    (opts && opts.sm === false ? '' : ' is-sm');
+  const node = make('button', { type: 'button', class: cls, text: text });
   node.addEventListener('click', onClick);
   return node;
 }
 
 function tabButton(text, selected, onClick) {
-  const node = make('button', { type: 'button', class: 'tab', text: text });
+  const node = make('button', {
+    type: 'button',
+    class: 'dsh-pet-cfg__tab' + (selected ? ' is-active' : ''),
+    text: text,
+  });
   node.setAttribute('role', 'tab');
   node.setAttribute('aria-selected', selected ? 'true' : 'false');
   node.addEventListener('click', onClick);

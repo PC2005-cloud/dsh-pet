@@ -7,7 +7,7 @@
  */
 
 /** 设置页样式表；按类名族分段拼成单段文本，行内注释标出反直觉的那几条规则。 */
-const SETTINGS_CSS = [
+export const SETTINGS_CSS = [
   '.dsh-pet-mp{position:relative;min-width:0;display:flex;flex-direction:column;gap:4px}',
   '.dsh-pet-mp__trigger{display:flex;align-items:center;gap:6px;width:100%;max-width:340px;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer;outline:none}',
   '.dsh-pet-mp__trigger:hover:not(:disabled){border-color:var(--dsw-alias-state-business-primary)}',

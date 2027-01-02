@@ -111,7 +111,8 @@ function walk(node: FakeNode, out: FakeNode[] = []): FakeNode[] {
 const detailsBox = (page: Probe): FakeNode | undefined =>
   walk(page.memoryCard()).find(
     (item) =>
-      item.className === 'grid2' && walk(item).some((kid) => kid.type === 'password' || kid.attrs.type === 'password'),
+      item.className === 'dsh-pet-cfg__grid2' &&
+      walk(item).some((kid) => kid.type === 'password' || kid.attrs.type === 'password'),
   );
 
 describe('独立模式长期记忆', () => {
