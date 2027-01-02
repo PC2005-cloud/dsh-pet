@@ -23,7 +23,7 @@ import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
 import { createAnimationDownload } from './animation-download.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
-import { openWorkTarget } from './open-work-target.ts';
+import { listOpenWorkTargets, openWorkTarget } from './open-work-target.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
 import {
   DEEPSEEK_OFFICIAL_PROVIDER_ID,
@@ -208,6 +208,7 @@ export function apply(ctx: any): void {
     ...sessionNotify,
     ctx,
     openWorkTarget,
+    listOpenWorkTargets,
     todos,
     notes,
     downloadAnimations: animationDownload.download,

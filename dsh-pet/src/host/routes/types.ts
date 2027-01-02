@@ -18,7 +18,7 @@ import type { LockStore } from '../lock.ts';
 import type { FileLogger } from '../log-file.ts';
 import type { MenuRegistry } from '../menu.ts';
 import type { NoteStore } from '../note/store.ts';
-import type { OpenWorkTargetOutcome } from '../open-work-target.ts';
+import type { OpenWorkTargetCatalog, OpenWorkTargetOutcome } from '../open-work-target.ts';
 import type { PageVisibilityStore } from '../page-visibility.ts';
 import type { PlaybackStore } from '../playback.ts';
 import type { PoseStore } from '../pose.ts';
@@ -91,6 +91,8 @@ export interface PetRouteDeps {
   readonly workStatus: WorkStatusStore;
   /** 执行已注册的第三方工作目标协议处理器。 */
   readonly openWorkTarget: (protocol: string, id: string) => Promise<OpenWorkTargetOutcome>;
+  /** 已注册的工作目标协议目录。 */
+  readonly listOpenWorkTargets: () => OpenWorkTargetCatalog;
   /** 外部写入用的固定会话 id。 */
   readonly EXTERNAL_WORK_SESSION: string;
   /** 占用锁拦截：被别的会话占着时直接给出应答。 */

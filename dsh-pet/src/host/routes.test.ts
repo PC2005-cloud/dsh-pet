@@ -1087,6 +1087,27 @@ describe('/open-work-target —— 第三方工作目标协议', () => {
 
     assert.equal((await call('/dsh-pet-7340/open-work-target')).status, 405);
   });
+
+  test('GET /work-platforms 返回已注册协议与注册顺序，注销后移除；非 GET → 405', async () => {
+    const before = [...api().list().protocols];
+    const disposeFirst = api().register({ protocol: 'route-test-platform-a', open: () => undefined });
+    const disposeSecond = api().register({ protocol: 'route-test-platform-b', open: () => undefined });
+    try {
+      const response = await call('/dsh-pet-7340/work-platforms');
+      assert.equal(response.status, 200);
+      assert.deepEqual(JSON.parse(response.body), {
+        ok: true,
+        platforms: [...before, 'route-test-platform-a', 'route-test-platform-b'],
+      });
+      assert.equal((await call('/dsh-pet-7340/work-platforms', 'POST')).status, 405);
+    } finally {
+      disposeFirst();
+      disposeSecond();
+    }
+    const after = JSON.parse((await call('/dsh-pet-7340/work-platforms')).body) as { platforms: string[] };
+    assert.equal(after.platforms.includes('route-test-platform-a'), false);
+    assert.equal(after.platforms.includes('route-test-platform-b'), false);
+  });
 });
 
 describe('对外 Cordis 服务 —— 第三方注册余额查询', () => {

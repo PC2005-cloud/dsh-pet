@@ -104,11 +104,14 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | --- | --- |
 | `POST /dsh-pet-7340/work-status` | **外部写入工作状态**（最后写入者生效） |
 | `DELETE /dsh-pet-7340/work-status` | **清空外部槽**回空闲（幂等） |
+| `GET /dsh-pet-7340/work-platforms` | **任务平台目录**：返回已注册的协议，按注册顺序（设置页选平台用） |
 | `POST /dsh-pet-7340/open-work-target` | **打开第三方工作目标**：按 `protocol` 交给已注册处理器（参数 `{ protocol, id }`） |
 
 `POST /work-status` 的 `id` 与 `protocol` 是第三方目标的成对字段：两个都省略时保留原目标，两个都传 `null` 或空串时清空；只传一个或一个为空另一个非空会返回 `bad-request`。DSH 原生状态的 `sessionId` 不变，`protocol` 为空。
 
 `POST /open-work-target` 只调用 `protocol` 对应的第三方协议处理器；DSH 原生的会话切换与窗口唤起仍走下面的 `/focus-session`、`/focus-browser`、`/reveal`。
+
+`GET /work-platforms` 返回 `{ ok: true, platforms: [...] }`，即当前已注册的 `protocol` 列表；不读配置，也不按宠物过滤。
 
 ## 八、窗口与会话跳转
 

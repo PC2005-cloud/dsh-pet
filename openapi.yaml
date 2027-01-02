@@ -313,6 +313,39 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/work-platforms:
+    get:
+      tags: [Action]
+      operationId: getWorkPlatforms
+      summary: 列出已注册的任务平台
+      description: |
+        返回当前宿主已注册的工作目标协议，按注册顺序排列；这些协议由第三方插件通过
+        `petApi7340.openWorkTarget.register` 登记，设置页据此给每只宠物选择接收的平台。
+
+        只转发注册表目录，不读配置和 `/state`，也不按宠物过滤；空数组表示尚无注册。
+      responses:
+        "200":
+          description: 任务平台协议列表，按注册顺序。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, platforms]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  platforms:
+                    type: array
+                    items:
+                      type: string
+                    description: 已注册的 protocol，例如 `codex`。
+              examples:
+                registered:
+                  value: { ok: true, platforms: [codex] }
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/open-work-target:
     post:
       tags: [Action]
