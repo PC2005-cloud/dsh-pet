@@ -145,6 +145,12 @@ function createWindows({
     win.setAlwaysOnTop(true, topmostLevel(process.platform));
   }
 
+  /** GNOME/XWayland：显示前设置的工作区属性会被窗口管理器覆盖，窗口映射后需重设一次。 */
+  function reassertLinuxWorkspaces(win) {
+    if (process.platform !== 'linux' || pointerFallbackPaused || !win || win.isDestroyed() || !win.isVisible()) return;
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+
   /** 翻转整窗穿透的唯一出口：状态与镜像永远一起更新（穿透期间保留 forward）。 */
   function setWindowIgnore(win, ignore) {
     windowIgnore.set(win.id, ignore);
@@ -362,6 +368,7 @@ function createWindows({
     win.on('show', () => {
       keepOffTaskbar(win);
       resyncAndTopmost();
+      if (alwaysOnTop) reassertLinuxWorkspaces(win);
     });
     win.on('blur', resyncAndTopmost);
     win.on('restore', resyncAndTopmost);

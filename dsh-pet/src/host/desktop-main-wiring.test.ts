@@ -47,7 +47,7 @@ function createFakeElectron(created: StubWin[], ipc?: Map<string, IpcHandler>, l
       getNativeWindowHandle: () => Buffer.of(4, 0, 0x40, 0),
       setAlwaysOnTop: (flag: boolean, level?: string) => calls.top.push({ flag, level }),
       setVisibleOnAllWorkspaces: (visible: boolean, visibleOptions?: unknown) =>
-        calls.workspaces.push({ visible, options: visibleOptions }),
+        calls.workspaces.push({ visible, options: visibleOptions, windowVisible: win.visible }),
       setIgnoreMouseEvents: (ignore: boolean, opts?: unknown) => calls.ignore.push({ ignore, opts }),
       setSkipTaskbar: (flag: boolean) => calls.taskbar.push(flag),
       loadFile: async (file: string) => {
@@ -336,8 +336,15 @@ test('Linux XWayland 窗口接线：裁剪 ShapeInput、重置补刷与静态去
     await new Promise((r) => setTimeout(r, 30));
     const [w, poll] = [created[0]!, ticks.find((t) => t.ms === 60)!.fn];
     assert.deepEqual([w.calls.ignore.length, shapeCalls.length], [0, 1]);
+    assert.deepEqual(w.calls.workspaces, [
+      { visible: true, options: { visibleOnFullScreen: true }, windowVisible: false },
+    ]);
     w.visible = true;
     w.emit('show');
+    assert.deepEqual(w.calls.workspaces, [
+      { visible: true, options: { visibleOnFullScreen: true }, windowVisible: false },
+      { visible: true, options: { visibleOnFullScreen: true }, windowVisible: true },
+    ]);
     w.emit('blur');
     w.emit('restore');
     assert.equal(w.calls.top.length, 4);
