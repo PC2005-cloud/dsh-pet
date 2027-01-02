@@ -6,28 +6,43 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { PetImageRef, PetImageSink } from '../image-attachment.ts';
+import type { PetImageData, PetImageRef, PetImageSink } from '../image-attachment.ts';
 import { handleInteractionRoutes } from './interaction.ts';
 import type { GeneratedReply, PetRouteDeps, RouteInput } from './types.ts';
 
 /** 造一份只满足 /whisper 分支的依赖：宠物定位恒命中，生成行为由调用方给。 */
 function harness(
   whisper: (petId: string, image?: string) => Promise<GeneratedReply>,
-  opts: { sink?: PetImageSink } = {},
+  opts: { sink?: PetImageSink; standalone?: boolean } = {},
 ) {
-  const calls: { petId: string; image?: string; voiceTo?: string; kind?: string; screenshot?: PetImageRef }[] = [];
+  const calls: {
+    petId: string;
+    image?: string;
+    voiceTo?: string;
+    kind?: string;
+    screenshot?: PetImageRef;
+    screenshotImage?: PetImageData;
+  }[] = [];
   const warnings: string[] = [];
   const deps = {
     requirePet: () => ({ ok: true, petId: 'main', entry: 'main', conf: {}, pet: {} }),
     log: { warn: (message: string) => warnings.push(message) },
-    optionalService: (name: string) => (name === 'attachments' ? opts.sink : undefined),
+    optionalService: (name: string) =>
+      name === 'attachments' ? opts.sink : name === 'standaloneAi' && opts.standalone === true ? {} : undefined,
     publishWhisper: (
       petId: string,
       image?: string,
       voiceTo?: string,
-      options: { kind?: string; screenshot?: PetImageRef } = {},
+      options: { kind?: string; screenshot?: PetImageRef; screenshotImage?: PetImageData } = {},
     ) => {
-      calls.push({ petId, image, voiceTo, kind: options.kind, screenshot: options.screenshot });
+      calls.push({
+        petId,
+        image,
+        voiceTo,
+        kind: options.kind,
+        screenshot: options.screenshot,
+        ...(options.screenshotImage === undefined ? {} : { screenshotImage: options.screenshotImage }),
+      });
       return whisper(petId, image);
     },
   } as unknown as PetRouteDeps;
@@ -149,6 +164,17 @@ describe('handleInteractionRoutes —— /whisper 的截图附件', () => {
     assert.equal(calls[0]?.screenshot, undefined);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0] ?? '', /碎碎念截图不可用，本次不带截图继续/);
+  });
+
+  test('独立模式无附件服务：截图作为内存数据透传，不调用附件保存', async () => {
+    const { calls, call, warnings } = harness(async () => ({ ok: true, text: '看见啦' }), { standalone: true });
+    const result = await call('?pet=main&surface=web&kind=whisper', screenshotBody);
+
+    assert.equal((result as { status: number }).status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.screenshot, undefined);
+    assert.deepEqual(calls[0]?.screenshotImage, { mediaType: 'image/png', data: PNG });
+    assert.deepEqual(warnings, []);
   });
 
   test('请求体不是合法 JSON：按协议错误返回，不调用生成函数', async () => {

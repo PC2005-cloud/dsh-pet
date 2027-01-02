@@ -30,6 +30,7 @@ const options = {
   system: 'system',
   messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } }],
 };
+const inlineImage = { mediaType: 'image/png' as const, data: 'iVBORw0KGgo=' };
 const collect = async (stream: AsyncIterable<{ text: string }>) => {
   const result: string[] = [];
   for await (const part of stream) result.push(part.text);
@@ -239,6 +240,8 @@ test('input, empty/nontext output, and response output caps are enforced before/
         { messages: [{ role: 'user', content: [{ type: 'text', text: 123 }] }] },
         { system: 'x'.repeat(32768) },
         { messages: [{ role: 'assistant', content: 'invalid' }] },
+        { inlineImage: { mediaType: 'image/bmp', data: 'x' } },
+        { inlineImage: { mediaType: 'image/png', data: '' } },
       ]) {
         await assert.rejects(collect(ai.stream({ ...options, ...patch })), /input|limits/);
       }
@@ -277,6 +280,54 @@ test('text history ignores nontext/source data and keeps plain text blocks', asy
       return openAiResponse('ok');
     },
     'openai-compatible',
+  );
+});
+
+test('inline image is attached to the last user message for OpenAI-compatible', async () => {
+  await fixture(
+    async (ai) => {
+      assert.equal(await collect(ai.stream({ ...options, inlineImage })), 'ok');
+    },
+    async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.deepEqual(body.messages.at(-1), {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'hello' },
+          { type: 'image_url', image_url: { url: `data:${inlineImage.mediaType};base64,${inlineImage.data}` } },
+        ],
+      });
+      return openAiResponse('ok');
+    },
+  );
+});
+
+test('inline image is attached to the last user message for Anthropic', async () => {
+  await fixture(
+    async (ai) => {
+      assert.equal(await collect(ai.stream({ ...options, inlineImage })), 'ok');
+    },
+    async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.deepEqual(body.messages.at(-1), {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'hello' },
+          {
+            type: 'image',
+            source: { type: 'base64', media_type: inlineImage.mediaType, data: inlineImage.data },
+          },
+        ],
+      });
+      const events = [
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ok' } },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
+      ];
+      return new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+    'anthropic',
   );
 });
 

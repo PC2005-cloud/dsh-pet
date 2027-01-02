@@ -9,7 +9,7 @@ import { type AiRequest } from '../ai-transport.ts';
 import { MAX_INPUT_CHARS, inputSchema, textBlock } from './limits.ts';
 
 /**
- * 把调用方输入收敛为纯文本消息。
+ * 把调用方输入收敛为消息与可选的本次临时图片。
  * @param options - 调用方请求。
  * @param model - 当前选中的模型。
  * @returns 规范化请求与可选的取消信号。
@@ -48,7 +48,14 @@ export function parseRequest(options: unknown, model: string): { request: AiRequ
   ) {
     throw new Error('Standalone AI input is empty or exceeds limits.');
   }
-  return { request: { system, messages }, signal: data.signal };
+  return {
+    request: {
+      system,
+      messages,
+      ...(data.inlineImage === undefined ? {} : { image: data.inlineImage }),
+    },
+    signal: data.signal,
+  };
 }
 
 /** 让等待中的读取也能响应取消。 */

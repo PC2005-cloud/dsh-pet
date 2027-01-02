@@ -17,6 +17,13 @@ export interface PetImageRef {
   readonly height: number;
 }
 
+/** 一张仅驻留内存的图片：独立模式碎碎念截图使用，不落盘。 */
+export interface PetImageData {
+  readonly mediaType: PetImageMediaType;
+  /** 规范 base64；不带 data: 前缀。 */
+  readonly data: string;
+}
+
 /** 定位一张已落盘图片所需的最小信息：对象路径只由 attachmentId 决定。 */
 export interface PetImageLocator {
   readonly attachmentId: string;
@@ -41,7 +48,7 @@ export type ParsedImage =
 const MEDIA_TYPES: readonly PetImageMediaType[] = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 /** base64 字符上限：5 MiB 解码后约 6,990,508 字符；请求体上限 10 MiB，余下留给 JSON 外壳与文字。 */
-const MAX_BASE64_CHARS = 7_000_000;
+export const MAX_IMAGE_BASE64_CHARS = 7_000_000;
 
 /**
  * 解析请求体里的 `attachment`。
@@ -60,7 +67,7 @@ export function parseImageAttachment(raw: unknown): ParsedImage {
   if (typeof data !== 'string' || data === '') {
     return { ok: false, message: 'attachment.data 必须是非空 base64 字符串' };
   }
-  if (data.length > MAX_BASE64_CHARS) {
+  if (data.length > MAX_IMAGE_BASE64_CHARS) {
     return { ok: false, message: 'attachment.data 过长（请压缩或降低分辨率）' };
   }
   // Buffer 解码会静默丢弃非法字符，所以用「重新编码必须与原文一致」确认它确实是规范 base64；

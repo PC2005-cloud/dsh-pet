@@ -19,7 +19,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { composeSystemPrompt, petPersona } from '../persona.ts';
 import { festivalOf } from '../time-context.ts';
 import { findPetInstance, readAllConfig, removeRoundsByTs, sliceMemoryRounds } from '../config.ts';
-import type { PetImageRef } from '../image-attachment.ts';
+import type { PetImageData, PetImageRef } from '../image-attachment.ts';
 import { limitPool, matchMeme, pickMeme, readMemePool, type MemeEntry } from '../memes.ts';
 import { generateWhisperReply } from '../whisper-provider.ts';
 import { generateWhisper, SLEEP_TALK_INSTRUCTION, type WhisperTrigger } from '../whisper.ts';
@@ -93,6 +93,7 @@ function voiceTargetFor(pet: Record<string, unknown>): VoiceTarget | undefined {
 /** 一次碎碎念的素材路线：固定配图、截图（可带候选清单）或都不用。 */
 interface WhisperMemePlan {
   readonly screenshot?: PetImageRef;
+  readonly screenshotImage?: PetImageData;
   readonly meme?: MemeEntry;
   readonly memeChoices?: readonly MemeEntry[];
 }
@@ -106,6 +107,7 @@ interface WhisperMemePlan {
 function planWhisperMeme(input: {
   readonly image: string | undefined;
   readonly screenshot: PetImageRef | undefined;
+  readonly screenshotImage?: PetImageData;
   readonly imageEnabled: boolean;
   readonly chatImageLimit: unknown;
   readonly pool: MemeEntry[];
@@ -116,16 +118,19 @@ function planWhisperMeme(input: {
   }
   // 固定配图路线不取截图：用户明确点的那张图才是文案主角，避免又混进另一个语境。
   const screenshot = forced === undefined ? input.screenshot : undefined;
-  const meme = forced ?? (screenshot === undefined && input.imageEnabled ? pickMeme(input.pool) : undefined);
+  const screenshotImage = forced === undefined ? input.screenshotImage : undefined;
+  const hasScreenshot = screenshot !== undefined || screenshotImage !== undefined;
+  const meme = forced ?? (!hasScreenshot && input.imageEnabled ? pickMeme(input.pool) : undefined);
   // 候选清单只属于截图路线，张数上限复用对话的 chatImageLimit（0 = 不限制）。
   const candidates =
-    forced === undefined && screenshot !== undefined && input.imageEnabled
+    forced === undefined && hasScreenshot && input.imageEnabled
       ? limitPool(input.pool, Number(input.chatImageLimit))
       : [];
   return {
     ok: true,
     plan: {
       ...(screenshot === undefined ? {} : { screenshot }),
+      ...(screenshotImage === undefined ? {} : { screenshotImage }),
       ...(meme === undefined ? {} : { meme }),
       ...(candidates.length === 0 ? {} : { memeChoices: candidates }),
     },
@@ -148,6 +153,8 @@ export interface PublishWhisperOptions {
   readonly kind?: WhisperTrigger;
   /** 本次附带的当前屏幕截图；手动指定固定配图时忽略。 */
   readonly screenshot?: PetImageRef;
+  /** 独立模式的本次内存截图；不落盘、不进聊天记忆。 */
+  readonly screenshotImage?: PetImageData;
 }
 
 /**
@@ -327,7 +334,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
     // 宠物可能在「校验那次读」与这里之间被删（配置随时会变，两次读之间就是窗口）：
     // 明确失败、不生成不写 S——写下去就是一只已不存在宠物的幽灵叶子（常驻到进程重启）。
     if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
-    const { kind = 'manual', screenshot: suppliedScreenshot } = options;
+    const { kind = 'manual', screenshot: suppliedScreenshot, screenshotImage: suppliedScreenshotImage } = options;
     // 每一类语音由自己的开关决定：周期调度看 voiceWhisperEnabled，手动触发（右键菜单、
     // 斜杠命令）看 voiceEnabled。叶子不带 voiceTo = 谁都不念，气泡照旧弹。
     const whisperVoiceOn = cfg.main?.voiceWhisperEnabled === true;
@@ -337,17 +344,20 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const system = petSystemPrompt(found, { env: await currentEnvironment() });
     // 池只算一次：点名的图、随机抽图与候选清单共用同一份（含文件存在性判定）。
     const pool = readMemePool(found.conf.memes, memeDirsFor(found.entry));
+    // 碎碎念复用对话实现的选择：实现提供了 whisper 就由它生成，没有就走内置。
+    const provider = resolveMemoryProvider(found.conf);
+    // 第三方自定义 whisper 只认 DSH 截图引用；独立模式的内存截图不交给它，避免提示词有图而实现拿不到图。
+    const screenshotImage = typeof provider.whisper === 'function' ? undefined : suppliedScreenshotImage;
     const plan = planWhisperMeme({
       image,
       screenshot: suppliedScreenshot,
+      screenshotImage,
       imageEnabled: found.conf.whisperImageEnabled === true,
       chatImageLimit: found.conf.chatImageLimit,
       pool,
     });
     if (!plan.ok) return { ok: false, reason: 'unknown-image', message: plan.message };
-    const { meme, memeChoices, screenshot } = plan.plan;
-    // 碎碎念复用对话实现的选择：实现提供了 whisper 就由它生成，没有就走内置。
-    const provider = resolveMemoryProvider(found.conf);
+    const { meme, memeChoices, screenshot, screenshotImage: plannedScreenshotImage } = plan.plan;
     // 模型：条目配置的 whisperModel 优先（留空 = 不指定）；内置生成失败会回落到当前对话的模型重试一次
     const result = await generateWhisperReply({
       provider,
@@ -358,6 +368,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
         ...(memeChoices === undefined ? {} : { memeChoices }),
         preferred: configuredModel(found.conf, 'whisperModel'),
         ...(screenshot === undefined ? {} : { screenshot }),
+        ...(plannedScreenshotImage === undefined ? {} : { screenshotImage: plannedScreenshotImage }),
       },
       petId,
       kind,

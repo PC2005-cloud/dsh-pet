@@ -10,6 +10,7 @@ import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { randomUUID } from 'node:crypto';
 import type { StandaloneAiSettings } from './ai-config.ts';
+import type { PetImageMediaType } from '../shared/chat/image-pick.ts';
 import { BUILTIN_SERVICES, sameEndpoint } from './services.ts';
 
 /** fetch 的形状，便于测试替换。 */
@@ -19,10 +20,17 @@ export interface AiTextMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+/** 仅本次请求的内存图片；不来自附件服务。 */
+export interface AiImage {
+  readonly mediaType: PetImageMediaType;
+  readonly data: string;
+}
 /** 一次请求的系统提示与消息序列。 */
 export interface AiRequest {
   system: string;
   messages: AiTextMessage[];
+  /** 附在最后一条 user 消息上的本次图片；缺省 = 纯文本请求。 */
+  image?: AiImage;
 }
 /** 传输事件：只有文本增量与拒绝标记。 */
 export type AiTransportEvent = { text?: string; refusal?: boolean };
@@ -129,8 +137,24 @@ export async function* sdkTextStream(
     const client = new OpenAI({ ...shared, organization: null, project: null, webhookSecret: null });
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       ...(request.system ? [{ role: 'system' as const, content: request.system }] : []),
-      ...request.messages,
+      ...request.messages.slice(0, -1),
     ];
+    const lastMessage = request.messages[request.messages.length - 1];
+    if (lastMessage !== undefined) {
+      if (request.image === undefined) messages.push(lastMessage);
+      else {
+        messages.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: lastMessage.content },
+            {
+              type: 'image_url',
+              image_url: { url: `data:${request.image.mediaType};base64,${request.image.data}` },
+            },
+          ],
+        });
+      }
+    }
     const stream = await client.chat.completions.create(
       { model: settings.model, messages, stream: true, max_tokens: settings.maxTokens, n: 1 },
       { signal },
@@ -146,11 +170,24 @@ export async function* sdkTextStream(
   const client = new Anthropic({ ...shared, authToken: null, webhookKey: null });
   const opus = settings.model === 'claude-opus-5-5';
   const firstParty = new URL(settings.baseUrl).origin === 'https://api.anthropic.com';
+  const messages = request.messages.map((message, index) => {
+    if (request.image === undefined || index !== request.messages.length - 1) return message;
+    return {
+      role: 'user' as const,
+      content: [
+        { type: 'text' as const, text: message.content },
+        {
+          type: 'image' as const,
+          source: { type: 'base64' as const, media_type: request.image.mediaType, data: request.image.data },
+        },
+      ],
+    };
+  });
   const parameters = {
     model: settings.model,
     max_tokens: settings.maxTokens,
     system: request.system,
-    messages: request.messages,
+    messages,
     stream: true as const,
     ...(opus ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'low' as const } } : {}),
   };

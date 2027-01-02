@@ -6,7 +6,7 @@
  * @module dsh-pet/src/host/routes/interaction
  */
 import { readAllConfig } from '../config.ts';
-import type { PetImageRef } from '../image-attachment.ts';
+import type { PetImageData, PetImageRef } from '../image-attachment.ts';
 import { normalizeSurface, voiceTargetOfSurface } from '../surface.ts';
 import {
   decideBroadcast,
@@ -93,6 +93,7 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
       const want = normalizeSurface(url.searchParams.get('surface'));
       const kind = url.searchParams.get('kind') === 'whisper' ? 'whisper' : undefined;
       let screenshot: PetImageRef | undefined;
+      let screenshotImage: PetImageData | undefined;
       if (body !== undefined && body.trim() !== '') {
         let parsed: unknown;
         try {
@@ -103,9 +104,11 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
         if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const attachment = (parsed as Record<string, unknown>).attachment;
           if (attachment !== undefined) {
-            const admitted = await admitImage(deps, attachment);
-            if (admitted.ok) screenshot = admitted.ref;
-            else log.warn('[dsh-pet] 碎碎念截图不可用，本次不带截图继续：' + admitted.message);
+            const admitted = await admitImage(deps, attachment, { allowInline: true });
+            if (admitted.ok) {
+              if (admitted.ref !== undefined) screenshot = admitted.ref;
+              else if (admitted.inline !== undefined) screenshotImage = admitted.inline;
+            } else log.warn('[dsh-pet] 碎碎念截图不可用，本次不带截图继续：' + admitted.message);
           }
         }
       }
@@ -116,6 +119,7 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
         {
           ...(kind === undefined ? {} : { kind }),
           ...(screenshot === undefined ? {} : { screenshot }),
+          ...(screenshotImage === undefined ? {} : { screenshotImage }),
         },
       );
       if (r.ok) return okResult({ ok: true, text: r.text, ...(r.image ? { image: r.image } : {}) });

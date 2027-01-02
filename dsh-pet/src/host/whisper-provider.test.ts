@@ -18,9 +18,9 @@ import {
   type WhisperProviderInput,
 } from './chat-memory-provider.ts';
 import type { ConfigPaths } from './config.ts';
-import type { PetImageRef } from './image-attachment.ts';
+import type { PetImageData, PetImageRef } from './image-attachment.ts';
 import { generateWhisperReply, type WhisperReplyInput } from './whisper-provider.ts';
-import type { WhisperRequest } from './whisper.ts';
+import { whisperInstructionOf, type WhisperRequest } from './whisper.ts';
 
 /** 一份只够碎碎念使用的假上下文：llm 每次流式回同一句，调用时收集 options。 */
 function fakeCtx(reply = '内置说的', captured?: Record<string, unknown>[]) {
@@ -46,6 +46,7 @@ const SHOT: PetImageRef = {
   width: 2,
   height: 2,
 };
+const INLINE: PetImageData = { mediaType: 'image/png', data: 'iVBORw0KGgo=' };
 
 /** 临时工作区：配置与记忆隔离，默认配置指向仓库内的正式文件。 */
 function tempWorkspace(overlay: Record<string, unknown> = {}) {
@@ -443,6 +444,82 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
       assert.equal(input?.screenshot, undefined, '固定配图路线忽略截图');
       assert.ok(input?.instruction.includes('摸鱼（趴着发呆）'));
       assert.ok(!input?.instruction.includes('【屏幕截图】'));
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：独立模式内存截图进入内置生成，不写聊天记忆', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const ws = tempWorkspace({ whisperImageEnabled: false });
+    try {
+      const result = await makeMemory(ws, [], fakeCtx('看见啦', captured)).publishWhisper(
+        'main',
+        undefined,
+        undefined,
+        { screenshotImage: INLINE },
+      );
+
+      assert.deepEqual(result, { ok: true, text: '看见啦' });
+      const options = captured[0] ?? {};
+      assert.deepEqual(options.inlineImage, INLINE);
+      const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
+      assert.equal(messages[0]?.content.length, 1);
+      assert.deepEqual(messages[0]?.content[0], {
+        type: 'text',
+        text: whisperInstructionOf({ screenshotImage: INLINE }),
+      });
+      assert.equal(existsSync(join(ws.userRoot, 'memory.json')), false, '碎碎念不写对话记忆');
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：独立模式内存截图与配图同开时交截断后的候选清单', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const ws = tempWorkspace({
+      whisperImageEnabled: true,
+      chatImageLimit: 1,
+      memes: { 可爱: '卖萌立绘', 摸鱼: '趴着发呆' },
+    });
+    writeMemes(ws, ['可爱', '摸鱼']);
+    try {
+      const result = await makeMemory(ws, [], fakeCtx('这一句', captured)).publishWhisper(
+        'main',
+        undefined,
+        undefined,
+        { screenshotImage: INLINE },
+      );
+
+      assert.deepEqual(result, { ok: true, text: '这一句' });
+      const options = captured[0] ?? {};
+      assert.deepEqual(options.inlineImage, INLINE);
+      const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
+      const instruction = String(messages[0]?.content[0]?.text ?? '');
+      assert.ok(instruction.includes('- 可爱：卖萌立绘'));
+      assert.ok(!instruction.includes('- 摸鱼：趴着发呆'), '不能把全量清单交给模型');
+      assert.ok(instruction.includes('[图:名称]'));
+      assert.ok(instruction.includes('如果画面没什么值得说的，就不再按画面挑配图'));
+    } finally {
+      rmSync(ws.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('publishWhisper：第三方 whisper 不接收独立模式内存截图，提示词不出现截图段', async () => {
+    const inputs: WhisperProviderInput[] = [];
+    registerChatMemoryProvider({
+      id: 'say',
+      name: '第三方碎碎念',
+      whisper: (input) => {
+        inputs.push(input);
+        return { ok: true, text: '这一句' };
+      },
+    });
+    const ws = tempWorkspace(withProvider('say'));
+    try {
+      await makeMemory(ws).publishWhisper('main', undefined, undefined, { screenshotImage: INLINE });
+      assert.equal(inputs[0]?.screenshot, undefined);
+      assert.ok(!inputs[0]?.instruction.includes('【屏幕截图】'));
     } finally {
       rmSync(ws.dir, { recursive: true, force: true });
     }

@@ -3,12 +3,12 @@
  *
  * 三种素材路线（固定配图、仅截图、截图 + 候选清单）都在 user 功能指令里拼装；
  * 有截图时用截图指令取代通用基础句，system 保持调用方给定的人设不变。
- * 截图作为图片块紧跟文本块，没图时消息只有文本块。
+ * DSH 截图作为图片块紧跟文本块；独立模式的截图通过请求选项直传，消息里仍只有文本块。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { PetImageRef } from './image-attachment.ts';
+import type { PetImageData, PetImageRef } from './image-attachment.ts';
 import { generateWhisper, SLEEP_TALK_INSTRUCTION, whisperInstructionOf } from './whisper.ts';
 
 const BASE = '随便说一句日常碎碎念，一句就好，20 字以内。';
@@ -20,6 +20,7 @@ const SHOT: PetImageRef = {
   width: 2,
   height: 2,
 };
+const INLINE: PetImageData = { mediaType: 'image/png', data: 'iVBORw0KGgo=' };
 
 /** 一份只够碎碎念使用的假上下文：llm 每次流式回指定的一句，调用时收集 options。 */
 function fakeCtx(captured: Record<string, unknown>[], reply = '一句碎碎念') {
@@ -73,6 +74,10 @@ describe('whisperInstructionOf —— 按路线拼装', () => {
     assert.ok(text.includes('如果画面没什么值得说的，就不再按画面挑配图，从清单里随便挑一张，只围绕配图自然说一句。'));
     assert.ok(!text.includes('就自然说一句日常碎碎念，不要硬编画面内容。'), '有配图清单时走配图兜底');
     assert.ok(!text.includes('这次会配一张表情包一起显示'));
+  });
+
+  test('独立模式内存截图：与 DSH 截图引用使用同一套截图指令', () => {
+    assert.equal(whisperInstructionOf({ screenshotImage: INLINE }), whisperInstructionOf({ screenshot: SHOT }));
   });
 
   test('固定配图与候选清单同时传入：固定配图优先，不注入清单标记', () => {
@@ -153,6 +158,24 @@ describe('generateWhisper —— 路线消息与结果', () => {
     });
 
     assert.deepEqual(result, { ok: true, text: '先等它启动。' });
+  });
+
+  test('独立模式临时截图：请求只带 inlineImage，消息里不构造 DSH 图片块', async () => {
+    const captured: Record<string, unknown>[] = [];
+    const result = await generateWhisper(fakeCtx(captured), {
+      system: '原样人设',
+      screenshotImage: INLINE,
+    });
+
+    assert.deepEqual(result, { ok: true, text: '一句碎碎念' });
+    const options = captured[0] ?? {};
+    assert.deepEqual(options.inlineImage, INLINE);
+    const messages = options.messages as Array<{ content: Array<Record<string, unknown>> }>;
+    assert.equal(messages[0]?.content.length, 1);
+    assert.deepEqual(messages[0]?.content[0], {
+      type: 'text',
+      text: whisperInstructionOf({ screenshotImage: INLINE }),
+    });
   });
 
   test('无图无截图：消息只有一个文本块', async () => {

@@ -22,7 +22,7 @@ const PNG_BASE64 = PNG_BYTES.toString('base64');
 type ChatCall = { petId: string; text: string; image?: PetImageRef };
 
 /** 造最小路由依赖；只有 chat 分支用到的成员是真的，其余按接口形状占位。 */
-function makeDeps(sink?: PetImageSink): { deps: PetRouteDeps; calls: ChatCall[] } {
+function makeDeps(sink?: PetImageSink, standalone = false): { deps: PetRouteDeps; calls: ChatCall[] } {
   const calls: ChatCall[] = [];
   const deps = {
     configPaths: {},
@@ -31,7 +31,8 @@ function makeDeps(sink?: PetImageSink): { deps: PetRouteDeps; calls: ChatCall[] 
     memoryRounds: () => 5,
     readMemory: async () => ({}),
     requirePet: () => ({ ok: true, petId: 'main', entry: 'main', conf: {} }),
-    optionalService: (name: string) => (name === 'attachments' ? sink : undefined),
+    optionalService: (name: string) =>
+      name === 'attachments' ? sink : name === 'standaloneAi' && standalone ? {} : undefined,
     chatWithPet: async (petId: string, text: string, image?: PetImageRef) => {
       calls.push({ petId, text, image });
       return { ok: true as const, text: '嗯' };
@@ -116,6 +117,19 @@ describe('POST /chat 的 attachment', () => {
 
   test('没有附件服务（独立模式）→ bad-request，文案指出不支持图片', async () => {
     const { deps, calls } = makeDeps(undefined);
+    const body = jsonBody(
+      await handleChatRoutes(
+        deps,
+        postChat({ text: '看图', attachment: { mediaType: 'image/png', data: PNG_BASE64 } }),
+      ),
+    );
+    assert.equal(body.reason, 'bad-request');
+    assert.match(String(body.message), /不支持图片/);
+    assert.equal(calls.length, 0);
+  });
+
+  test('独立模式即使有 AI 服务，主聊天图片仍拒绝（内存图片只开给碎碎念）', async () => {
+    const { deps, calls } = makeDeps(undefined, true);
     const body = jsonBody(
       await handleChatRoutes(
         deps,

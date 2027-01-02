@@ -12,7 +12,7 @@
 
 import { BlockAssembler, createUserMessage, ReasoningEffortId } from '@deepseek-ai/dsh-llm';
 import { PET_CALL_IDENTITY, PET_WHISPER_PURPOSE, noTextReason } from './llm-call.ts';
-import type { PetImageRef } from './image-attachment.ts';
+import type { PetImageData, PetImageRef } from './image-attachment.ts';
 import { extractChatImage, imageInstruction, type MemeEntry } from './memes.ts';
 import { selectReasoningEffort } from './llm-reasoning.ts';
 import { defaultLog } from './log-file.ts';
@@ -78,6 +78,8 @@ export interface WhisperRequest {
   memeChoices?: readonly MemeEntry[];
   /** 本次附带的当前屏幕截图；固定配图路线不带。 */
   screenshot?: PetImageRef;
+  /** 独立模式的本次内存截图；与 screenshot 二选一，不落盘。 */
+  screenshotImage?: PetImageData;
   /** 条目单独指定的模型（whisperModel）；缺省 / 留空 = 只用当前对话的模型。 */
   preferred?: ModelRef;
   /** 功能指令（梦话传 SLEEP_TALK_INSTRUCTION）；缺省 = 碎碎念指令。 */
@@ -91,16 +93,17 @@ export interface WhisperRequest {
  * @returns 生成时实际使用的指令文本。
  */
 export function whisperInstructionOf(
-  request: Pick<WhisperRequest, 'instruction' | 'meme' | 'memeChoices' | 'screenshot'>,
+  request: Pick<WhisperRequest, 'instruction' | 'meme' | 'memeChoices' | 'screenshot' | 'screenshotImage'>,
 ): string {
   if (request.instruction !== undefined) return request.instruction;
-  const parts = [request.screenshot === undefined ? USER_TEXT : SCREENSHOT_TEXT];
+  const hasScreenshot = request.screenshot !== undefined || request.screenshotImage !== undefined;
+  const parts = [hasScreenshot ? SCREENSHOT_TEXT : USER_TEXT];
   if (request.meme !== undefined) parts.push(fixedMemeText(request.meme));
   let text = parts.join('\n');
   if (request.meme === undefined && request.memeChoices !== undefined && request.memeChoices.length > 0) {
     text += imageInstruction(request.memeChoices) + IMAGE_MARKER_NOTE;
-    if (request.screenshot !== undefined) text += '\n' + SCREENSHOT_MEME_FALLBACK;
-  } else if (request.screenshot !== undefined && request.meme === undefined) {
+    if (hasScreenshot) text += '\n' + SCREENSHOT_MEME_FALLBACK;
+  } else if (hasScreenshot && request.meme === undefined) {
     text += '\n' + SCREENSHOT_ONLY_FALLBACK;
   }
   return text;
@@ -188,6 +191,8 @@ async function generateWith(
         source: { kind: 'user' },
       }),
     ],
+    // 独立模式没有 DSH 附件服务：本次内存截图直接交给独立适配层，DSH 模式不会设置该字段。
+    ...(request.screenshotImage === undefined ? {} : { inlineImage: request.screenshotImage }),
     system: request.system,
     // 不显式限 maxTokens：推理模型会把思考计入预算，显式小上限只会截断正文报「模型未返回文本」；
     // 不传由 dsh-llm 按适配器 defaultMaxTokens（默认 32768）兜底，碎碎念短指令输出仍短。
