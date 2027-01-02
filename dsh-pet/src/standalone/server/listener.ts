@@ -6,16 +6,15 @@
  * @module dsh-pet/src/standalone/server/listener
  */
 import { createRequestSecurity, rejectRequest, secureResponse, type RequestSecurity } from '../request-security.ts';
-import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { settingsPage, settingsScript, settingsStyle } from '../settings-page.ts';
 import { readChatPanelScript } from '../chat-panel-asset.ts';
 import { readSettingsIcon } from '../icon.ts';
 import { MAX_REQUEST_BYTES, MAX_SETTINGS_BYTES, boundedRequest } from '../request-body.ts';
-import { type StandaloneLogger } from '../context.ts';
-import { DEFAULT_STANDALONE_PORT, PORT_SCAN_LIMIT } from './options.ts';
 import type { StandaloneServer, StandaloneServerOptions } from './options.ts';
 import { balanceHandler, modelsHandler, settingsHandler, testHandler } from './handlers.ts';
 import { fail, matches, sendAsset, sendIcon, sendJson } from './respond.ts';
+import { bindLoopbackFirstFree } from './bind.ts';
 
 /** 组装请求分发器：先处理探针、设置页与停机，再交给插件路由。 */
 function dispatch(
@@ -160,48 +159,23 @@ export function createRequestListener(
   };
 }
 
-/** 从首选端口起逐个尝试，只接受 EADDRINUSE 后继续。 */
-async function bindFirstFree(server: HttpServer, preferred: number, logger: StandaloneLogger): Promise<number> {
-  for (let port = preferred; port < preferred + PORT_SCAN_LIMIT; port += 1) {
-    try {
-      await new Promise<void>((accept, reject) => {
-        const onError = (error: Error): void => {
-          server.off('listening', onListening);
-          reject(error);
-        };
-        const onListening = (): void => {
-          server.off('error', onError);
-          accept();
-        };
-        server.once('error', onError);
-        server.once('listening', onListening);
-        server.listen(port, '127.0.0.1');
-      });
-      const address = server.address();
-      const bound = typeof address === 'object' && address !== null ? address.port : port;
-      // 端口顺延时提示一次，读者才知道最终地址与请求的不同。
-      if (preferred > 0 && bound !== preferred) logger.warn(`端口 ${preferred} 被占用，改用 ${bound}`);
-      return bound;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
-    }
-  }
-  throw new Error(`从 ${preferred} 起连续 ${PORT_SCAN_LIMIT} 个端口都被占用`);
-}
-
 /**
  * 创建并启动本机服务。
  * @param options - 启动选项。
  * @returns 已监听的服务。
  * @throws 连续多个端口都被占用时抛出。
  */
-export async function listenStandaloneServer(options: StandaloneServerOptions): Promise<StandaloneServer> {
+export async function listenStandaloneServer(
+  options: StandaloneServerOptions & { port: number },
+): Promise<StandaloneServer> {
   const security = options.security;
   const server = createServer(createRequestListener(options, security));
   server.requestTimeout = 10000;
   server.headersTimeout = 10000;
   server.on('clientError', (_error, socket) => socket.destroy());
-  const port = await bindFirstFree(server, options.port ?? DEFAULT_STANDALONE_PORT, options.logger);
+  const port = await bindLoopbackFirstFree(server, options.port, (preferred, bound) =>
+    options.logger.warn(`端口 ${preferred} 被占用，改用 ${bound}`),
+  );
   options.logger.info(`独立模式服务已监听 http://127.0.0.1:${port}/`);
   return {
     port,

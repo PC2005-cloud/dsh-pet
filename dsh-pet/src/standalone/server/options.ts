@@ -1,16 +1,12 @@
 /**
- * 独立服务的端口与选项形状：默认端口、扫描上限与对外能力。
+ * 独立服务的端口与选项形状：扫描上限与对外能力。
  *
  * 纯类型与常量，不含实现。
- * 必须始终成立：默认端口变化要同步 CLI 帮助文案与 CONFIG.md。
  * @module dsh-pet/src/standalone/server/options
  */
 import { type RegisteredRoute, type StandaloneLogger } from '../context.ts';
 import { type RequestSecurity } from '../request-security.ts';
 import { type StandaloneSettingsService } from '../settings.ts';
-
-/** 默认监听端口。 */
-export const DEFAULT_STANDALONE_PORT = 3080;
 
 /** 端口被占用时最多向后顺延的次数。 */
 export const PORT_SCAN_LIMIT = 25;
@@ -21,7 +17,7 @@ export interface StandaloneServerOptions {
   routes: RegisteredRoute[];
   /** 日志出口。 */
   logger: StandaloneLogger;
-  /** 首选端口。 */
+  /** 首选端口；listenStandaloneServer 必填。 */
   port?: number;
   /** 健康检查返回的状态。 */
   status?: () => unknown;

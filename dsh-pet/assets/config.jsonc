@@ -11,12 +11,17 @@
 //     chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
-//   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / alwaysOnTop（桌面窗口置顶）/
-//     trayEnabled / showInTaskbar（在任务栏显示桌宠窗口）/ environmentCity（天气城市覆盖）/
-//     revealScheme（窗口唤起协议名）
+//   · 只读 main（写了也只认 main 条目那份）：port（独立模式本机 HTTP 端口）/ notificationsEnabled /
+//     alwaysOnTop（桌面窗口置顶）/ trayEnabled / showInTaskbar（在任务栏显示桌宠窗口）/
+//     environmentCity（天气城市覆盖）/ revealScheme（窗口唤起协议名）
 // 合并口径：所有顶层字段都是**整段替换**——写了就整段用自己的，缺的子键不会从本文件补回来
 //   （消费端各自兜底：余额周期读不到按 1800、碎碎念按 300）。
 {
+  // ===================== 独立模式 HTTP 端口（只读 main） =====================
+  // 独立模式（CLI 与桌面应用）本机 HTTP 服务监听的端口；插件模式仍由 DSH 宿主监听。
+  // 1..65535 的整数；默认 17340（避开 3080 等常用端口）；被占用时启动会自动向后顺延并告警。
+  // 修改后需退出并重新启动独立模式；命令行 --port 可临时覆盖本值。
+  "port": 17340,
   // ===================== 碎碎念 / 对话的人设（系统提示词，条目级——每个种类一份；种类文件 pet/<名>-config.json 顶层可覆盖） =====================
   // 宠物开启碎碎念（pets[].whisperEnabled = true）时，按 eventsRefreshSec.whisper 周期
   // 用此提示词调用当前服务商生成一句话，气泡显示。说人话、不啰嗦、不解释自己、不提 AI。

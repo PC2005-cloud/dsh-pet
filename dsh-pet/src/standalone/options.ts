@@ -1,5 +1,5 @@
 /**
- * 独立模式的命令行解析与路径推导，纯逻辑、零 I/O。
+ * 独立模式的命令行解析、端口解析与路径推导，纯逻辑、零 I/O。
  *
  * 负责把 argv 变成选项，并镜像宿主半侧推导出的配置路径；不读文件、不建目录。
  * 路径口径以宿主半侧为准，这里只是只读镜像，测试会钉住两者一致。
@@ -8,13 +8,14 @@
  */
 import { join } from 'node:path';
 
+import { isValidPort } from '../shared/port.ts';
 import type { ConfigPaths } from '../host/config.ts';
 import { petDataDir } from '../host/dsh-home.ts';
-import { DEFAULT_STANDALONE_PORT } from './server.ts';
 
 /** 解析后的命令行选项。 */
 export interface CliOptions {
-  port: number;
+  /** 命令行显式覆盖的端口；未指定时使用 main-config.jsonc 的 port。 */
+  port?: number;
   check: boolean;
   help: boolean;
   /** 数据位置：`local` 用程序根下的 data/，`dsh` 用默认目录；省略时沿用托盘上的开关。 */
@@ -27,7 +28,7 @@ export const USAGE = `dsh-pet 独立模式（不需要 DSH）
 用法：dsh-pet-standalone [选项]
 
 选项：
-  --port <端口>   监听端口（默认 ${DEFAULT_STANDALONE_PORT}；被占用时自动向后顺延）
+  --port <端口>   临时覆盖 main-config.jsonc 的 port（未指定时用配置；被占用时自动向后顺延）
   --check         只体检：打印配置来源、宠物清单与 Electron 状态，不启动窗口
   --local         配置改存程序根下的 data/（等同托盘里勾上，下次启动生效）
   --dsh           配置改回默认的 DSH 目录（等同托盘里取消勾选）
@@ -45,7 +46,7 @@ export const USAGE = `dsh-pet 独立模式（不需要 DSH）
  * @returns 选项，或带 error 的失败结果，由调用方打印用法并以 2 退出。
  */
 export function parseArgs(argv: string[]): { options: CliOptions } | { error: string } {
-  const options: CliOptions = { port: DEFAULT_STANDALONE_PORT, check: false, help: false };
+  const options: CliOptions = { check: false, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? '';
     if (arg === '--check') {
@@ -60,7 +61,7 @@ export function parseArgs(argv: string[]): { options: CliOptions } | { error: st
       const raw = arg === '--port' ? String(argv[index + 1] ?? '') : arg.slice('--port='.length);
       if (arg === '--port') index += 1;
       const value = Number(raw);
-      if (!Number.isInteger(value) || value < 1 || value > 65535) {
+      if (!isValidPort(value)) {
         return { error: `--port 需要 1..65535 的整数端口，收到 ${JSON.stringify(raw)}` };
       }
       options.port = value;
@@ -69,6 +70,23 @@ export function parseArgs(argv: string[]): { options: CliOptions } | { error: st
     }
   }
   return { options };
+}
+
+/**
+ * 解析独立模式的首选端口：命令行显式值优先，否则取成品配置的 main.port。
+ *
+ * @param cliPort - 命令行 `--port`；未指定时为 undefined。
+ * @param configuredPort - `main-config.jsonc` 合并后的 `main.port`。
+ * @returns 可用于监听的首选端口。
+ * @throws 命令行值或配置值不是 `1..65535` 的整数时。
+ */
+export function resolveStandalonePort(cliPort: number | undefined, configuredPort: unknown): number {
+  if (cliPort !== undefined) {
+    if (!isValidPort(cliPort)) throw new Error('--port 需要 1..65535 的整数端口');
+    return cliPort;
+  }
+  if (!isValidPort(configuredPort)) throw new Error('main-config.jsonc 的 port 必须是 1..65535 的整数');
+  return configuredPort;
 }
 
 /**

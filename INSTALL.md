@@ -92,9 +92,9 @@ dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
 
 ```sh
 npm install -g dsh-pet        # 必须 npm 装；dsh plugin add 会装进 profile，bin 不在 PATH 上
-dsh-pet-standalone            # http://127.0.0.1:3080/dsh-pet-7340/（端口占用则顺延）
+dsh-pet-standalone            # http://127.0.0.1:17340/dsh-pet-7340/（端口可在 main-config.jsonc 配置，占用则顺延）
 dsh-pet-standalone --check    # 只体检，不启动
-dsh-pet-standalone --port 3100
+dsh-pet-standalone --port 3100  # 临时覆盖配置里的 port
 ```
 
 `Ctrl+C` 或 `POST /shutdown` 退出。
@@ -126,7 +126,7 @@ npm run dist -- linux     # 显式指定平台（win32 / linux，缺省为当前
 - **能用**：动画链、点击/拖拽/甩抛、右键菜单、多开、自定义动画与表情包、pet pack。
 - **不可用**：余额、碎碎念、对话、系统通知——没有 DSH 的凭据与模型连接，接口返回带 `reason` 的结构化失败（见 [API.md](API.md)）。
 - **配置**：与 DSH 同一份（`$DSH_HOME/dsh-pet/main-config.jsonc` → 包内默认）。
-- **只显示** `display` 含 `desktop` / `both` 的实例；端口默认 3080（占用则顺延）。
+- **只显示** `display` 含 `desktop` / `both` 的实例；端口默认 `17340`（用户在 `main-config.jsonc` 的 `port` 可改，占用则顺延）。
 - **可与 DSH 内运行同时开**，但共用 `%APPDATA%\dsh-pet-electron-helper`，可能互相踩缓存（仅告警）。
 
 ## 安装后你会看到什么

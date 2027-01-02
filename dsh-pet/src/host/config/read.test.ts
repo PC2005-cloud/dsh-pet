@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import type { ConfigPaths } from './constants.ts';
 import { readAllConfig, readDefaultConfig } from './read.ts';
 
@@ -77,4 +78,13 @@ describe('readDefaultConfig', () => {
       assert.throws(() => readDefaultConfig(paths), /内置默认配置缺失/);
     });
   });
+});
+
+test('包内默认配置带有独立模式默认端口', () => {
+  const defaults = readDefaultConfig({
+    defaultFile: fileURLToPath(new URL('../../../assets/config.jsonc', import.meta.url)),
+    userFile: 'unused',
+    petDir: 'unused',
+  });
+  assert.equal(defaults.port, 17340);
 });

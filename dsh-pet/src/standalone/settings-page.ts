@@ -14,6 +14,7 @@ import { LOGO_URL } from '../shared/avatar.ts';
 import { PET_DISPLAYS } from '../shared/config.ts';
 import { DEFAULT_CLICK_SOUND_NAME } from '../shared/click-sound.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
+import { PORT_MAX, PORT_MIN } from '../shared/port.ts';
 import { DEFAULT_FONT, FONT_PRESETS } from '../shared/fonts.ts';
 import { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER } from '../shared/menu/catalog.ts';
 import { POWERCONTEXT_MEMORY_ID } from '../shared/memory.ts';
@@ -53,6 +54,8 @@ export const settingsScript = [
     fonts: FONT_PRESETS.map((preset) => preset.id),
     displays: PET_DISPLAYS,
     corners: [...CORNER_SET],
+    portMin: PORT_MIN,
+    portMax: PORT_MAX,
     physics: DEFAULT_PHYSICS,
     font: DEFAULT_FONT,
     weights: DEFAULT_WEIGHTS,

@@ -66,6 +66,7 @@ function pickGlobals(main, trackPhysicsSource) {
     alwaysOnTop: source.alwaysOnTop !== false,
     showInTaskbar: source.showInTaskbar === true,
     trayEnabled: source.trayEnabled !== false,
+    port: isValidPort(source.port) ? source.port : null,
     voiceEnabled: source.voiceEnabled === true,
     voiceName: typeof source.voiceName === 'string' && source.voiceName ? source.voiceName : DEFAULT_VOICE_ID,
     // 识别实现：独立模式只有内置几家，缺值时留空——空值不提交，服务端保留原值
@@ -202,6 +203,7 @@ function physicsBody() {
 
 function petsBody() {
   return Object.assign({ pets: state.pets.main }, {
+    port: state.globals.port,
     notificationsEnabled: state.globals.notificationsEnabled,
     notifyWhenFocused: state.globals.notifyWhenFocused,
     clickSoundEnabled: state.globals.clickSoundEnabled,
@@ -244,6 +246,10 @@ function petsBody() {
 async function savePets() {
   const status = byId('pet-status');
   const saveBtn = byId('pet-save');
+  if (state.entry === 'main' && !isValidPort(state.globals.port)) {
+    setStatus(status, '监听端口必须是 ' + PORT_MIN + '–' + PORT_MAX + ' 的整数。', 'error');
+    return;
+  }
   if (state.entry === 'main' && currentPets().length === 0) {
     setStatus(status, '默认条目至少要保留一只宠物，否则宿主会拒绝保存。', 'error');
     return;

@@ -19,11 +19,14 @@ interface FakeNode {
   attrs: Record<string, string>;
   className?: string;
   textContent?: string;
+  value?: string;
+  hidden?: boolean;
   disabled?: boolean;
+  listeners: Record<string, () => void>;
   children: FakeNode[];
   firstElementChild: FakeNode | null;
   setAttribute(name: string, value: string): void;
-  addEventListener(): void;
+  addEventListener(name: string, listener: () => void): void;
   append(...kids: FakeNode[]): void;
 }
 
@@ -49,6 +52,7 @@ interface Probe {
   physicsCard(): FakeNode;
   motionCard(): FakeNode;
   environmentCard(): FakeNode;
+  portCard(): FakeNode;
   resetGlobalFlagsDefaults(source: Record<string, unknown>): void;
   resetVoiceDefaults(source: Record<string, unknown>): void;
   resetFontDefaults(source: Record<string, unknown>): void;
@@ -57,6 +61,7 @@ interface Probe {
   resetPhysicsDefaults(source: Record<string, unknown>): void;
   resetMotionDefaults(source: Record<string, unknown>): void;
   resetEnvironmentDefaults(source: Record<string, unknown>): void;
+  resetPortDefaults(source: Record<string, unknown>): void;
 }
 
 /** 最小假 DOM：只够脚本创建节点并渲染全局开关卡。 */
@@ -65,13 +70,16 @@ function probe(): Probe {
     nodeType: 1,
     attrs: {},
     children: [],
+    listeners: {},
     get firstElementChild() {
       return this.children[0] ?? null;
     },
     setAttribute(name, value) {
       this.attrs[name] = String(value);
     },
-    addEventListener() {},
+    addEventListener(name, listener) {
+      this.listeners[name] = listener;
+    },
     append(...kids) {
       this.children.push(...kids.filter(Boolean));
     },
@@ -92,6 +100,8 @@ function probe(): Probe {
       fonts: [],
       displays: [],
       corners: [],
+      portMin: 1,
+      portMax: 65535,
       physics: {},
       font: {},
       weights: { idle: 10, turn: 5, move: 5 },
@@ -101,7 +111,7 @@ function probe(): Probe {
     widgetsScript(),
     globalsScript(),
     petsScript(),
-    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, resetGlobalFlagsDefaults, resetVoiceDefaults, resetFontDefaults, resetModelDefaults, resetMemoryDefaults, resetPhysicsDefaults, resetMotionDefaults, resetEnvironmentDefaults };',
+    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, portCard, resetGlobalFlagsDefaults, resetVoiceDefaults, resetFontDefaults, resetModelDefaults, resetMemoryDefaults, resetPhysicsDefaults, resetMotionDefaults, resetEnvironmentDefaults, resetPortDefaults };',
   ].join('\n');
   const context: Record<string, unknown> = {
     document,
@@ -164,6 +174,54 @@ describe('独立模式 全局开关 —— 显示任务栏', () => {
       .map((item) => item.attrs.id)
       .filter(Boolean);
     assert.ok(ids.includes('g-show-in-taskbar'), '全局卡片必须包含显示任务栏开关');
+  });
+});
+
+describe('独立模式端口', () => {
+  test('读取：合法端口原样带出，缺失或非法时为 null', () => {
+    const api = probe();
+    assert.equal(api.pickGlobals({ port: 17340 }).port, 17340);
+    for (const port of [undefined, 0, 65536, 1.5, '17340']) {
+      assert.equal(api.pickGlobals({ port }).port, null, String(port));
+    }
+  });
+
+  test('保存体带上当前端口', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ port: 20000 });
+    api.state.pets = { main: [] };
+    assert.equal(api.petsBody().port, 20000);
+  });
+
+  test('端口卡片渲染输入框，恢复默认只回填 port', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ port: 20000 });
+    const ids = walk(api.portCard())
+      .map((item) => item.attrs.id)
+      .filter(Boolean);
+    assert.ok(ids.includes('g-port'), '独立模式卡片必须包含端口输入框');
+    api.resetPortDefaults({ port: 17340 });
+    assert.equal(api.state.globals.port, 17340);
+  });
+
+  test('端口输入非法立即提示并将草稿置为无效，改回合法值后恢复', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ port: 17340 });
+    const nodes = walk(api.portCard());
+    const input = nodes.find((item) => item.attrs.id === 'g-port');
+    const feedback = nodes.find((item) => item.className === 'dsh-pet-cfg__msg');
+    assert.ok(input && feedback);
+
+    input.value = '70000';
+    input.listeners.input();
+    assert.equal(api.state.globals.port, null);
+    assert.equal(feedback.hidden, false);
+    assert.match(feedback.textContent ?? '', /65535/);
+
+    input.value = '20000';
+    input.listeners.input();
+    assert.equal(api.state.globals.port, 20000);
+    assert.equal(feedback.hidden, true);
   });
 });
 

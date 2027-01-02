@@ -27,13 +27,21 @@ import { createRequestSecurity } from './request-security.ts';
 import { writeStandaloneRuntime } from './runtime-state.ts';
 import { createStandaloneContext, type RegisteredRoute, type StandaloneLogger } from './context.ts';
 import { createStandaloneLogger } from './logger.ts';
-import { configPathsFor, describePets, isDesktopVisible, parseArgs, USAGE } from './options.ts';
+import {
+  configPathsFor,
+  describePets,
+  isDesktopVisible,
+  parseArgs,
+  resolveStandalonePort,
+  USAGE,
+  type CliOptions,
+} from './options.ts';
 import { listenStandaloneServer } from './server.ts';
 import { serviceLabel } from './services.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
 
 /** 启动独立模式：先起服务拿到端口，再 apply。 */
-async function run(logger: StandaloneLogger, options: { port: number }, dataRoot: string): Promise<void> {
+async function run(logger: StandaloneLogger, options: CliOptions, dataRoot: string): Promise<void> {
   const home = dshHomeDir();
   const paths = configPathsFor(packageRoot, home, dataRoot);
 
@@ -46,12 +54,16 @@ async function run(logger: StandaloneLogger, options: { port: number }, dataRoot
     process.exitCode = 1;
     return;
   }
+  const merged = readAllConfig(paths);
+  const port = resolveStandalonePort(options.port, merged.main?.port);
+  const pets = flattenPetList(merged);
+  const configSource = existsSync(paths.userFile) ? paths.userFile : `${paths.userFile}（不存在 → 用包内默认）`;
 
   const routes: RegisteredRoute[] = [];
   // /shutdown 的回调要在建服务时交出，而收尾函数要在服务之后定义：
   // 用可替换的转发器解耦，让服务构造时只拿到「将来会是谁」。
   let forwardShutdown: (reason: string) => void = () => {};
-  const portRef = { value: options.port };
+  const portRef = { value: port };
   const ai = createStandaloneAi(home, logger);
   const security = createRequestSecurity();
   const context = createStandaloneContext({
@@ -66,7 +78,7 @@ async function run(logger: StandaloneLogger, options: { port: number }, dataRoot
   const server = await listenStandaloneServer({
     routes,
     logger,
-    port: options.port,
+    port,
     security,
     ai,
     status: () => ({
@@ -122,18 +134,6 @@ async function run(logger: StandaloneLogger, options: { port: number }, dataRoot
   // 这一句里注册路由表、状态仓与桌面 Helper（含 bridge 管道）。
   apply(context.ctx);
 
-  let pets: Record<string, unknown>[] = [];
-  let merged: Record<string, Record<string, unknown>> = {};
-  let configSource = paths.userFile;
-  try {
-    merged = readAllConfig(paths);
-    pets = flattenPetList(merged);
-    if (!existsSync(paths.userFile)) configSource = `${paths.userFile}（不存在 → 用包内默认）`;
-  } catch (error) {
-    logger.warn(
-      `读配置失败（服务照常运行，相关端点会显式报错）：${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
   /** 余额那一行：显式指定的服务商优先，否则说明跟随谁。 */
   const describeBalance = (configured: string, chat: string): string => {
     if (configured) return `使用指定的服务商 ${serviceLabel(configured)}，设置页点「查询余额」取数`;

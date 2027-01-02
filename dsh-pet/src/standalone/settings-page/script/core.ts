@@ -25,6 +25,9 @@ export interface ScriptConsts {
   readonly displays: readonly string[];
   /** 停靠角落（来自 host/config/constants.ts）。 */
   readonly corners: readonly string[];
+  /** 端口允许范围（来自 shared/port.ts）。 */
+  readonly portMin: number;
+  readonly portMax: number;
   /** 物理默认值（来自 shared/physics）。 */
   readonly physics: unknown;
   /** 字体默认值（来自 shared/fonts.ts）。 */
@@ -57,6 +60,8 @@ const DEFAULT_CLICK_SOUND_NAME = ${JSON.stringify(consts.defaultClickSoundName)}
 const FONT_IDS = ${JSON.stringify(consts.fonts)};
 const DISPLAYS = ${JSON.stringify(consts.displays)};
 const CORNERS = ${JSON.stringify(consts.corners)};
+const PORT_MIN = ${JSON.stringify(consts.portMin)};
+const PORT_MAX = ${JSON.stringify(consts.portMax)};
 const FALLBACK_PHYSICS = ${JSON.stringify(consts.physics)};
 const FALLBACK_FONT = ${JSON.stringify(consts.font)};
 const FALLBACK_WEIGHTS = ${JSON.stringify(consts.weights)};
@@ -92,6 +97,10 @@ function make(tag, props, kids) {
     }
   }
   return node;
+}
+
+function isValidPort(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= PORT_MIN && value <= PORT_MAX;
 }
 
 function setStatus(node, text, kind) {

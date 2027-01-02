@@ -5,7 +5,7 @@
  * 必须始终成立：默认只监听回环地址，请求体与响应体都有上限。
  * @module dsh-pet/src/standalone/server
  */
-export { DEFAULT_STANDALONE_PORT, PORT_SCAN_LIMIT } from './server/options.ts';
+export { PORT_SCAN_LIMIT } from './server/options.ts';
 export type { StandaloneServer, StandaloneServerOptions } from './server/options.ts';
 export { balanceHandler, modelsHandler, settingsHandler, testHandler } from './server/handlers.ts';
 export { createRequestListener, listenStandaloneServer } from './server/listener.ts';

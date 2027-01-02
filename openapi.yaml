@@ -2256,7 +2256,7 @@ paths:
 
         - **只白名单字段会被保留**：`pets[]` 的 `id`/`name`/`size`/`sizePercent`/`balanceEnabled`/
           `whisperEnabled`/`workStatusEnabled`/`fixedEnabled`/`display`/`position`，以及顶层
-          `notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`clickSoundVolume`/`clickSoundName`/`nameTooltipEnabled`/`whisperImageEnabled`/`whisperScreenshotEnabled`/`chatImageEnabled`/
+          `port`/`notificationsEnabled`/`notifyWhenFocused`/`clickSoundEnabled`/`clickSoundVolume`/`clickSoundName`/`nameTooltipEnabled`/`whisperImageEnabled`/`whisperScreenshotEnabled`/`chatImageEnabled`/
           `chatAnimationEnabled`/`confineToScreen`/`trayEnabled`/`showInTaskbar`/`voiceEnabled`/`voiceName`/`voiceWhisperEnabled`/
           `voiceTodoEnabled`/`voiceNotifyEnabled`/`physics`/`font`/`whisperModel`/`chatModel`/`chatMemoryRounds`/
           `chatImageLimit`。
@@ -5341,6 +5341,14 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/PetEntry"
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          default: 17340
+          description: |
+            独立模式本机 HTTP 服务端口（只读 main 条目）。默认 17340；修改后需重启独立模式生效；
+            被占用时启动会自动向后顺延。插件模式仍使用 DSH 宿主端口，不读取该值。
         notificationsEnabled:
           type: boolean
         notifyWhenFocused:
@@ -5489,6 +5497,11 @@ components:
           type: integer
           minimum: 0
           description: 配图张数上限（0 = 不限制）；截断对话与截图配图碎碎念共用的候选清单
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: 独立模式本机 HTTP 服务端口（只读 main 条目；默认 17340；插件模式不读取）
         memes:
           type: object
           description: 表情包池——键为图片名，值为该图的语境描述（供模型选择）

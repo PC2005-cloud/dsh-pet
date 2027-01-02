@@ -76,6 +76,8 @@ function probe(): Probe {
       fonts: [],
       displays: [],
       corners: [],
+      portMin: 1,
+      portMax: 65535,
       physics: {},
       font: {},
       weights: { idle: 10, turn: 5, move: 5 },

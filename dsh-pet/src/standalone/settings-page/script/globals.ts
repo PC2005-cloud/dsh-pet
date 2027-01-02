@@ -1,5 +1,5 @@
 /**
- * 「桌宠配置」面板的全局部分：开关、语音、外观、物理、移动端、对话模型与落盘位置。
+ * 「桌宠配置」面板的全局部分：开关、语音、外观、物理、移动端、对话模型、独立模式端口与落盘位置。
  *
  * 全部读写 state.globals（main 条目的全局字段），由 ./pets 的保存一并提交。
  * 卡片按 builder 数组返回，渲染时机由 ./pets 决定——这里不自己找容器。
@@ -20,7 +20,7 @@ const FONT_LABELS = {
 };
 
 function globalCards() {
-  return [globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, menuCard, advancedCard];
+  return [globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, menuCard, portCard, advancedCard];
 }
 
 function setGlobal(key, value) {
@@ -101,6 +101,10 @@ function resetMotionDefaults(source) {
 
 function resetEnvironmentDefaults(source) {
   state.globals.environmentCity = source.environmentCity;
+}
+
+function resetPortDefaults(source) {
+  state.globals.port = source.port;
 }
 
 function resetButton(apply) {
@@ -204,6 +208,32 @@ function environmentCard() {
     fieldRow('g-env-city', '城市', make('div', { class: 'dsh-pet-cfg__row' }, [input, detect]), '填写城市名，如「扬州」。'),
     feedback,
   ], resetButton(resetEnvironmentDefaults));
+}
+
+function portCard() {
+  const input = make('input', {
+    type: 'number',
+    id: 'g-port',
+    value: String(state.globals.port ?? ''),
+    class: 'dsh-pet-cfg__inp',
+    min: String(PORT_MIN),
+    max: String(PORT_MAX),
+    step: '1',
+  });
+  const feedback = make('p', { class: 'dsh-pet-cfg__msg', hidden: true });
+  input.addEventListener('input', () => {
+    const value = Number(input.value);
+    const valid = input.value.trim() !== '' && isValidPort(value);
+    state.globals.port = valid ? value : null;
+    feedback.textContent = valid ? '' : '端口必须是 ' + PORT_MIN + '–' + PORT_MAX + ' 的整数。';
+    feedback.className = 'dsh-pet-cfg__msg' + (valid ? '' : ' is-err');
+    feedback.hidden = valid;
+    markDirty(true);
+  });
+  return card('独立模式', '本机 HTTP 服务设置；修改保存后需重启独立模式生效。', [
+    fieldRow('g-port', '监听端口', input, '独立模式本机 HTTP 服务端口；被占用时启动会自动向后顺延。'),
+    feedback,
+  ], resetButton(resetPortDefaults));
 }
 
 function voiceCard() {

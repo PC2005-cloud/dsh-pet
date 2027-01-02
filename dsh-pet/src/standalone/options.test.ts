@@ -9,14 +9,13 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { configPathsFor, describePets, parseArgs } from './options.ts';
-import { DEFAULT_STANDALONE_PORT } from './server.ts';
+import { configPathsFor, describePets, parseArgs, resolveStandalonePort } from './options.ts';
 
 describe('parseArgs —— 独立模式的命令行契约', () => {
-  test('无参数：默认端口、不体检、不打印用法', () => {
+  test('无参数：不覆盖端口、不体检、不打印用法', () => {
     const parsed = parseArgs([]);
     assert.ok('options' in parsed);
-    assert.deepEqual(parsed.options, { port: DEFAULT_STANDALONE_PORT, check: false, help: false });
+    assert.deepEqual(parsed.options, { check: false, help: false });
   });
 
   test('--port 的两种写法等价', () => {
@@ -50,6 +49,22 @@ describe('parseArgs —— 独立模式的命令行契约', () => {
     const parsed = parseArgs(['--standalone']);
     assert.ok('error' in parsed);
     assert.match(parsed.error, /未知参数/);
+  });
+});
+
+describe('resolveStandalonePort —— 独立模式端口选择', () => {
+  test('未传 --port 时使用 main-config.jsonc 的 port', () => {
+    assert.equal(resolveStandalonePort(undefined, 17340), 17340);
+  });
+
+  test('--port 优先于配置端口', () => {
+    assert.equal(resolveStandalonePort(3100, 17340), 3100);
+  });
+
+  test('没有 --port 且配置端口缺失或非法 → 抛错', () => {
+    for (const port of [undefined, 0, 65536, 1.5, '17340']) {
+      assert.throws(() => resolveStandalonePort(undefined, port), /main-config\.jsonc.*port/);
+    }
   });
 });
 

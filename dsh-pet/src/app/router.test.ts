@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { request as httpRequest } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import type { RegisteredRoute } from '../standalone/context.ts';
 import { createRequestSecurity } from '../standalone/request-security.ts';
@@ -10,6 +11,7 @@ async function start(
   routes: RegisteredRoute[] = [],
   log: (message: string) => void = () => {},
   chatPanelScript?: () => string | undefined,
+  port = 0,
 ) {
   const security = createRequestSecurity();
   const server = await startRouter(routes, {
@@ -17,10 +19,29 @@ async function start(
     log,
     status: (port) => ({ audit: true, port }),
     landingPage: () => '<html>local app</html>',
+    port,
     ...(chatPanelScript ? { chatPanelScript } : {}),
   });
   return { ...server, base: `http://127.0.0.1:${server.port}` };
 }
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((accept) => probe.listen(0, '127.0.0.1', accept));
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((accept) => probe.close(() => accept()));
+  return port;
+}
+
+test('app listens on the configured port', async () => {
+  const port = await freePort();
+  const server = await start([], () => {}, undefined, port);
+  try {
+    assert.equal(server.port, port);
+  } finally {
+    await server.close();
+  }
+});
 
 test('app rejects untrusted origins and hosts while file-rendered plugin calls still work', async () => {
   let calls = 0;

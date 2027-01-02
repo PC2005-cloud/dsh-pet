@@ -21,7 +21,7 @@ import { readDesktopAlwaysOnTop, readDesktopShowInTaskbar } from '../host/plugin
 import { createStandaloneAi } from '../standalone/ai-provider.ts';
 import { packageVersion } from '../standalone/check.ts';
 import { createStandaloneContext, type RegisteredRoute } from '../standalone/context.ts';
-import { configPathsFor } from '../standalone/options.ts';
+import { configPathsFor, resolveStandalonePort } from '../standalone/options.ts';
 import { createRequestSecurity } from '../standalone/request-security.ts';
 
 import { startRouter } from './router.ts';
@@ -148,8 +148,12 @@ async function boot(): Promise<void> {
   // 纯模块（config/chat/whisper）没有 ctx.logger，靠默认出口落盘
   setDefaultLogger(logger);
 
+  const startupPort = resolveStandalonePort(
+    undefined,
+    readAllConfig(configPathsFor(packageRoot, dshHomeDir(), dataRoot)).main?.port,
+  );
   const routes: RegisteredRoute[] = [];
-  let port = 0;
+  let port = startupPort;
 
   const security = createRequestSecurity();
   const ai = createStandaloneAi(dshHomeDir(), logger);
@@ -160,7 +164,7 @@ async function boot(): Promise<void> {
     ai,
   });
 
-  const server = await startRouter(routes, { security, ai, log, status, landingPage });
+  const server = await startRouter(routes, { security, ai, log, status, landingPage, port: startupPort });
   port = server.port;
   const origin = `http://127.0.0.1:${port}`;
   log(`本机服务 ${origin}`);

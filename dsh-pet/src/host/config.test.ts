@@ -481,6 +481,29 @@ describe('saveUserConfig —— 显示任务栏开关（showInTaskbar）', () =>
   });
 });
 
+describe('saveUserConfig —— 独立模式端口（port 白名单 + 透传保留）', () => {
+  test('合法端口落盘', () => {
+    assert.equal(saveOnce({ pets: PETS, port: 17340 })?.port, 17340);
+  });
+
+  test('非法值整包拒绝（与读取侧同一套范围）', () => {
+    for (const port of [0, 65536, -1, 1.5, '17340', null]) {
+      assert.equal(saveOnce({ pets: PETS, port }), null, JSON.stringify(port));
+    }
+  });
+
+  test('请求体没带 → 透传磁盘旧值；磁盘也没有时不凭空写入', () => {
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, port: 20000 });
+    assert.equal(kept?.port, 20000);
+    assert.equal('port' in (saveOnce({ pets: PETS }) ?? {}), false);
+  });
+
+  test('请求体带了 → 以请求体为准', () => {
+    const out = saveOnce({ pets: PETS, port: 17340 }, { pets: PETS, port: 20000 });
+    assert.equal(out?.port, 17340);
+  });
+});
+
 describe('saveUserConfig —— 悬浮显示名字开关（nameTooltipEnabled）', () => {
   test('非法值整包拒绝（与其它全局布尔同口径）', () => {
     assert.equal(saveUserConfig({ pets: PETS, nameTooltipEnabled: 'false' }, undefined), null);
@@ -1541,6 +1564,25 @@ describe('readAllConfig —— 显示任务栏合并（缺失取默认 / 非法�
   test('用户层写了非法值 → 回退内置默认', () => {
     const merged = readAllConfig(withBase({ showInTaskbar: true }, { showInTaskbar: 'yes' }));
     assert.equal(merged.main.showInTaskbar, true);
+  });
+});
+
+describe('readAllConfig —— 独立模式端口合并（缺失取默认 / 非法回退默认）', () => {
+  test('内置默认有值 → 用户层没写时读得到', () => {
+    const merged = readAllConfig(withBase({ port: 17340 }));
+    assert.equal(merged.main.port, 17340);
+  });
+
+  test('用户层写了合法值 → 覆盖内置默认', () => {
+    const merged = readAllConfig(withBase({ port: 17340 }, { port: 20000 }));
+    assert.equal(merged.main.port, 20000);
+  });
+
+  test('用户层写了非法值 → 回退内置默认', () => {
+    for (const port of [0, 65536, 1.5, '17340', null]) {
+      const merged = readAllConfig(withBase({ port: 17340 }, { port }));
+      assert.equal(merged.main.port, 17340, JSON.stringify(port));
+    }
   });
 });
 

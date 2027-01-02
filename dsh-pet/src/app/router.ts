@@ -9,10 +9,10 @@
 
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import type { RegisteredRoute } from '../standalone/context.ts';
 import { boundedRequest, MAX_REQUEST_BYTES, MAX_SETTINGS_BYTES } from '../standalone/request-body.ts';
 import { rejectRequest, type RequestSecurity } from '../standalone/request-security.ts';
+import { bindLoopbackFirstFree } from '../standalone/server/bind.ts';
 import {
   balanceHandler,
   modelsHandler,
@@ -28,6 +28,8 @@ import { settingsPage, settingsScript, settingsStyle } from '../standalone/setti
 /** 路由依赖：安全校验、AI 处理器与两个页面的数据源，全部注入以脱离 Electron 测试。 */
 interface RouterDeps {
   security: RequestSecurity;
+  /** 首选监听端口；被占用时向后顺延。 */
+  port: number;
   ai?: StandaloneServerOptions['ai'];
   log(message: string): void;
   status(port: number): unknown;
@@ -39,9 +41,9 @@ interface RouterDeps {
 /**
  * 启动本机服务并返回实际端口与关闭函数。
  *
- * 只监听 127.0.0.1 的随机端口；请求体在进入处理器前先按路由限长读取。
+ * 只监听 127.0.0.1 的首选端口，被占用时向后顺延；请求体在进入处理器前先按路由限长读取。
  */
-export function startRouter(
+export async function startRouter(
   routes: RegisteredRoute[],
   deps: RouterDeps,
 ): Promise<{ port: number; close: () => Promise<void> }> {
@@ -160,19 +162,16 @@ export function startRouter(
   server.headersTimeout = 10000;
   server.on('clientError', (_error, socket) => socket.destroy());
 
-  return new Promise((resolvePromise, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      boundPort = (server.address() as AddressInfo).port;
-      resolvePromise({
-        port: boundPort,
-        close: async () => {
-          server.closeAllConnections();
-          await new Promise<void>((done) => server.close(() => done()));
-        },
-      });
-    });
-  });
+  boundPort = await bindLoopbackFirstFree(server, deps.port, (preferred, bound) =>
+    deps.log(`端口 ${preferred} 被占用，改用 ${bound}`),
+  );
+  return {
+    port: boundPort,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+    },
+  };
 }
 
 /** 写一段纯文本响应：固定关缓存与嗅探，避免页面内联脚本被当资源加载。 */
