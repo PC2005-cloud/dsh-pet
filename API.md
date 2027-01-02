@@ -123,6 +123,8 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `POST /dsh-pet-7340/work-status` | **外部写入工作状态**（最后写入者生效） |
 | `DELETE /dsh-pet-7340/work-status` | **清空外部槽**回空闲（幂等） |
 
+`POST` 的 `id` 与 `protocol` 是第三方目标的成对字段：两个都省略时保留原目标，两个都传 `null` 或空串时清空；只传一个或一个为空另一个非空会返回 `bad-request`。DSH 原生状态的 `sessionId` 不变，`protocol` 为空。
+
 ## 九、语音
 
 | 接口 | 功能 |

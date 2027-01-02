@@ -20,7 +20,13 @@ import { Writable } from 'node:stream';
 import { apply } from './index.ts';
 
 /** 工作状态快照（= S 里 sections.workStatus 的 data；ts 已由叶子 counter 取代，不再出现） */
-type Snapshot = { state: string | null; task: string | null };
+type Snapshot = {
+  state: string | null;
+  task: string | null;
+  sessionId?: string | null;
+  id?: string | null;
+  protocol?: string | null;
+};
 type Listener = (session: unknown, event: unknown) => void;
 /** 一个插件的测试实例：发事件 + 读快照 + 收尾 */
 type Harness = {
@@ -195,7 +201,7 @@ describe('并行工具的详情与调用对应', () => {
     h.emit('s', TOOL_RESULT(7, 'read-A'));
     assert.deepEqual(
       await h.snapshot(),
-      { state: 'result', task: '最新清单', sessionId: 's' },
+      { state: 'result', task: '最新清单', sessionId: 's', id: null, protocol: null },
       '全部结束后应回落到最新 todo',
     );
   });
@@ -272,7 +278,7 @@ describe('并行工具的详情与调用对应', () => {
       h.emit('s', TOOL_RESULT(6, 'new'));
       assert.deepEqual(
         await h.snapshot(),
-        { state: 'result', task: null, sessionId: 's' },
+        { state: 'result', task: null, sessionId: 's', id: null, protocol: null },
         '上一轮未完成的条目不该被带到这一轮',
       );
     });

@@ -236,7 +236,9 @@ paths:
         `POST` 设置固定外部槽 `api` 的档位，`DELETE` 清空回空闲。
 
         - 只接受 6 个档位；`task` 可选，省略 = 保留上一次，`null` / 空串 = 清空。
-        - 不传 session/seq，不做多写者仲裁或租约；最后写入者生效。
+        - `id` / `protocol` 是第三方点击目标，必须成对提供：都省略 = 保留原目标，
+          都传 `null` 或空串 = 清空，只传一个或一个为空另一个非空 → `bad-request`。
+        - 不传 DSH 的 sessionId/seq，不做多写者仲裁或租约；最后写入者生效。
         - 外部槽与 DSH 会话一起参与现有优先级
           （waiting > error > success > working > thinking > result）。
         - `success` / `error` 的气泡 10 秒后自动收起，但状态本身不会自动清；
@@ -259,12 +261,26 @@ paths:
                   oneOf:
                     - type: string
                     - type: "null"
+                id:
+                  description: |
+                    第三方目标 ID（例如 ChatGPT 本地对话的 `thread_id`）。与 `protocol` 成对提供；
+                    省略 = 保留原目标，`null` 或空串 = 清空。不会改变外部槽固定的 `api` 槽位身份。
+                  oneOf:
+                    - type: string
+                    - type: "null"
+                protocol:
+                  description: |
+                    第三方目标协议（例如 `codex`）。与 `id` 成对提供；
+                    `sections.workStatus.data.protocol` 为空表示 DSH 原生状态，非空才由第三方打开流程处理。
+                  oneOf:
+                    - type: string
+                    - type: "null"
       responses:
         "200":
           description: |
-            写入被接受；返回当前外部槽的状态与任务文案。
+            写入被接受；返回当前外部槽的状态、任务文案与第三方目标字段。
 
-            `state` 未知 / `task` 类型不对 / 超过 40 个码点 → 同样是 `200` +
+            `state` 未知 / `task` 类型不对 / 超过 40 个码点 / `id` 与 `protocol` 不成对 → 同样是 `200` +
             `{ "ok": false, "reason": "bad-request", "message": "..." }`。
           content:
             application/json:
@@ -4547,7 +4563,22 @@ components:
               enum: [thinking, working, result, waiting, success, error]
             - type: "null"
         task:
-          description: 当前任务详情（由 todo / write 工具提供），可为 `null`
+          description: 当前任务详情（由 todo / write 工具或外部写入提供），可为 `null`
+          oneOf:
+            - type: string
+            - type: "null"
+        sessionId:
+          description: 当前展示条目所属的 DSH 会话 ID；空闲、外部状态或老版本宿主为 `null`。
+          oneOf:
+            - type: string
+            - type: "null"
+        id:
+          description: 第三方目标 ID；DSH 原生状态或没有目标时为 `null`。
+          oneOf:
+            - type: string
+            - type: "null"
+        protocol:
+          description: 第三方协议；为空表示 DSH 原生状态，非空表示第三方目标。
           oneOf:
             - type: string
             - type: "null"

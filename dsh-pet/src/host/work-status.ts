@@ -128,9 +128,13 @@ export function currentTaskFromTodo(event: {
 /** 工作状态快照（= /state 里 sections.workStatus 的 data）：state 为主状态；task 为 todo 详情（可 null）。 */
 export interface WorkStatusSnapshot {
   state: HostWorkStatusState | null; // null = 尚无会话活动（空闲）
-  task: string | null; // 当前任务详情（todo/write 提供，可 null）
+  task: string | null; // 当前任务详情（todo/write 或外部写入提供，可 null）
   /** 当前展示条目所属会话；空闲或外部槽（`api`）时为 null，客户端据此决定气泡能不能点。 */
   sessionId: string | null;
+  /** 第三方目标 ID；DSH 原生状态为 null。 */
+  id: string | null;
+  /** 第三方目标协议；DSH 原生状态为 null，客户端据此决定是否走第三方打开逻辑。 */
+  protocol: string | null;
   ts: number; // 最近一次变化的时间戳（轮询侧据此检测变化）
 }
 
@@ -144,6 +148,10 @@ export interface SessionWorkEntry {
   task: string | null;
   /** 该条目所属会话；`pickDisplayed` 只遍历 values，所以带着它才能知道展示的是哪一条。 */
   sessionId: string;
+  /** 第三方目标 ID；DSH 原生条目为 null。 */
+  id: string | null;
+  /** 第三方协议；DSH 原生条目为 null。 */
+  protocol: string | null;
 }
 
 /** 展示优先级：waiting > error > success > working > thinking > result。
@@ -190,7 +198,7 @@ export class WorkStatusStore {
 
   constructor() {
     this.sessions = new Map();
-    this.snap = { state: null, task: null, sessionId: null, ts: 0 };
+    this.snap = { state: null, task: null, sessionId: null, id: null, protocol: null, ts: 0 };
   }
 
   /** 该会话当前是否有活动条目（决定 todo/write 是否还值得更新它的文案）。 */
@@ -208,11 +216,24 @@ export class WorkStatusStore {
     return this.sessions.get(sessionId)?.task ?? null;
   }
 
-  /** 写会话状态（保留该会话已有的 task）；同状态且 seq 不更新则不写并返回 false（防刷屏）。 */
+  /** 该会话当前第三方目标；无条目返回 null。 */
+  targetOf(sessionId: string): { readonly id: string | null; readonly protocol: string | null } | null {
+    const entry = this.sessions.get(sessionId);
+    return entry ? { id: entry.id, protocol: entry.protocol } : null;
+  }
+
+  /** 写会话状态（保留该会话已有的 task 与第三方目标）；同状态且 seq 不更新则不写并返回 false（防刷屏）。 */
   setState(sessionId: string, state: HostWorkStatusState, seq = 0): boolean {
     const prev = this.sessions.get(sessionId);
     if (prev?.state === state && prev.seq >= seq) return false;
-    this.sessions.set(sessionId, { state, seq, task: prev?.task ?? null, sessionId });
+    this.sessions.set(sessionId, {
+      state,
+      seq,
+      task: prev?.task ?? null,
+      sessionId,
+      id: prev?.id ?? null,
+      protocol: prev?.protocol ?? null,
+    });
     this.refresh();
     return true;
   }
@@ -222,6 +243,15 @@ export class WorkStatusStore {
     const prev = this.sessions.get(sessionId);
     if (!prev || prev.task === task) return false;
     this.sessions.set(sessionId, { ...prev, task });
+    this.refresh();
+    return true;
+  }
+
+  /** 写该会话的第三方目标；会话无活动条目 → 不动（它不会被展示）。 */
+  setTarget(sessionId: string, id: string | null, protocol: string | null): boolean {
+    const prev = this.sessions.get(sessionId);
+    if (!prev || (prev.id === id && prev.protocol === protocol)) return false;
+    this.sessions.set(sessionId, { ...prev, id, protocol });
     this.refresh();
     return true;
   }
@@ -238,16 +268,27 @@ export class WorkStatusStore {
     return this.snap;
   }
 
-  /** 重算展示：state / task / sessionId 任一变化才更新 ts（轮询侧据此触发，两端都靠它刷新）。 */
+  /** 重算展示：state / task / sessionId / id / protocol 任一变化才更新 ts（轮询侧据此触发，两端都靠它刷新）。 */
   private refresh(): void {
     const best = pickDisplayed(this.sessions.values());
     const nextState = best?.state ?? null;
     const nextTask = best?.task ?? null;
     const nextSession = best?.sessionId ?? null;
-    if (nextState === this.snap.state && nextTask === this.snap.task && nextSession === this.snap.sessionId) return;
+    const nextId = best?.id ?? null;
+    const nextProtocol = best?.protocol ?? null;
+    if (
+      nextState === this.snap.state &&
+      nextTask === this.snap.task &&
+      nextSession === this.snap.sessionId &&
+      nextId === this.snap.id &&
+      nextProtocol === this.snap.protocol
+    )
+      return;
     this.snap.state = nextState;
     this.snap.task = nextTask;
     this.snap.sessionId = nextSession;
+    this.snap.id = nextId;
+    this.snap.protocol = nextProtocol;
     this.snap.ts = Date.now();
   }
 }

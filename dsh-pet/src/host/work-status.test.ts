@@ -160,6 +160,42 @@ describe('WorkStatusStore —— 按会话聚合与展示（issue #59）', () =>
     );
   });
 
+  test('第三方目标随条目保存，状态更新时保留', () => {
+    const s = new WorkStatusStore();
+    s.setState('api', 'thinking', 1);
+    assert.equal(s.setTarget('api', 'thread-1', 'codex'), true);
+    s.setState('api', 'working', 2);
+    assert.equal(s.snapshot().id, 'thread-1');
+    assert.equal(s.snapshot().protocol, 'codex');
+    assert.deepEqual(s.targetOf('api'), { id: 'thread-1', protocol: 'codex' });
+  });
+
+  test('第三方目标跟随胜出条目，不会被 DSH 会话继承', () => {
+    const s = new WorkStatusStore();
+    s.setState('api', 'thinking', 1);
+    s.setTask('api', '第三方任务');
+    s.setTarget('api', 'thread-1', 'codex');
+    s.setState('dsh-session', 'waiting', 2);
+    assert.equal(s.snapshot().state, 'waiting');
+    assert.equal(s.snapshot().sessionId, 'dsh-session');
+    assert.equal(s.snapshot().id, null, 'DSH 展示不能带第三方目标 ID');
+    assert.equal(s.snapshot().protocol, null, 'DSH 展示不能带第三方协议');
+    s.clear('dsh-session');
+    assert.equal(s.snapshot().task, '第三方任务');
+    assert.equal(s.snapshot().id, 'thread-1');
+    assert.equal(s.snapshot().protocol, 'codex');
+  });
+
+  test('setTarget：无活动条目不生效，清空目标会刷新快照', () => {
+    const s = new WorkStatusStore();
+    assert.equal(s.setTarget('ghost', 'thread-1', 'codex'), false);
+    s.setState('api', 'working', 1);
+    s.setTarget('api', 'thread-1', 'codex');
+    assert.equal(s.setTarget('api', null, null), true);
+    assert.equal(s.snapshot().id, null);
+    assert.equal(s.snapshot().protocol, null);
+  });
+
   test('快照带上当前展示会话的 sessionId；空闲为 null', () => {
     const s = new WorkStatusStore();
     assert.equal(s.snapshot().sessionId, null);

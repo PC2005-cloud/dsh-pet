@@ -11,6 +11,42 @@ import { HOST_WORK_STATUS_STATES, TASK_TEXT_MAX, type HostWorkStatusState } from
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult, payloadTooLarge } from './result.ts';
 
+/** 工作状态目标的写入方式：没给字段时保留，给成对字段时替换或清空。 */
+type WorkTargetPatch =
+  | { readonly kind: 'unchanged' }
+  | { readonly kind: 'set'; readonly id: string | null; readonly protocol: string | null }
+  | { readonly kind: 'invalid'; readonly message: string };
+
+/**
+ * 归一化工作状态目标字段：null、空串和纯空白都表示清空；非字符串非法。
+ *
+ * @param value - 请求里的字段值。
+ * @returns 已裁剪的字符串、null，或 undefined 表示类型非法。
+ */
+function normalizeWorkTargetText(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** 解析第三方目标参数；两个字段必须成对出现并同时清空。 */
+function parseWorkTarget(payload: { id?: unknown; protocol?: unknown }): WorkTargetPatch {
+  const hasId = Object.prototype.hasOwnProperty.call(payload, 'id');
+  const hasProtocol = Object.prototype.hasOwnProperty.call(payload, 'protocol');
+  if (!hasId && !hasProtocol) return { kind: 'unchanged' };
+  if (hasId !== hasProtocol) return { kind: 'invalid', message: 'id 与 protocol 必须同时提供' };
+  const id = normalizeWorkTargetText(payload.id);
+  const protocol = normalizeWorkTargetText(payload.protocol);
+  if (id === undefined || protocol === undefined) {
+    return { kind: 'invalid', message: 'id 与 protocol 必须是非空字符串或 null' };
+  }
+  if ((id === null) !== (protocol === null)) {
+    return { kind: 'invalid', message: 'id 与 protocol 必须同时清空或同时提供' };
+  }
+  return { kind: 'set', id, protocol };
+}
+
 /** 轮询状态领域：未命中返回 undefined，命中返回应答。 */
 export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
   const { EXTERNAL_WORK_SESSION, ctx, nextExternalWorkSeq, publishWorkStatus, state, workStatus } = deps;
@@ -104,8 +140,9 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
     });
   }
 
-  // 外部写入工作状态：POST 设置固定外部槽 `api` 的档位（task 省略 = 保留，null = 清空），
-  // DELETE 清空回空闲（幂等）。只解决「外部程序把状态告诉桌宠」，不做多写者仲裁/租约/会话管理；
+  // 外部写入工作状态：POST 设置固定外部槽 `api` 的档位（task 省略 = 保留，null = 清空；
+  // id/protocol 成对设置或清空），DELETE 清空回空闲（幂等）。只解决「外部程序把状态告诉桌宠」，
+  // 不做多写者仲裁/租约/会话管理；
   // 外部槽与会话一起参与现有优先级（waiting > error > success > working > thinking > result）。
   if (rest === 'work-status') {
     if (method === 'DELETE') {
@@ -121,7 +158,7 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
       return invalidJson();
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return invalidJson();
-    const payload = parsed as { state?: unknown; task?: unknown };
+    const payload = parsed as { state?: unknown; task?: unknown; id?: unknown; protocol?: unknown };
     const state = payload.state;
     if (typeof state !== 'string' || !(HOST_WORK_STATUS_STATES as readonly string[]).includes(state))
       return failResult('bad-request', `state 必须是 ${HOST_WORK_STATUS_STATES.join(' / ')} 之一`);
@@ -142,12 +179,18 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
         return failResult('bad-request', 'invalid task');
       }
     }
+    const target = parseWorkTarget(payload);
+    if (target.kind === 'invalid') return failResult('bad-request', target.message);
     workStatus.setState(EXTERNAL_WORK_SESSION, state as HostWorkStatusState, nextExternalWorkSeq());
     if (task !== undefined) workStatus.setTask(EXTERNAL_WORK_SESSION, task);
+    if (target.kind === 'set') workStatus.setTarget(EXTERNAL_WORK_SESSION, target.id, target.protocol);
     publishWorkStatus();
+    const savedTarget = workStatus.targetOf(EXTERNAL_WORK_SESSION);
     return okResult({
       state: workStatus.stateOf(EXTERNAL_WORK_SESSION) ?? state,
       task: workStatus.taskOf(EXTERNAL_WORK_SESSION),
+      id: savedTarget?.id ?? null,
+      protocol: savedTarget?.protocol ?? null,
     });
   }
 

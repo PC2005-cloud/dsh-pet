@@ -1,5 +1,5 @@
 /**
- * 工作状态叶子解析：`sessionId` 是新增的可选字段，老宿主不写、外部槽写 null。
+ * 工作状态叶子解析：DSH 会话 ID 与第三方目标 ID/协议各自保留；老宿主缺字段时归一为空。
  *
  * 只测解析边界——聚合与优先级归 host/work-status.test.ts。
  * 跑法：node --experimental-strip-types --test src/shared/work-status.test.ts
@@ -27,6 +27,35 @@ describe('toWorkStatus —— sessionId 解析', () => {
   });
 
   test('空闲快照也带 sessionId: null', () => {
-    assert.deepEqual(toWorkStatus({ state: null, task: null }), { state: null, task: null, sessionId: null });
+    assert.deepEqual(toWorkStatus({ state: null, task: null }), {
+      state: null,
+      task: null,
+      sessionId: null,
+      id: null,
+      protocol: null,
+    });
+  });
+});
+
+describe('toWorkStatus —— 第三方目标字段', () => {
+  test('id/protocol 原样保留，供第三方点击目标使用', () => {
+    const snap = toWorkStatus({
+      state: 'working',
+      task: null,
+      id: 'thread-1',
+      protocol: 'codex',
+    });
+    assert.equal(snap?.id, 'thread-1');
+    assert.equal(snap?.protocol, 'codex');
+  });
+
+  test('缺字段 / null / 空串 / 非字符串 → null', () => {
+    assert.equal(toWorkStatus({ state: 'working', task: null })?.id, null);
+    assert.equal(toWorkStatus({ state: 'working', task: null })?.protocol, null);
+    for (const value of ['', '   ', null, 42, {}, true]) {
+      const snap = toWorkStatus({ state: 'working', task: null, id: value, protocol: value });
+      assert.equal(snap?.id, null);
+      assert.equal(snap?.protocol, null);
+    }
   });
 });

@@ -833,17 +833,31 @@ describe('/page-visible —— 页面可见性上报接线', () => {
 });
 
 describe('/work-status —— 外部写入工作状态', () => {
-  type StateBody = { sections: { workStatus: { data: { state: string | null; task: string | null } } } };
+  type StateBody = {
+    sections: {
+      workStatus: {
+        data: {
+          state: string | null;
+          task: string | null;
+          sessionId: string | null;
+          id: string | null;
+          protocol: string | null;
+        };
+      };
+    };
+  };
   const work = async () => JSON.parse((await call('/dsh-pet-7340/state')).body) as StateBody;
 
   test('POST 写入 state/task，/state 同步可见', async () => {
     const r = await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'working', task: '编译中' }));
     assert.equal(r.status, 200);
-    assert.deepEqual(JSON.parse(r.body), { state: 'working', task: '编译中' });
+    assert.deepEqual(JSON.parse(r.body), { state: 'working', task: '编译中', id: null, protocol: null });
     assert.deepEqual((await work()).sections.workStatus.data, {
       state: 'working',
       task: '编译中',
       sessionId: null,
+      id: null,
+      protocol: null,
     });
   });
 
@@ -851,13 +865,76 @@ describe('/work-status —— 外部写入工作状态', () => {
     await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'working', task: '保留我' }));
 
     const keep = await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'result' }));
-    assert.deepEqual(JSON.parse(keep.body), { state: 'result', task: '保留我' });
+    assert.deepEqual(JSON.parse(keep.body), { state: 'result', task: '保留我', id: null, protocol: null });
 
     const nulled = await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'working', task: null }));
-    assert.deepEqual(JSON.parse(nulled.body), { state: 'working', task: null });
+    assert.deepEqual(JSON.parse(nulled.body), { state: 'working', task: null, id: null, protocol: null });
 
     const emptied = await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'working', task: '   ' }));
-    assert.deepEqual(JSON.parse(emptied.body), { state: 'working', task: null });
+    assert.deepEqual(JSON.parse(emptied.body), { state: 'working', task: null, id: null, protocol: null });
+  });
+
+  test('id/protocol 成对设置、省略保留、成对清空', async () => {
+    await call('/dsh-pet-7340/work-status', 'DELETE');
+    const set = await call(
+      '/dsh-pet-7340/work-status',
+      'POST',
+      JSON.stringify({ state: 'working', task: '带目标', id: 'thread-1', protocol: 'codex' }),
+    );
+    assert.deepEqual(JSON.parse(set.body), {
+      state: 'working',
+      task: '带目标',
+      id: 'thread-1',
+      protocol: 'codex',
+    });
+    assert.deepEqual((await work()).sections.workStatus.data, {
+      state: 'working',
+      task: '带目标',
+      sessionId: null,
+      id: 'thread-1',
+      protocol: 'codex',
+    });
+
+    const retarget = await call(
+      '/dsh-pet-7340/work-status',
+      'POST',
+      JSON.stringify({ state: 'working', id: 'thread-2', protocol: 'codex' }),
+    );
+    assert.deepEqual(JSON.parse(retarget.body), {
+      state: 'working',
+      task: '带目标',
+      id: 'thread-2',
+      protocol: 'codex',
+    });
+    assert.equal((await work()).sections.workStatus.data.id, 'thread-2', '只改目标也要刷新 /state');
+
+    const keep = await call('/dsh-pet-7340/work-status', 'POST', JSON.stringify({ state: 'result' }));
+    assert.deepEqual(JSON.parse(keep.body), {
+      state: 'result',
+      task: '带目标',
+      id: 'thread-2',
+      protocol: 'codex',
+    });
+
+    const cleared = await call(
+      '/dsh-pet-7340/work-status',
+      'POST',
+      JSON.stringify({ state: 'working', id: null, protocol: null }),
+    );
+    assert.deepEqual(JSON.parse(cleared.body), {
+      state: 'working',
+      task: '带目标',
+      id: null,
+      protocol: null,
+    });
+    assert.deepEqual((await work()).sections.workStatus.data, {
+      state: 'working',
+      task: '带目标',
+      sessionId: null,
+      id: null,
+      protocol: null,
+    });
+    await call('/dsh-pet-7340/work-status', 'DELETE');
   });
 
   test('DELETE 清空回空闲且幂等', async () => {
@@ -866,7 +943,13 @@ describe('/work-status —— 外部写入工作状态', () => {
     const del = await call('/dsh-pet-7340/work-status', 'DELETE');
     assert.equal(del.status, 204);
     assert.equal(del.body, '');
-    assert.deepEqual((await work()).sections.workStatus.data, { state: null, task: null, sessionId: null });
+    assert.deepEqual((await work()).sections.workStatus.data, {
+      state: null,
+      task: null,
+      sessionId: null,
+      id: null,
+      protocol: null,
+    });
 
     const again = await call('/dsh-pet-7340/work-status', 'DELETE');
     assert.equal(again.status, 204);
@@ -881,6 +964,11 @@ describe('/work-status —— 外部写入工作状态', () => {
       { state: 'nope' },
       { state: 'working', task: 42 },
       { state: 'working', task: 'x'.repeat(41) },
+      { state: 'working', id: 'thread-1' },
+      { state: 'working', protocol: 'codex' },
+      { state: 'working', id: 'thread-1', protocol: null },
+      { state: 'working', id: 42, protocol: 'codex' },
+      { state: 'working', id: 'thread-1', protocol: '   ' },
     ]) {
       const body = JSON.stringify(payload);
       const r = await call('/dsh-pet-7340/work-status', 'POST', body);
