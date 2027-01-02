@@ -30,7 +30,7 @@ export const settingsPage = `<!doctype html>
 <div class="scroll">
 <div id="pet-config" class="dsh-pet-cfg">
 <div id="pet-cards"><p class="empty">正在读取本机配置…</p></div>
-<div class="footer"><p class="status" id="pet-status" role="status" aria-live="polite"></p><button class="btn primary" id="pet-save" type="button" disabled>保存</button></div>
+<div class="footer"><p class="status" id="pet-status" role="status" aria-live="polite"></p><button class="btn primary" id="pet-save" type="button" disabled title="Ctrl+S / Cmd+S">保存</button></div>
 </div>
 <form id="settings" class="dsh-pet-cfg" aria-describedby="privacy">
 <div class="dsh-pet-cfg__card">
@@ -92,7 +92,7 @@ export const settingsPage = `<!doctype html>
 </div>
 </div>
 <p id="privacy" class="dsh-pet-cfg__note">所有配置与密钥仅保存在当前机器。</p>
-<div class="footer"><p class="status" id="status" role="status" aria-live="polite">正在读取本机设置…</p><button id="save" class="btn primary" type="submit" disabled>保存</button></div>
+<div class="footer"><p class="status" id="status" role="status" aria-live="polite">正在读取本机设置…</p><button id="save" class="btn primary" type="submit" disabled title="Ctrl+S / Cmd+S">保存</button></div>
 </form>
 </div>
 </section>

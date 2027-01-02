@@ -1,8 +1,9 @@
 /**
  * 「桌宠配置」面板的草稿与保存：条目切换、实例列表的读入、面板装配与两个写接口。
  *
- * 编辑的是一份草稿（state.pets），只有点保存才写盘：main 条目连同全局字段走 PUT /config，
- * 其余条目走 POST /pet-config。单只宠物的字段与增删见 ./pet-card，条目级全局字段见 ./globals。
+ * 编辑的是一份草稿（state.pets），点保存写盘；卡片恢复默认会确认后立即保存（见 ./globals）。
+ * main 条目连同全局字段走 PUT /config，其余条目走 POST /pet-config。
+ * 单只宠物的字段与增删见 ./pet-card，条目级全局字段见 ./globals。
  * @module dsh-pet/src/standalone/settings-page/script/pets
  */
 
@@ -41,10 +42,10 @@ function pickMemory(raw) {
   };
 }
 
-function pickGlobals(main) {
+function pickGlobals(main, trackPhysicsSource) {
   const source = main || {};
   const physics = source.physics && typeof source.physics === 'object' ? source.physics : null;
-  physicsSource = physics;
+  if (trackPhysicsSource !== false) physicsSource = physics;
   return {
     notificationsEnabled: source.notificationsEnabled !== false,
     // 与 voiceNotifyEnabled 同理：本项默认关，字段缺失时不能显示成已勾选，

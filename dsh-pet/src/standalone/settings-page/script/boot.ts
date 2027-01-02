@@ -1,5 +1,5 @@
 /**
- * 设置页启动：分区切换、初次加载与保存按钮接线。
+ * 设置页启动：分区切换、初次加载、保存按钮与快捷键接线。
  *
  * 配置页把桌宠与 AI 两块放在同一个面板里，各自加载各自的接口：桌宠读 /config，
  * AI 读 /standalone-ai/settings，两套保存互不影响。
@@ -122,8 +122,10 @@ async function loadPets() {
   try {
     const config = await callApi('GET', '/config');
     const meta = await callApi('GET', '/config/meta').catch(() => null);
+    const defaults = await callApi('GET', '/config/defaults').catch(() => null);
     if (!config || config.ok === false || !config.main) throw new Error('读取配置失败：宿主没有返回可用的配置。');
     state.meta = meta;
+    state.defaults = defaults && defaults.main ? pickGlobals(defaults.main, false) : null;
     initDrafts(config);
     renderPetsPanel();
     byId('pet-save').disabled = false;
@@ -154,6 +156,7 @@ function boot() {
   mountProtocolSelect();
   wireAiPanel();
   byId('pet-save').addEventListener('click', savePets);
+  document.addEventListener('keydown', handleSettingsShortcut);
   window.addEventListener('beforeunload', (event) => {
     if (!state.dirty) return;
     event.preventDefault();
@@ -162,6 +165,23 @@ function boot() {
   // 目录先于配置渲染：voiceCard 要用它决定下拉里有哪些音色与识别实现
   loadVoiceCatalog().then(loadPets);
   loadAi();
+}
+
+function saveAllSettings() {
+  const petSave = byId('pet-save');
+  if (petSave && !petSave.disabled) void savePets();
+  const aiSave = byId('save');
+  const aiForm = byId('settings');
+  if (aiSave && !aiSave.disabled && aiForm && typeof aiForm.requestSubmit === 'function') aiForm.requestSubmit();
+}
+
+function handleSettingsShortcut(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  if (String(event.key || '').toLowerCase() !== 's') return;
+  const panel = byId('panel-config');
+  if (!panel || panel.hidden) return;
+  event.preventDefault();
+  saveAllSettings();
 }
 `;
 }

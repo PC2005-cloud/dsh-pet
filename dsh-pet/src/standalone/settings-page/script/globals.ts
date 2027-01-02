@@ -27,6 +27,107 @@ function setGlobal(key, value) {
   state.globals[key] = value;
 }
 
+function copyGlobalFields(source, keys) {
+  for (const key of keys) state.globals[key] = source[key];
+}
+
+function resetGlobalFlagsDefaults(source) {
+  copyGlobalFields(source, [
+    'notificationsEnabled',
+    'notifyWhenFocused',
+    'automationSilent',
+    'nameTooltipEnabled',
+    'confineToScreen',
+    'alwaysOnTop',
+    'showInTaskbar',
+    'trayEnabled',
+  ]);
+}
+
+function resetVoiceDefaults(source) {
+  copyGlobalFields(source, [
+    'voiceEnabled',
+    'clickSoundEnabled',
+    'clickSoundVolume',
+    'clickSoundName',
+    'voiceName',
+    'voiceVolume',
+    'voiceWhisperEnabled',
+    'voiceTodoEnabled',
+    'voiceNotifyEnabled',
+    'speechProvider',
+  ]);
+}
+
+function resetFontDefaults(source) {
+  state.globals.font = cloneJson(source.font);
+}
+
+function resetModelDefaults(source) {
+  copyGlobalFields(source, [
+    'chatMemoryRounds',
+    'chatImageLimit',
+    'whisperImageEnabled',
+    'whisperScreenshotEnabled',
+    'chatImageEnabled',
+    'chatAnimationEnabled',
+  ]);
+}
+
+function resetMemoryDefaults(source) {
+  state.globals.memory = cloneJson(source.memory);
+}
+
+function resetPhysicsDefaults(source) {
+  const keys = [
+    'gravity',
+    'restitution',
+    'groundFriction',
+    'throwPower',
+    'ceilingBounce',
+    'petCollision',
+    'dragSpring',
+    'impactAnimEnabled',
+    'flightTilt',
+  ];
+  const next = {};
+  for (const key of keys) next[key] = source.physics[key];
+  state.globals.physics = Object.assign({}, state.globals.physics, next);
+}
+
+function resetMotionDefaults(source) {
+  state.globals.animationWeights = cloneJson(source.animationWeights);
+}
+
+function resetEnvironmentDefaults(source) {
+  state.globals.environmentCity = source.environmentCity;
+}
+
+function resetButton(apply) {
+  const node = button('恢复默认', () => {
+    void resetCard(apply);
+  });
+  node.disabled = !state.defaults;
+  return node;
+}
+
+async function resetCard(apply) {
+  const defaults = state.defaults;
+  if (!defaults) return;
+  const saveBtn = byId('pet-save');
+  if (saveBtn && saveBtn.disabled) return;
+  const confirmed = await confirmDialog({
+    title: '恢复默认',
+    text: '恢复默认？这张卡的字段会改回内置默认值并立即保存，你在这张卡上的改动会丢失。',
+    confirmLabel: '恢复默认',
+  });
+  if (!confirmed) return;
+  apply(defaults);
+  markDirty(true);
+  renderPetsPanel();
+  await savePets();
+}
+
 function globalFlagsCard() {
   const g = state.globals;
   return card('全局开关', '这些开关作用于所有宠物；修改后点「保存」。', [
@@ -52,7 +153,7 @@ function globalFlagsCard() {
         ]),
       ]),
     ]),
-  ]);
+  ], resetButton(resetGlobalFlagsDefaults));
 }
 
 function environmentCard() {
@@ -102,7 +203,7 @@ function environmentCard() {
   return card('环境与定位', '天气查询使用的城市。', [
     fieldRow('g-env-city', '城市', make('div', { class: 'dsh-pet-cfg__row' }, [input, detect]), '填写城市名，如「扬州」。'),
     feedback,
-  ]);
+  ], resetButton(resetEnvironmentDefaults));
 }
 
 function voiceCard() {
@@ -144,7 +245,7 @@ function voiceCard() {
     make('div', { class: 'dsh-pet-cfg__grid2' }, [
       selectField('g-speech-provider', '语音识别', g.speechProvider, speechProviders.map((item) => ({ value: item.id, label: item.name })), (value) => setGlobal('speechProvider', value), '语音输入使用的识别实现。'),
     ]),
-  ]);
+  ], resetButton(resetVoiceDefaults));
 }
 
 function balanceCard() {
@@ -178,7 +279,7 @@ function fontCard() {
         { value: '1.25', label: '宽松' },
       ], (value) => setGlobal('notePanelScale', Number(value)), '只调整笔记面板大小，不改变文字字号。'),
     ]),
-  ]);
+  ], resetButton(resetFontDefaults));
 }
 
 function physicsCard() {
@@ -197,7 +298,7 @@ function physicsCard() {
       toggleRow('g-impact', '撞击动画', '撞到边界或其他宠物时播放碰撞动画。', g.physics.impactAnimEnabled !== false, (value) => { g.physics = Object.assign({}, g.physics, { impactAnimEnabled: value }); }),
       toggleRow('g-tilt', '飞行倾斜', '开启后飞行时随速度方向倾斜。', g.physics.flightTilt !== false, (value) => { g.physics = Object.assign({}, g.physics, { flightTilt: value }); }),
     ]),
-  ]);
+  ], resetButton(resetPhysicsDefaults));
 }
 
 function motionCard() {
@@ -223,7 +324,7 @@ function motionCard() {
       weightField('move', '移动'),
       numberField(actionId, '随机动作', actionValue(), () => {}, { min: 0, max: 100, step: 1, readOnly: true }),
     ]),
-  ]);
+  ], resetButton(resetMotionDefaults));
 }
 
 function modelCard() {
@@ -239,7 +340,7 @@ function modelCard() {
       toggleRow('g-chat-image', '对话配图', '对话时由 AI 按语境选择一张表情包。', g.chatImageEnabled, (value) => setGlobal('chatImageEnabled', value)),
       toggleRow('g-chat-anim', '对话动作联动', '对话时由 AI 选择动作并当场播放。', g.chatAnimationEnabled, (value) => setGlobal('chatAnimationEnabled', value)),
     ]),
-  ]);
+  ], resetButton(resetModelDefaults));
 }
 
 function memoryCard() {
@@ -270,7 +371,7 @@ function memoryCard() {
     }, '选择对话使用的长期记忆实现。'),
     details,
     optimize,
-  ]);
+  ], resetButton(resetMemoryDefaults));
 }
 
 function pathRows() {

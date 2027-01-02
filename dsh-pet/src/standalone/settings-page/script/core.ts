@@ -69,7 +69,7 @@ const MENU_ORDER = ${JSON.stringify(consts.menu?.order ?? [])};
 const MENU_LABELS = ${JSON.stringify(consts.menu?.labels ?? {})};
 const MENU_DESKTOP_ONLY = ${JSON.stringify(consts.menu?.desktopOnly ?? [])};
 const FALLBACK_INTERVAL_SEC = 300;
-const state = { config: null, meta: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null, soundFiles: null };
+const state = { config: null, meta: null, defaults: null, globals: null, pets: {}, prompts: {}, entry: 'main', petIndex: 0, dirty: false, voiceOptions: null, speechProviders: null, memoryProviders: null, balanceProviders: null, soundFiles: null };
 
 function byId(id) {
   return document.getElementById(id);

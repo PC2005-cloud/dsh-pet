@@ -19,6 +19,7 @@ interface FakeNode {
   attrs: Record<string, string>;
   className?: string;
   textContent?: string;
+  disabled?: boolean;
   children: FakeNode[];
   firstElementChild: FakeNode | null;
   setAttribute(name: string, value: string): void;
@@ -29,16 +30,33 @@ interface FakeNode {
 interface Probe {
   state: {
     globals: Record<string, unknown>;
+    defaults?: Record<string, unknown> | null;
     pets: Record<string, unknown[]>;
     soundFiles?: string[] | null;
     meta?: Record<string, unknown> | null;
+    voiceOptions?: unknown[] | null;
+    speechProviders?: unknown[] | null;
+    memoryProviders?: unknown[] | null;
   };
-  pickGlobals(main: Record<string, unknown>): Record<string, unknown>;
+  pickGlobals(main: Record<string, unknown>, trackPhysicsSource?: boolean): Record<string, unknown>;
   petsBody(): Record<string, unknown>;
   globalFlagsCard(): FakeNode;
   voiceCard(): FakeNode;
+  fontCard(): FakeNode;
   modelCard(): FakeNode;
+  memoryCard(): FakeNode;
+  balanceCard(): FakeNode;
   physicsCard(): FakeNode;
+  motionCard(): FakeNode;
+  environmentCard(): FakeNode;
+  resetGlobalFlagsDefaults(source: Record<string, unknown>): void;
+  resetVoiceDefaults(source: Record<string, unknown>): void;
+  resetFontDefaults(source: Record<string, unknown>): void;
+  resetModelDefaults(source: Record<string, unknown>): void;
+  resetMemoryDefaults(source: Record<string, unknown>): void;
+  resetPhysicsDefaults(source: Record<string, unknown>): void;
+  resetMotionDefaults(source: Record<string, unknown>): void;
+  resetEnvironmentDefaults(source: Record<string, unknown>): void;
 }
 
 /** 最小假 DOM：只够脚本创建节点并渲染全局开关卡。 */
@@ -83,7 +101,7 @@ function probe(): Probe {
     widgetsScript(),
     globalsScript(),
     petsScript(),
-    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard, voiceCard, modelCard, physicsCard };',
+    'globalThis.__probe = { state, pickGlobals, petsBody, globalFlagsCard, voiceCard, fontCard, modelCard, memoryCard, balanceCard, physicsCard, motionCard, environmentCard, resetGlobalFlagsDefaults, resetVoiceDefaults, resetFontDefaults, resetModelDefaults, resetMemoryDefaults, resetPhysicsDefaults, resetMotionDefaults, resetEnvironmentDefaults };',
   ].join('\n');
   const context: Record<string, unknown> = {
     document,
@@ -299,5 +317,276 @@ describe('独立模式 右键菜单', () => {
     api.state.globals = api.pickGlobals({ menu: ['chat', 'todo'] });
     api.state.pets = { main: [] };
     assert.deepEqual([...(api.petsBody().menu as string[])], ['chat', 'todo']);
+  });
+});
+
+function globalsFixture(): { api: Probe; defaults: Record<string, unknown> } {
+  const api = probe();
+  api.state.globals = api.pickGlobals({
+    notificationsEnabled: false,
+    notifyWhenFocused: false,
+    automationSilent: false,
+    nameTooltipEnabled: false,
+    confineToScreen: false,
+    alwaysOnTop: false,
+    showInTaskbar: false,
+    trayEnabled: false,
+    voiceEnabled: false,
+    clickSoundEnabled: false,
+    clickSoundVolume: 0.1,
+    clickSoundName: 'current.wav',
+    voiceName: 'current-voice',
+    voiceVolume: 0.2,
+    voiceWhisperEnabled: false,
+    voiceTodoEnabled: false,
+    voiceNotifyEnabled: false,
+    speechProvider: 'current-speech',
+    chatMemoryRounds: 0,
+    chatImageLimit: 0,
+    whisperImageEnabled: false,
+    whisperScreenshotEnabled: true,
+    chatImageEnabled: false,
+    chatAnimationEnabled: false,
+    environmentCity: '当前城市',
+    font: { family: 'simsun', size: 12, followPet: false },
+    physics: {
+      gravity: 1,
+      restitution: 0.1,
+      groundFriction: 0.2,
+      throwPower: 0.3,
+      ceilingBounce: false,
+      petCollision: false,
+      dragSpring: false,
+      impactAnimEnabled: false,
+      flightTilt: false,
+      hapticEnabled: true,
+      tiltGravity: true,
+      shakeThrow: true,
+    },
+    animationWeights: { idle: 50, turn: 20, move: 10 },
+    memory: {
+      provider: 'native',
+      powercontext: { endpoint: 'http://current:8000', token: 'current-token', optimizeQuery: true },
+    },
+  });
+  api.state.globals.notePanelScale = 1.25;
+  const defaults = api.pickGlobals(
+    {
+      notificationsEnabled: true,
+      notifyWhenFocused: true,
+      automationSilent: true,
+      nameTooltipEnabled: true,
+      confineToScreen: true,
+      alwaysOnTop: true,
+      showInTaskbar: true,
+      trayEnabled: true,
+      voiceEnabled: true,
+      clickSoundEnabled: true,
+      clickSoundVolume: 0.9,
+      clickSoundName: 'default.wav',
+      voiceName: 'default-voice',
+      voiceVolume: 0.8,
+      voiceWhisperEnabled: true,
+      voiceTodoEnabled: true,
+      voiceNotifyEnabled: true,
+      speechProvider: 'default-speech',
+      chatMemoryRounds: 10,
+      chatImageLimit: 20,
+      whisperImageEnabled: true,
+      whisperScreenshotEnabled: false,
+      chatImageEnabled: true,
+      chatAnimationEnabled: true,
+      environmentCity: '',
+      font: { family: 'candy', size: 21, followPet: true },
+      physics: {
+        gravity: 1400,
+        restitution: 0.78,
+        groundFriction: 2.5,
+        throwPower: 1,
+        ceilingBounce: true,
+        petCollision: true,
+        dragSpring: true,
+        impactAnimEnabled: true,
+        flightTilt: true,
+        hapticEnabled: false,
+        tiltGravity: false,
+        shakeThrow: false,
+      },
+      animationWeights: { idle: 10, turn: 5, move: 5 },
+      memory: {
+        provider: 'native',
+        powercontext: { endpoint: 'http://default:8000', token: '', optimizeQuery: false },
+      },
+    },
+    false,
+  );
+  api.state.defaults = defaults;
+  return { api, defaults };
+}
+
+describe('独立模式 分类恢复默认 —— 按钮', () => {
+  test('有默认值的卡片都渲染恢复默认按钮，余额卡不渲染', () => {
+    const { api } = globalsFixture();
+    api.state.soundFiles = [];
+    api.state.voiceOptions = [];
+    api.state.speechProviders = [];
+    api.state.memoryProviders = [];
+    api.state.meta = { sounds: '' };
+    for (const card of [
+      api.globalFlagsCard(),
+      api.voiceCard(),
+      api.fontCard(),
+      api.modelCard(),
+      api.memoryCard(),
+      api.physicsCard(),
+      api.motionCard(),
+      api.environmentCard(),
+    ]) {
+      const button = walk(card).find((item) => item.textContent === '恢复默认');
+      assert.ok(button, '卡片缺少恢复默认按钮');
+      assert.equal(button.disabled, false);
+    }
+    assert.equal(
+      walk(api.balanceCard()).some((item) => item.textContent === '恢复默认'),
+      false,
+    );
+  });
+
+  test('没有取到默认值时恢复默认按钮禁用', () => {
+    const { api } = globalsFixture();
+    api.state.defaults = null;
+    const button = walk(api.globalFlagsCard()).find((item) => item.textContent === '恢复默认');
+    assert.equal(button?.disabled, true);
+  });
+});
+
+describe('独立模式 分类恢复默认 —— 字段映射', () => {
+  test('全局开关、语音与对话上下文只恢复本卡字段', () => {
+    const { api, defaults } = globalsFixture();
+    api.resetGlobalFlagsDefaults(defaults);
+    assert.equal(api.state.globals.notificationsEnabled, true);
+    assert.equal(api.state.globals.trayEnabled, true);
+    assert.equal(api.state.globals.voiceEnabled, false, '全局开关恢复不应改语音卡字段');
+
+    api.resetVoiceDefaults(defaults);
+    assert.equal(api.state.globals.voiceEnabled, true);
+    assert.equal(api.state.globals.speechProvider, 'default-speech');
+    assert.equal(api.state.globals.chatMemoryRounds, 0, '语音恢复不应改对话上下文');
+
+    api.resetModelDefaults(defaults);
+    assert.equal(api.state.globals.chatMemoryRounds, 10);
+    assert.equal(api.state.globals.chatImageLimit, 20);
+    assert.equal(api.state.globals.whisperImageEnabled, true);
+    assert.equal(api.state.globals.whisperScreenshotEnabled, false);
+    assert.equal(api.state.globals.chatImageEnabled, true);
+    assert.equal(api.state.globals.chatAnimationEnabled, true);
+    assert.equal(api.state.globals.environmentCity, '当前城市', '对话上下文恢复不应改环境城市');
+  });
+
+  test('外观与字体只恢复字体，不改笔记面板大小', () => {
+    const { api, defaults } = globalsFixture();
+    api.resetFontDefaults(defaults);
+    assert.deepEqual(
+      { ...(api.state.globals.font as Record<string, unknown>) },
+      { family: 'candy', size: 21, followPet: true },
+    );
+    assert.equal(api.state.globals.notePanelScale, 1.25);
+  });
+
+  test('物理卡只恢复本卡字段，保留移动端开关', () => {
+    const { api, defaults } = globalsFixture();
+    api.resetPhysicsDefaults(defaults);
+    const physics = api.state.globals.physics as Record<string, unknown>;
+    assert.equal(physics.gravity, 1400);
+    assert.equal(physics.impactAnimEnabled, true);
+    assert.equal(physics.hapticEnabled, true);
+    assert.equal(physics.tiltGravity, true);
+    assert.equal(physics.shakeThrow, true);
+  });
+
+  test('长期记忆与动作频率为深拷贝，环境恢复默认城市', () => {
+    const { api, defaults } = globalsFixture();
+    api.resetMemoryDefaults(defaults);
+    const memory = api.state.globals.memory as {
+      provider: string;
+      powercontext: { endpoint: string; token: string; optimizeQuery: boolean };
+    };
+    assert.equal(memory.powercontext.endpoint, 'http://default:8000');
+    memory.powercontext.token = 'changed';
+    assert.equal(
+      (defaults.memory as { powercontext: { token: string } }).powercontext.token,
+      '',
+      '恢复默认后修改草稿不应改到默认值',
+    );
+
+    api.resetMotionDefaults(defaults);
+    assert.deepEqual(
+      { ...(api.state.globals.animationWeights as Record<string, unknown>) },
+      { idle: 10, turn: 5, move: 5 },
+    );
+    api.resetEnvironmentDefaults(defaults);
+    assert.equal(api.state.globals.environmentCity, '');
+  });
+
+  test('默认值规范化不覆盖当前 physicsSource', () => {
+    const api = probe();
+    api.state.globals = api.pickGlobals({ physics: { gravity: 100 } });
+    api.pickGlobals({ physics: { hapticEnabled: true, gravity: 200 } }, false);
+    api.state.pets = { main: [] };
+    assert.equal('hapticEnabled' in (api.petsBody().physics as Record<string, unknown>), false);
+  });
+});
+
+describe('独立模式 分类恢复默认 —— 确认与保存', () => {
+  test('确认后回填并立即保存；取消或没有默认值时不保存', async () => {
+    const calls: string[] = [];
+    const applied: number[] = [];
+    let confirmResult = true;
+    let saveDisabled = false;
+    const state: { defaults: Record<string, unknown> | null } = { defaults: { marker: 1 } };
+    const context: Record<string, unknown> = {
+      state,
+      byId: () => ({ disabled: saveDisabled }),
+      confirmDialog: async () => {
+        calls.push('confirm');
+        return confirmResult;
+      },
+      markDirty: (value: boolean) => calls.push('dirty:' + value),
+      renderPetsPanel: () => calls.push('render'),
+      savePets: async () => calls.push('save'),
+    };
+    runInNewContext(globalsScript() + '\nglobalThis.__probe = { resetCard };', context);
+    const resetCard = (
+      context as unknown as {
+        __probe: { resetCard: (apply: (defaults: Record<string, unknown>) => void) => Promise<void> };
+      }
+    ).__probe.resetCard;
+
+    await resetCard((defaults) => applied.push(Number(defaults.marker)));
+    assert.deepEqual(applied, [1]);
+    assert.deepEqual(calls, ['confirm', 'dirty:true', 'render', 'save']);
+
+    calls.length = 0;
+    confirmResult = false;
+    await resetCard(() => {
+      throw new Error('取消时不应回填');
+    });
+    assert.deepEqual(calls, ['confirm']);
+
+    calls.length = 0;
+    confirmResult = true;
+    state.defaults = null;
+    await resetCard(() => {
+      throw new Error('没有默认值不应回填');
+    });
+    assert.deepEqual(calls, []);
+
+    calls.length = 0;
+    state.defaults = { marker: 1 };
+    saveDisabled = true;
+    await resetCard(() => {
+      throw new Error('保存中不应回填');
+    });
+    assert.deepEqual(calls, []);
   });
 });
