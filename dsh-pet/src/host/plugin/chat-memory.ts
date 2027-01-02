@@ -98,7 +98,7 @@ interface WhisperMemePlan {
 }
 
 /**
- * 按配置与本次素材选碎碎念路线。
+ * 按本次素材与配图开关选碎碎念路线。
  *
  * 手动指定图优先且不取截图；否则有截图时以截图为主，配图开关给出候选清单；
  * 没有截图时配图开关回落随机抽图。点名图不在池内时返回失败文案。
@@ -106,7 +106,6 @@ interface WhisperMemePlan {
 function planWhisperMeme(input: {
   readonly image: string | undefined;
   readonly screenshot: PetImageRef | undefined;
-  readonly screenshotEnabled: boolean;
   readonly imageEnabled: boolean;
   readonly chatImageLimit: unknown;
   readonly pool: MemeEntry[];
@@ -116,7 +115,7 @@ function planWhisperMeme(input: {
     return { ok: false, message: '表情包不在池内：' + input.image };
   }
   // 固定配图路线不取截图：用户明确点的那张图才是文案主角，避免又混进另一个语境。
-  const screenshot = forced === undefined && input.screenshotEnabled ? input.screenshot : undefined;
+  const screenshot = forced === undefined ? input.screenshot : undefined;
   const meme = forced ?? (screenshot === undefined && input.imageEnabled ? pickMeme(input.pool) : undefined);
   // 候选清单只属于截图路线，张数上限复用对话的 chatImageLimit（0 = 不限制）。
   const candidates =
@@ -144,7 +143,7 @@ export type ChatMemoryInput = {
   Pick<HostSetup, 'state'> &
   Pick<HostSetup, 'userRoot'>;
 
-/** 碎碎念生成的附加选项：来源控制语音与第三方语义，截图由宿主按配置与路线门控。 */
+/** 碎碎念生成的附加选项：来源控制语音与第三方语义；截图随本次请求传入。 */
 export interface PublishWhisperOptions {
   readonly kind?: WhisperTrigger;
   /** 本次附带的当前屏幕截图；手动指定固定配图时忽略。 */
@@ -300,7 +299,7 @@ export function createChatMemory(deps: ChatMemoryInput) {
 
   /** 生成并返回某宠物的一句碎碎念（周期调度、菜单手动触发与命令行共用）：人设取它自己的 whisperPrompt，
    *  没写回落到所属条目；成功写进 S 的 pets.<id>.say——碎碎念 / 命令气泡 / 对话回复在前端是同一条
-   *  展示链路，所以共用一个叶子。路线由开关与本次素材决定：截图开关开启且本次带图时以截图为主，
+   *  展示链路，所以共用一个叶子。路线由本次素材与配图开关决定：本次带图时以截图为主，
    *  同时开配图开关则交候选清单给模型挑；没有截图时配图开关回落随机抽一张。手动指定配图优先，
    *  且本次不取截图。
    *  失败带回真实 reason（含 unknown-pet / unknown-image），成功带回生成的文本——调用方不必再拉一拍 /state。
@@ -311,8 +310,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
    *  @param voiceTo - 这一句该由哪一端念；缺省按它自己的 display 推导（桌面优先，见 {@link pickVoiceSurface}）。
    *  路由层带 `?surface=` 的会显式传请求面，其余调用点留空即可。
    *  @param options - 生成来源与截图：`kind=whisper` = 周期调度，受 `voiceWhisperEnabled` 管；
-   *  `manual` = 菜单、斜杠命令、路由主动触发，不看那个开关。缺省 `manual`。截图仅在条目开启
-   *  `whisperScreenshotEnabled` 且没有手动指定配图时采用。
+   *  `manual` = 菜单、斜杠命令、路由主动触发，不看那个开关。缺省 `manual`。本次传入截图且没有
+   *  手动指定配图时采用。
    */
   const publishWhisper = async (
     petId: string,
@@ -341,7 +340,6 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const plan = planWhisperMeme({
       image,
       screenshot: suppliedScreenshot,
-      screenshotEnabled: found.conf.whisperScreenshotEnabled === true,
       imageEnabled: found.conf.whisperImageEnabled === true,
       chatImageLimit: found.conf.chatImageLimit,
       pool,

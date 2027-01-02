@@ -232,7 +232,7 @@ export function makePetConfigSection(
     const [menu, setMenu] = useState<readonly string[]>([]);
     // 表情包配图开关（全局）：切换只改本地状态，随「保存」一起提交。
     const [whisperImage, setWhisperImage] = useState(false);
-    // 碎碎念屏幕截图开关（全局）：默认关闭；这里只保存设置，是否使用由生成侧决定。
+    // 碎碎念屏幕截图开关（全局）：默认关闭；显示端触发碎碎念时据此决定是否截图。
     const [whisperScreenshot, setWhisperScreenshot] = useState(false);
     const [chatImage, setChatImage] = useState(false);
     // 对话动作联动开关（全局）：同上，随「保存」一起提交；初值仅占位，加载成功后由成品值覆盖。

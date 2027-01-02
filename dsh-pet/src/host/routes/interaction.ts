@@ -80,7 +80,7 @@ export async function handleInteractionRoutes(deps: PetRouteDeps, input: RouteIn
   // 缺省仍按手动处理，不在这里重新校验周期闸门。
   // ?image= 指定这一次用哪张图（右键「配图」菜单点了具体某张）：不在池内 → unknown-image，
   // 由 publishWhisper 判定，这里只搬运。
-  // 请求体可选 `attachment`（与 /chat 同形）：显示端按配置截到的当前屏幕，图片准入失败不阻断文本碎碎念。
+  // 请求体可选 `attachment`（与 /chat 同形）：显示端截到的当前屏幕；图片准入失败不阻断文本碎碎念。
   if (rest === 'whisper') {
     if (method !== 'POST') return methodNotAllowed();
     try {

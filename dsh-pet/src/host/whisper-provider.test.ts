@@ -291,7 +291,7 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
     }
   });
 
-  test('publishWhisper：截图开关决定截图是否进入第三方；system 人设不变', async () => {
+  test('publishWhisper：传入截图进入第三方；system 人设不变', async () => {
     const inputs: WhisperProviderInput[] = [];
     registerChatMemoryProvider({
       id: 'say',
@@ -301,22 +301,18 @@ describe('publishWhisper —— 第三方 whisper 接线', () => {
         return { ok: true, text: '这一句' };
       },
     });
-    const off = tempWorkspace(withProvider('say'));
-    const on = tempWorkspace({ ...withProvider('say'), whisperScreenshotEnabled: true });
+    const ws = tempWorkspace(withProvider('say'));
     try {
-      await makeMemory(off).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
-      await makeMemory(on).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
-      assert.equal(inputs[0]?.screenshot, undefined, '开关关闭时宿主忽略传入截图');
-      assert.ok(!inputs[0]?.instruction.includes('【屏幕截图】'), '无图时不追加截图说明');
-      assert.deepEqual(inputs[1]?.screenshot, SHOT, '开关开启时截图随请求进入第三方入参');
-      assert.ok(inputs[1]?.instruction.includes('你在主人的屏幕上'), '截图说明要以桌宠视角看主人的屏幕');
-      assert.ok(inputs[1]?.instruction.includes('不要只描述自己'), '截图说明不能只描述自己');
-      assert.ok(inputs[1]?.instruction.includes('如果画面没什么值得说的，就自然说一句日常碎碎念'));
-      assert.equal(inputs[1]?.memeChoices, undefined, '只开截图时不给配图清单');
-      assert.ok(!inputs[1]?.system.includes('【屏幕截图】'), 'system 人设不受本次截图影响');
+      await makeMemory(ws).publishWhisper('main', undefined, undefined, { screenshot: SHOT });
+      const input = inputs[0];
+      assert.deepEqual(input?.screenshot, SHOT, '截图随请求进入第三方入参');
+      assert.ok(input?.instruction.includes('你在主人的屏幕上'), '截图说明要以桌宠视角看主人的屏幕');
+      assert.ok(input?.instruction.includes('不要只描述自己'), '截图说明不能只描述自己');
+      assert.ok(input?.instruction.includes('如果画面没什么值得说的，就自然说一句日常碎碎念'));
+      assert.equal(input?.memeChoices, undefined, '只带截图时不给配图清单');
+      assert.ok(!input?.system.includes('【屏幕截图】'), 'system 人设不受本次截图影响');
     } finally {
-      rmSync(off.dir, { recursive: true, force: true });
-      rmSync(on.dir, { recursive: true, force: true });
+      rmSync(ws.dir, { recursive: true, force: true });
     }
   });
 
