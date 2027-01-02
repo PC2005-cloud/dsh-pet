@@ -87,10 +87,14 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-/** 转发一个请求到宿主，并把响应（含 CORS 头）回给浏览器 */
+/** 转发一个请求到宿主，并把响应（含 CORS 头）回给浏览器；测试页的 Origin 归一到宿主自身。 */
 function forward(req, res) {
   const target = `http://127.0.0.1:${hostPort}${req.url}`;
-  const headers = { ...req.headers, host: `127.0.0.1:${hostPort}` };
+  const headers = {
+    ...req.headers,
+    host: `127.0.0.1:${hostPort}`,
+    ...(req.headers.origin ? { origin: `http://127.0.0.1:${hostPort}` } : {}),
+  };
 
   const upstream = http.request(target, { method: req.method, headers }, (up) => {
     // 转发时保留上游的 content-type 等，再叠 CORS；源站没给 content-length 也不影响（chunked 照传）

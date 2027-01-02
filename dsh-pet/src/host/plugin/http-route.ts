@@ -75,6 +75,7 @@ export function registerHttpRoute(ctx: HostContext, handlePetRoute: HttpRouteHan
       ctx.webServer.register({
         kind: 'prefix',
         path: ROUTE_SEGMENT,
+        auth: 'anonymous',
         handler: async (req: IncomingMessage, res: ServerResponse) => {
           // 挂起等待（/playback?wait=）期间调用方可能提前断开：据此中止等待，
           // 否则那个等待者要一直留到超时才回收。'close' 在正常应答后也会触发，但那时监听已摘掉。
