@@ -33,6 +33,21 @@ export interface WorkStatusSnapshot {
   protocol?: string | null;
 }
 
+/** 工作气泡的点击去向：DSH 会话、第三方目标，或不可点。 */
+export type WorkStatusTarget =
+  { kind: 'none' } | { kind: 'dsh'; sessionId: string } | { kind: 'third-party'; protocol: string; id: string };
+
+/** 快照 → 点击目标；protocol 是第三方判别位，缺 id 时不可点，不回退 DSH。 */
+export function resolveWorkStatusTarget(snapshot: WorkStatusSnapshot | null): WorkStatusTarget {
+  const protocol = snapshot?.protocol;
+  if (protocol) {
+    const id = snapshot?.id;
+    return id ? { kind: 'third-party', protocol, id } : { kind: 'none' };
+  }
+  const sessionId = snapshot?.sessionId;
+  return sessionId ? { kind: 'dsh', sessionId } : { kind: 'none' };
+}
+
 /** 快照解析：档位不认识 → 归一成 null（空闲）；形状非法 → null，消费端跳过这一拍。 */
 export function toWorkStatus(raw: unknown): WorkStatusSnapshot | null {
   if (!raw || typeof raw !== 'object') return null;

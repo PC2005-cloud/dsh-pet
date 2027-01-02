@@ -24,9 +24,8 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
   if (this.frozen) return;
   const state = snapshot && snapshot.state ? snapshot.state : null;
   this.workState = state; // 当前工作状态：互动/事件动画播完恢复档位循环用
-  // 当前展示条目所属会话：点气泡跳过去要用它。外部槽（`api`）宿主已写成 null，这里只认非空串。
-  this.workSessionId =
-    snapshot && typeof snapshot.sessionId === 'string' && snapshot.sessionId ? snapshot.sessionId : null;
+  // 工作气泡点击去向：DSH 会话或第三方目标；判定与浏览器同一份（shared/work-status）。
+  this.workTarget = S.resolveWorkStatusTarget(snapshot);
   const stateChanged = this.prevWorkState !== state;
   this.prevWorkState = state;
   if (!state) {
@@ -46,7 +45,7 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
     this.workTimer = null;
     this.workOn = false;
     this.workText = null;
-    this.workSessionId = null;
+    this.workTarget = null;
     this.renderBubble();
     return;
   }
@@ -104,14 +103,24 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
   else this.switchTo(name, false); // 进行中循环播（单动画/单候选档位）
 };
 
-// 点工作气泡：发「切到这条会话」的意图，再请主进程把 DSH 主窗口提到前台。
-// 提窗口与右键「打开软件」同一条路（应用自注册的协议，协议名来自配置）：桌面宠物是独立渲染进程，
-// 唤不动被挡住的窗口，跨进程这一跳只能经主进程。
-// 会话意图只能写叶子（契约见 openapi 的 /focus-session）：渲染进程拿不到页面的会话服务。
-PetSprite.prototype.openWorkSession = function openWorkSession() {
-  const sessionId = this.workSessionId;
-  if (!sessionId) return;
-  S.postAction(FOCUS_SESSION_URL, { sessionId }).then((ok) => {
+/**
+ * 点工作气泡：DSH 会话发「切到这条会话」的意图并请主进程把 DSH 主窗口提到前台；
+ * 第三方目标只请宿主执行打开动作，不唤起 DSH。
+ *
+ * 提窗口与右键「打开软件」同一条路（应用自注册的协议，协议名来自配置）：桌面宠物是独立渲染进程，
+ * 唤不动被挡住的窗口，跨进程这一跳只能经主进程。
+ * 会话意图只能写叶子（契约见 openapi 的 /focus-session）：渲染进程拿不到页面的会话服务。
+ */
+PetSprite.prototype.openWorkTarget = function openWorkTarget() {
+  const target = this.workTarget;
+  if (!target || target.kind === 'none') return;
+  if (target.kind === 'third-party') {
+    S.postAction(OPEN_WORK_TARGET_URL, { protocol: target.protocol, id: target.id }).then((ok) => {
+      if (!ok) console.warn('[dsh-pet] 打开工作目标：宿主未接受 protocol=' + target.protocol);
+    });
+    return;
+  }
+  S.postAction(FOCUS_SESSION_URL, { sessionId: target.sessionId }).then((ok) => {
     if (!ok) console.warn('[dsh-pet] 跳会话：宿主未接受 pet=' + this.pet.id);
   });
   if (window.petBridge) window.petBridge.focusDshHost(config.revealScheme);

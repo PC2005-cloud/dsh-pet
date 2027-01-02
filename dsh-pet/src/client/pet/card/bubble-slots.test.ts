@@ -363,3 +363,51 @@ describe('createBubbleSlots —— 说话气泡计时接线', () => {
     }
   });
 });
+
+/** 只打开工作气泡的输入。 */
+function workInput(onWorkClick?: () => void): BubbleSlotsInput {
+  return {
+    ...whisperInput,
+    workStatusEnabled: true,
+    workTerminal: false,
+    ...(onWorkClick === undefined ? {} : { onWorkClick }),
+  };
+}
+
+describe('createBubbleSlots —— 工作气泡点击', () => {
+  test('传入点击动作时给工作气泡挂 onClick，点击只执行该动作', () => {
+    const bubbles = makeBubbleSlots();
+    let clicks = 0;
+    const onClick = () => {
+      clicks += 1;
+    };
+    try {
+      let slots = bubbles.render(workInput(onClick));
+      slots.updateWorkText('干活中');
+      slots.lightWork(false);
+      slots = bubbles.render(workInput(onClick));
+      const node = slots.node() as unknown as { props?: { on?: boolean; onClick?: () => void } } | null;
+      assert.equal(node?.props?.on, true);
+      assert.equal(typeof node?.props?.onClick, 'function');
+      node?.props?.onClick?.();
+      assert.equal(clicks, 1);
+    } finally {
+      bubbles.dispose();
+    }
+  });
+
+  test('未传点击动作时工作气泡不挂 onClick', () => {
+    const bubbles = makeBubbleSlots();
+    try {
+      let slots = bubbles.render(workInput());
+      slots.updateWorkText('干活中');
+      slots.lightWork(false);
+      slots = bubbles.render(workInput());
+      const node = slots.node() as unknown as { props?: { on?: boolean; onClick?: () => void } } | null;
+      assert.equal(node?.props?.on, true);
+      assert.equal(node?.props?.onClick, undefined);
+    } finally {
+      bubbles.dispose();
+    }
+  });
+});

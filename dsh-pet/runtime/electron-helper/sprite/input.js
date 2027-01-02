@@ -264,9 +264,9 @@ Object.assign(PetSprite.prototype, {
     return this.balancePageCount() > 1;
   },
 
-  /** 工作气泡此刻是否可点：它正占着气泡槽，且拿到了可跳转的会话。 */
+  /** 工作气泡此刻是否可点：它正占着气泡槽，且有可打开的目标（DSH 会话或第三方目标）。 */
   workClickable() {
-    return this.bubbleSlot === 'work' && !!this.workSessionId;
+    return this.bubbleSlot === 'work' && !!this.workTarget && this.workTarget.kind !== 'none';
   },
 
   /**

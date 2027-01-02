@@ -173,10 +173,8 @@ export interface BubbleSlotsInput {
   workStatusEnabled: boolean;
   /** 工作状态是否处于终态。 */
   workTerminal: boolean;
-  /** 当前展示条目所属会话；有值才把工作气泡做成可点。 */
-  workSessionId?: string | null;
-  /** 点工作气泡时跳过去；缺省即不可点（网页端直接切，桌面端由容器转发）。 */
-  onFocusSession?: (sessionId: string) => void;
+  /** 点工作气泡时执行的动作；缺省即不可点。 */
+  onWorkClick?: () => void;
   /** 说话气泡配图的素材根。 */
   assetRoot?: string;
   /** 最近一次环境结果；只有 petId 与本宠物相符时容器才会传。 */
@@ -474,14 +472,10 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
       // 终态与非终态共用同一个组件，差别只在停留时长与优先级。
       if (slot === 'work' || slot === 'work-terminal') {
         if (workText === null) return null;
-        const sessionId = input.workSessionId ?? '';
-        const onFocus = input.onFocusSession;
-        // 拿不到会话就别做成可点：点下去没有任何去处，比不可点更糟。
-        const onClick = sessionId !== '' && onFocus !== undefined ? () => onFocus(sessionId) : undefined;
         return h(WhisperBubble, {
           text: workText,
           on: workOn,
-          ...(onClick === undefined ? {} : { onClick }),
+          ...(input.onWorkClick === undefined ? {} : { onClick: input.onWorkClick }),
         });
       }
       return null;

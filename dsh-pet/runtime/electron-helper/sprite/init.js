@@ -109,8 +109,8 @@ Object.assign(PetSprite.prototype, {
     this.workTimer = null;
     this.workText = null;
     this.workState = null; // 最近一次工作状态（互动/事件动画播完恢复档位循环用）
-    this.workSessionId = null; // 当前展示条目所属会话：有值才让工作气泡可点（点了跳过去）
-    this.bubbleSlot = 'none'; // 当前显示的气泡槽位（renderBubble 写）：点击处理据此分清翻页与跳会话
+    this.workTarget = null; // 工作气泡点击目标（DSH 会话或第三方目标）：非空才可点
+    this.bubbleSlot = 'none'; // 当前显示的气泡槽位（renderBubble 写）：点击处理据此分清翻页与打开目标
     this.prevWorkState = null; // 上一档状态（气泡只在状态变化时点亮/收起）
     this.prevWorkTick = 0;
     // 占用锁：frozen = 此刻正被第三方占用；lockTimer 按叶子里的 expiresAt 自己到点解除
@@ -192,7 +192,7 @@ Object.assign(PetSprite.prototype, {
       if (this.workClickable()) {
         e.stopPropagation();
         e.preventDefault();
-        this.openWorkSession();
+        this.openWorkTarget();
         return;
       }
       if (!this.balanceClickable()) return;

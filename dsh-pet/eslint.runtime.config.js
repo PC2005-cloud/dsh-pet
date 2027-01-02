@@ -83,6 +83,7 @@ const scriptGlobals = {
   BALANCE_URL: 'readonly',
   ENVIRONMENT_URL: 'readonly',
   FOCUS_SESSION_URL: 'readonly',
+  OPEN_WORK_TARGET_URL: 'readonly',
   WHISPER_URL: 'readonly',
   POSE_REPORT_URL: 'readonly',
   POSE_THROTTLE_MS: 'readonly',

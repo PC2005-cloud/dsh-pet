@@ -12,6 +12,7 @@
 import { clip, frameToToast, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
 import { revealHost } from '../shared/focus.ts';
+import { postAction } from '../shared/state.ts';
 
 let pageVisible = typeof document !== 'undefined' && !document.hidden;
 let pageFocused = typeof document !== 'undefined' && document.hasFocus();
@@ -140,6 +141,13 @@ export function jumpToSession(sessionId?: string): void {
   // restore + show + focus。页内导航 `dsh://` 不再兜底——协议归属由注册表决定，内嵌 dsh 运行时的
   // 宿主会被拉起别的应用（点了自己的通知却弹出别人的窗口）。
   void revealHost(ROUTE_PATH);
+}
+
+/** 请宿主打开第三方工作目标；失败只记日志，不跳到别的会话。 */
+export function openWorkTarget(protocol: string, id: string): void {
+  void postAction(ROUTE_PATH + '/open-work-target', { protocol, id }).then((ok) => {
+    if (!ok) console.warn('[dsh-pet] 打开工作目标失败：protocol=' + protocol);
+  });
 }
 
 /** 点通知：收起弹窗并跳到它指的那条会话（跳转细化见 {@link jumpToSession}）。 */

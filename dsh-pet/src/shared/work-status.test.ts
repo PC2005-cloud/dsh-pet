@@ -7,7 +7,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { toWorkStatus } from './work-status.ts';
+import { resolveWorkStatusTarget, toWorkStatus } from './work-status.ts';
 
 describe('toWorkStatus —— sessionId 解析', () => {
   test('带 sessionId → 原样保留，供点气泡跳会话', () => {
@@ -57,5 +57,45 @@ describe('toWorkStatus —— 第三方目标字段', () => {
       assert.equal(snap?.id, null);
       assert.equal(snap?.protocol, null);
     }
+  });
+});
+
+describe('resolveWorkStatusTarget —— 工作气泡点击去向', () => {
+  test('DSH 会话：只有 sessionId → 走原有会话跳转', () => {
+    assert.deepEqual(resolveWorkStatusTarget(toWorkStatus({ state: 'working', task: null, sessionId: 'session-1' })), {
+      kind: 'dsh',
+      sessionId: 'session-1',
+    });
+  });
+
+  test('第三方目标：protocol 与 id 都在 → 走第三方打开', () => {
+    assert.deepEqual(
+      resolveWorkStatusTarget(
+        toWorkStatus({
+          state: 'working',
+          task: null,
+          sessionId: 'session-1',
+          protocol: 'codex',
+          id: 'thread-1',
+        }),
+      ),
+      { kind: 'third-party', protocol: 'codex', id: 'thread-1' },
+    );
+  });
+
+  test('没有目标：空快照或外部写入无目标 → 不可点', () => {
+    assert.deepEqual(resolveWorkStatusTarget(null), { kind: 'none' });
+    assert.deepEqual(resolveWorkStatusTarget(toWorkStatus({ state: 'working', task: '外部任务' })), {
+      kind: 'none',
+    });
+  });
+
+  test('protocol 非空但缺 id → 不可点，不回退 DSH', () => {
+    assert.deepEqual(
+      resolveWorkStatusTarget(
+        toWorkStatus({ state: 'working', task: null, sessionId: 'session-1', protocol: 'codex' }),
+      ),
+      { kind: 'none' },
+    );
   });
 });

@@ -37,8 +37,10 @@ export interface PetCardProps {
   workStatus: WorkStatusSnapshot | null;
   /** 工作状态变化次数。 */
   workStatusTick: number;
-  /** 点工作气泡时跳到它所属会话；缺省即气泡不可点（桌面端由容器转发）。 */
+  /** 点 DSH 会话工作气泡时跳过去；缺省则该类气泡不可点。 */
   onFocusSession?: (sessionId: string) => void;
+  /** 点第三方目标工作气泡时打开目标；缺省则该类气泡不可点。 */
+  onOpenWorkTarget?: (protocol: string, id: string) => void;
   /** 本宠物的说话指令；kind 为 clear 时收起气泡，其余弹气泡。 */
   say?: CardSayCue;
   /** 说话指令变化次数。 */

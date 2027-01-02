@@ -10,6 +10,7 @@ import { postAction } from '../../../shared/state.ts';
 import { ROUTE_PATH } from '../../../shared/constants.ts';
 import { resolveFontPx } from '../../../shared/fonts.ts';
 import { resolvePetSizePx } from '../../../shared/pet-size.ts';
+import { resolveWorkStatusTarget } from '../../../shared/work-status.ts';
 import { makeBalanceBubble, makeEnvBubble, makeWhisperBubble } from '../../bubble.ts';
 import { makeTodoBubble } from '../../todo-bubble.ts';
 import { makeNoteBubble } from '../../note-bubble.ts';
@@ -74,7 +75,7 @@ export function createCardRuntime(rt: PetRuntime) {
   return function useCardRuntime(props: PetCardProps): CardViewProps {
     const { arena, balance, balanceManual, cfg, env, lock, lockTick, menuItemsRef, sleep, sleepTick, workStatus } =
       props;
-    const { onFocusSession } = props;
+    const { onFocusSession, onOpenWorkTarget } = props;
 
     // 实际渲染宽度：百分比只在挂载与配置变更时按当次视口宽解析一次，拖窗口不跟随。
     // 物理、字号与 CSS 变量都吃这一个值——两处各算一次会让命中框与视觉错位。
@@ -134,6 +135,16 @@ export function createCardRuntime(rt: PetRuntime) {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- setter 稳定，变化原因只有这三个位置字段
     }, [cfg.position.corner, cfg.position.marginX, cfg.position.marginY]);
 
+    const workTarget = resolveWorkStatusTarget(workStatus);
+    let onWorkClick: (() => void) | undefined;
+    if (workTarget.kind === 'dsh' && onFocusSession !== undefined) {
+      const { sessionId } = workTarget;
+      onWorkClick = () => onFocusSession(sessionId);
+    } else if (workTarget.kind === 'third-party' && onOpenWorkTarget !== undefined) {
+      const { protocol, id } = workTarget;
+      onWorkClick = () => onOpenWorkTarget(protocol, id);
+    }
+
     // 四种气泡的单槽：显隐、停留计时与优先级都在 bubble-slots，这里只喂视图输入。
     const bubbles = useBubbleSlots({
       assetRoot: cfg.assetRoot,
@@ -144,8 +155,7 @@ export function createCardRuntime(rt: PetRuntime) {
       notePanelScale: cfg.notePanelScale,
       workStatusEnabled: cfg.workStatusEnabled,
       workTerminal: workStatus?.state === 'success' || workStatus?.state === 'error',
-      workSessionId: workStatus?.sessionId ?? null,
-      ...(onFocusSession === undefined ? {} : { onFocusSession }),
+      ...(onWorkClick === undefined ? {} : { onWorkClick }),
     });
 
     const ownAnim = useCardAnimation({

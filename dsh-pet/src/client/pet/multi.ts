@@ -54,7 +54,7 @@ import { setSurface, setVoiceConfig, setVoiceNotifyEnabled } from '../../shared/
 import { runStatePoll } from './state-poll.ts';
 import { setMenuItems } from '../menu-service.ts';
 import { setStateSnapshot } from '../state-service.ts';
-import { jumpToSession, notifyFromFrame } from '../notify.ts';
+import { jumpToSession, notifyFromFrame, openWorkTarget } from '../notify.ts';
 import { speakWorkStatus } from '../voice-notify.ts';
 import { STATE_FALLBACK_MS, STATE_WAIT_MS } from './timings.ts';
 
@@ -408,6 +408,7 @@ export function createPetMulti(
             workStatus: workOn ? workStatus : null,
             workStatusTick: workOn ? workStatusTick : 0,
             onFocusSession: jumpToSession,
+            onOpenWorkTarget: openWorkTarget,
             say: sayRef.current[p.id],
             sayTick,
             animCue: animCueRef.current[p.id],

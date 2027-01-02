@@ -7,7 +7,8 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
+import { ROUTE_PATH } from '../shared/constants.ts';
+import { openWorkTarget, sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
 
 /** 只实现命名能力的替身；跳转不参与本测试。 */
 const namedBy = (title: string): SessionNavigator => ({ openSession: () => {}, sessionTitle: () => title });
@@ -55,5 +56,56 @@ describe('shouldRemind —— 前台聚焦时要不要提醒', () => {
 
   test('开关打开 + 页面不活跃 → 照常提醒', () => {
     assert.equal(shouldRemind(true, false), true);
+  });
+});
+
+/** 等动作里的 Promise 链跑完。 */
+async function flush(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+describe('openWorkTarget —— 第三方目标动作', () => {
+  test('向 /open-work-target 发 POST，请求体带 protocol 与 id', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalWarn = console.warn;
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    const warnings: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ url: String(input), init });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+    console.warn = (...args: unknown[]) => warnings.push(args.join(' '));
+    try {
+      openWorkTarget('codex', 'thread-1');
+      await flush();
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0]?.url, ROUTE_PATH + '/open-work-target');
+      assert.equal(requests[0]?.init?.method, 'POST');
+      assert.deepEqual(JSON.parse(String(requests[0]?.init?.body)), { protocol: 'codex', id: 'thread-1' });
+      assert.deepEqual(warnings, []);
+    } finally {
+      globalThis.fetch = originalFetch;
+      console.warn = originalWarn;
+    }
+  });
+
+  test('宿主不接受时只记录失败，不抛错', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: false, reason: 'unsupported', message: '未注册' }), {
+        status: 200,
+      })) as typeof fetch;
+    console.warn = (...args: unknown[]) => warnings.push(args.join(' '));
+    try {
+      openWorkTarget('codex', 'thread-1');
+      await flush();
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0] ?? '', /protocol=codex/);
+    } finally {
+      globalThis.fetch = originalFetch;
+      console.warn = originalWarn;
+    }
   });
 });
