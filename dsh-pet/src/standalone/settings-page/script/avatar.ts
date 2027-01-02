@@ -57,15 +57,13 @@ async function encodeAvatar(file) {
 /**
  * 取头像并渲染。
  *
- * 不能把地址直接放进 img src：同源图片请求不带 Origin，打包版会把它判成文件来源而要令牌，结果是 403 裂图。
- * 所以带令牌 fetch 成 blob 再挂上去；取不到就留空白，预览失败不该挡住其它字段。
+ * 取成 blob 再挂上去；取不到就留空白，预览失败不该挡住其它字段。
  */
 async function loadAvatar(image, assetRoot) {
   try {
     const response = await fetch(avatarSrc(assetRoot), {
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'X-DSH-Pet-Token': TOKEN },
     });
     if (!response.ok) return;
     const blob = await response.blob();
@@ -91,10 +89,9 @@ async function uploadAvatar(assetRoot, file, image, mask) {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'X-DSH-Pet-Token': TOKEN, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ base64: base64 }),
     });
-    if (response.status === 403) throw new Error('打开凭据已失效。请从桌宠菜单重新打开设置。');
     const data = await response.json().catch(() => null);
     if (!data) throw new Error('本机接口没有返回结果，请重试。');
     if (data.ok !== true) throw new Error(data.message || '上传失败');

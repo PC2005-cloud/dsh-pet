@@ -292,7 +292,7 @@ describe('bridge 回退 —— 回调可达时保持桥接', () => {
 });
 
 describe('bridge 回退 —— 非 bridge 模式保持不变', () => {
-  test('直连宿主仍携带独立应用令牌', async (t) => {
+  test('直连宿主', async (t) => {
     const host = await startHost(t, (_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end('{"ok":true}');
@@ -301,7 +301,6 @@ describe('bridge 回退 —— 非 bridge 模式保持不变', () => {
       isBridge: false,
       prefix: BRIDGE_PREFIX,
       origin: host.origin,
-      token: 'app-token',
       callbackToken: 'probe-token',
       onQuit: () => {},
     });
@@ -309,6 +308,5 @@ describe('bridge 回退 —— 非 bridge 模式保持不变', () => {
     const result = await bridge.hostRequest('GET', '/dsh-pet-7340/config');
 
     assert.deepEqual(result, { status: 200, body: '{"ok":true}' });
-    assert.equal(host.seen[0]?.headers['x-dsh-pet-token'], 'app-token');
   });
 });

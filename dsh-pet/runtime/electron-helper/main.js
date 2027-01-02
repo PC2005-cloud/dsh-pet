@@ -85,8 +85,6 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // 应用模式（本文件被 src/app/main.ts 同进程 require）：双击启动的用户没有终端，托盘必须有「退出」；
 // 手动 start-desktop 流同理，BRIDGE 模式则由宿主决定能否退（见 startTray 的 quitApp）。
 const APP_MODE = process.env.DSH_PET_APP_MODE === '1';
-// 只供同进程应用自己的请求使用，绝不出现在渲染端地址或日志里。
-const APP_TOKEN = APP_MODE ? process.env.DSH_PET_APP_TOKEN : undefined;
 // 宿主注入的退出令牌：校验 POST /quit 的请求头，只有宿主能请本进程优雅退出（销毁托盘图标）。
 const CALLBACK_TOKEN = process.env.DSH_PET_CALLBACK_TOKEN;
 app.setName('dsh-pet-electron-helper');
@@ -236,7 +234,6 @@ const bridge = createBridge({
   isBridge: BRIDGE,
   prefix: BRIDGE_PREFIX,
   origin: ORIGIN,
-  token: APP_TOKEN,
   callbackToken: CALLBACK_TOKEN,
   // 宿主请退时必须走 app.quit()：before-quit 才会销毁托盘图标（TerminateProcess 硬杀不会）
   onQuit: () => app.quit(),

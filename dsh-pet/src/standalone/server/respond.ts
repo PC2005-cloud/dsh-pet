@@ -30,7 +30,7 @@ export function sendAsset(res: ServerResponse, body: string, type: string): void
   res.writeHead(200, {
     'content-type': `${type}; charset=utf-8`,
     'content-length': Buffer.byteLength(body),
-    // blob: 只给头像预览与语音播放用：图片走带令牌的 fetch 再转 blob，不能直接放进 img src（同源 img 不带 Origin，会被判成文件来源）。
+    // blob: 只给头像预览与语音播放用：图片先 fetch 再转 blob，不直接放进 img src。
     // media-src 必须显式放行 blob:：语音是合成后转 blob URL 再交给 <audio> 的，缺这条会落回
     // default-src 'none'，表现是 NotSupportedError「no supported source」而不是 403。
     // base-uri 取 'self'：设置页要用 <base href="/"> 把文档基准纠正到站点根，插件路由在根下而不在

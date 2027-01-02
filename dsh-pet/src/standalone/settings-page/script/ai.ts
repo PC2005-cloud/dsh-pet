@@ -3,7 +3,7 @@
  *
  * 服务商下拉决定对话走哪家；余额默认跟随它，可在「余额」卡里单独指定。
  * 选内置服务时协议、地址、模型按该家的 profile 回填，密钥与 profile 都按服务商分开保存，换服务不会覆盖别家。
- * 密钥只写不回显，请求一律带本次运行的访问令牌。
+ * 密钥只写不回显。
  * @module dsh-pet/src/standalone/settings-page/script/ai
  */
 
@@ -32,13 +32,10 @@ async function aiRequest(method, body) {
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
-    headers: body
-      ? { 'X-DSH-Pet-Token': TOKEN, 'Content-Type': 'application/json' }
-      : { 'X-DSH-Pet-Token': TOKEN },
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
-    if (response.status === 403) throw new Error('打开凭据已失效。请从桌宠菜单重新打开设置。');
     if (response.status === 429) throw new Error('保存过于频繁，请稍等一分钟再试。');
     throw new Error('设置未保存。请检查接口地址、模型名称与密钥，再重试。');
   }
@@ -162,7 +159,6 @@ function wireBalanceQuery() {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { 'X-DSH-Pet-Token': TOKEN },
       });
       if (!response.ok) throw new Error('查询被拒绝（HTTP ' + response.status + '）');
       const data = await response.json();
@@ -230,7 +226,7 @@ function wireTest(testBtn, testResult) {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { 'X-DSH-Pet-Token': TOKEN, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
       const data = await response.json();

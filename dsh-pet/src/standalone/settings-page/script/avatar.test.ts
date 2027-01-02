@@ -2,7 +2,7 @@
  * 头像片段的契约测试：跑的是生成出来的那段脚本，不是源码文本。
  *
  * 用 vm 提供最小 DOM 替身（make/FileReader/canvas/createImageBitmap/URL），断言「请求了什么、发到哪、失败怎么显示」。
- * 头像不能直接塞进 img src（同源 img 不带 Origin 会被判成文件来源），所以这里也钉住「先带令牌 fetch 再转 blob」。
+ * 头像通过 fetch 转成 blob 后挂到 img src，这里也钉住这条渲染路径和失败表现。
  * 跑法：node --experimental-strip-types --test src/standalone/settings-page/script/avatar.test.ts
  */
 import assert from 'node:assert/strict';
@@ -78,7 +78,6 @@ function harness(options: { width?: number; height?: number; reply?: unknown } =
   const status = make('p');
   const context: Record<string, unknown> = {
     API,
-    TOKEN: 'test-token',
     state: { entry: 'shuai', petIndex: 0 },
     make,
     setStatus(node: FakeNode, text: string, kind?: string) {
@@ -157,7 +156,6 @@ test('内置条目：照样显示预览，但没有上传按钮', async () => {
   const row = (context.avatarRow as (pet: Record<string, never>) => FakeNode)({});
   await settle();
   assert.match(requests[0].url, /^\/dsh-pet-7340\/logo\?v=\d+$/, '内置条目取包内 logo，不带 root');
-  assert.equal(requests[0].headers['X-DSH-Pet-Token'], 'test-token', '取图必须带令牌，否则打包版 403');
   assert.match(row.children[0].src, /^blob:avatar-/, '预览走 blob，不把地址直接塞进 img src');
   assert.equal(row.children.length, 1, '内置条目只有头像预览，没有可点击的头像格');
   assert.equal(row.children[0].props.class, 'dsh-pet-cfg__avatarImg');
@@ -170,7 +168,7 @@ test('素材根条目：条目名就是素材根，取图地址带 root 与版�
   assert.match(requests[0].url, /^\/dsh-pet-7340\/logo\?root=shuai&v=\d+$/, '/config 里没有 assetRoot 时按条目名取');
 });
 
-test('长边在上限内：原样上传原图字节，请求带令牌，成功后重取预览', async () => {
+test('长边在上限内：原样上传原图字节，成功后重取预览', async () => {
   const { context, requests } = harness({ width: 400, height: 300 });
   const row = (context.avatarRow as (pet: Record<string, never>) => FakeNode)({});
   await settle();
@@ -180,7 +178,6 @@ test('长边在上限内：原样上传原图字节，请求带令牌，成功�
   assert.ok(upload, '必须发出上传请求');
   assert.equal(upload.method, 'POST');
   assert.equal(upload.url, API + '/pet-avatar?root=shuai', '上传参数是 root（素材根），不是 pet');
-  assert.equal(upload.headers['X-DSH-Pet-Token'], 'test-token');
   assert.deepEqual(JSON.parse(upload.body), { base64: 'ORIGINAL' });
   const refetch = requests.filter((request) => request.url.startsWith(LOGO)).pop();
   assert.ok(refetch, '上传成功后必须重新取图');

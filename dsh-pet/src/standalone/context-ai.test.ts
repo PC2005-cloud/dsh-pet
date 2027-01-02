@@ -48,19 +48,15 @@ test('configured standalone context delegates model contracts without changing s
   assert.deepEqual(ai.calls, ['dispose']);
 });
 
-test('trusted settings URL and automatic-whisper policy remain private context capabilities', () => {
+test('settings URL and automatic-whisper policy remain private context capabilities', () => {
   const ai = modelService();
   const context = createStandaloneContext({
     port: 31380,
     logger,
     ai,
-    authenticatedUrl: (baseUrl) => `${baseUrl}/standalone-ai/#token=test-only`,
   });
   const connection = context.ctx.connection as { authenticatedUrl(baseUrl: string): string };
-  assert.equal(
-    connection.authenticatedUrl('http://127.0.0.1:31380'),
-    'http://127.0.0.1:31380/standalone-ai/#token=test-only',
-  );
+  assert.equal(connection.authenticatedUrl('http://127.0.0.1:31380'), 'http://127.0.0.1:31380/standalone-ai/');
   const policy = context.ctx.standaloneAi as { isReady(): boolean };
   assert.equal(policy.isReady(), true);
 });

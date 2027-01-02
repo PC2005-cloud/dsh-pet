@@ -49,14 +49,13 @@ async function fetchModelOptions(trigger) {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'X-DSH-Pet-Token': TOKEN, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         protocol: protocolSelect ? protocolSelect.getValue() : 'openai-compatible',
         baseUrl: byId('baseUrl').value.trim(),
         apiKey: byId('apiKey').value,
       }),
     });
-    if (response.status === 403) throw new Error('打开凭据已失效。请从桌宠菜单重新打开设置。');
     const data = await response.json().catch(() => null);
     if (!data) throw new Error('本机接口没有返回结果，请重试。');
     if (!data.ok) throw new Error(data.message || '拉取失败');

@@ -7,7 +7,6 @@
  */
 import { createRequestSecurity, rejectRequest, secureResponse, type RequestSecurity } from '../request-security.ts';
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
 import { settingsPage, settingsScript, settingsStyle } from '../settings-page.ts';
 import { readChatPanelScript } from '../chat-panel-asset.ts';
 import { readSettingsIcon } from '../icon.ts';
@@ -21,7 +20,6 @@ import { fail, matches, sendAsset, sendIcon, sendJson } from './respond.ts';
 /** 组装请求分发器：先处理探针、设置页与停机，再交给插件路由。 */
 function dispatch(
   options: StandaloneServerOptions,
-  shutdownSecurity?: RequestSecurity,
 ): (req: IncomingMessage, res: ServerResponse, pathname: string) => void {
   const settings = settingsHandler(options.ai);
   const tester = testHandler(options.ai);
@@ -46,17 +44,6 @@ function dispatch(
       if (method !== 'POST') {
         rejectRequest(res, 405, '停机请使用 POST');
         return;
-      }
-      if (shutdownSecurity) {
-        const supplied = req.headers['x-dsh-pet-token'];
-        if (
-          typeof supplied !== 'string' ||
-          !/^[A-Za-z0-9_-]{43}$/.test(supplied) ||
-          !timingSafeEqual(Buffer.from(supplied), Buffer.from(shutdownSecurity.token))
-        ) {
-          rejectRequest(res, 403, '停机需要提供令牌');
-          return;
-        }
       }
       sendJson(res, 200, { ok: true, stopping: true });
       queueMicrotask(() => options.onShutdown?.());
@@ -146,7 +133,7 @@ export function createRequestListener(
   injectedSecurity?: RequestSecurity,
 ): (req: IncomingMessage, res: ServerResponse) => void {
   const security = options.security ?? injectedSecurity;
-  const route = dispatch(options, security);
+  const route = dispatch(options);
   return (req, res) => {
     let pathname: string;
     try {
@@ -157,7 +144,7 @@ export function createRequestListener(
     }
     secureResponse(res, pathname);
     if (security && !security.authorize(req, res)) return;
-    // 不记录路径、片段、查询、正文与鉴权头，避免把令牌写进日志。
+    // 不记录路径、片段、查询与正文，避免把请求内容写进日志。
     options.logger.debug('收到本机 HTTP 请求');
     const hasBody = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length'] ?? 0) > 0;
     const bodyMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method ?? '');

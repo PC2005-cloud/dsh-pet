@@ -59,7 +59,6 @@ async function run(logger: StandaloneLogger, options: { port: number }, dataRoot
     logger,
     routes,
     ai,
-    authenticatedUrl: security.authenticatedUrl,
     // 托盘退出与 POST /shutdown 走同一条收尾路径。
     shutdown: (reason) => forwardShutdown(reason),
   });
@@ -85,8 +84,7 @@ async function run(logger: StandaloneLogger, options: { port: number }, dataRoot
   try {
     releaseRuntime = writeStandaloneRuntime(home, {
       port: server.port,
-      token: security.token,
-      settingsUrl: security.authenticatedUrl(`http://127.0.0.1:${server.port}`),
+      settingsUrl: `http://127.0.0.1:${server.port}/standalone-ai/`,
       pluginRoot: packageRoot,
     });
   } catch (error) {

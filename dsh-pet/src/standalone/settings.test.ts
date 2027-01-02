@@ -68,8 +68,6 @@ interface Page {
   requests: RecordedRequest[];
   /** createElement 造出来的节点都会挂到 body 上（菜单、弹窗）。 */
   body: FakeNode;
-  /** 地址片段是否已被清掉，清成什么。 */
-  stripped(): string;
   /** 打到 AI 设置端点的请求。 */
   aiRequests(): RecordedRequest[];
   /** 最后一次 AI 设置请求的请求体。 */
@@ -147,7 +145,6 @@ async function setupPage(): Promise<Page> {
 
   const body = node();
   const requests: RecordedRequest[] = [];
-  let stripped = '';
   runInNewContext(settingsScript, {
     URLSearchParams,
     setTimeout,
@@ -163,12 +160,6 @@ async function setupPage(): Promise<Page> {
       addEventListener() {},
       removeEventListener() {},
       body,
-    },
-    location: { hash: '#token=process-capability', pathname: '/standalone-ai/' },
-    history: {
-      replaceState: (_a: unknown, _b: unknown, path: string) => {
-        stripped = path;
-      },
     },
     fetch: async (url: string, options: RecordedRequest['options']) => {
       requests.push({ url, options });
@@ -240,7 +231,6 @@ async function setupPage(): Promise<Page> {
     element,
     requests,
     body,
-    stripped: () => stripped,
     aiRequests,
     lastAiBody: () => {
       const list = aiRequests();
@@ -331,22 +321,15 @@ test('settings shell is accessible, self contained, and never saves browser secr
   assert.match(settingsPage, /class="dsh-pet-cfg__inp" id="baseUrl"/);
   assert.match(settingsPage, /id="model-combo" class="dsh-pet-cfg__row"/);
   assert.doesNotMatch(settingsPage, /<div class="card">/);
-  assert.match(settingsScript, /history\.replaceState/);
-  assert.match(settingsScript, /X-DSH-Pet-Token/);
   assert.doesNotMatch(settingsScript, /localStorage|sessionStorage|document\.cookie|innerHTML/);
   assert.doesNotMatch(settingsPage, /https?:\/\/(?!example)/);
   assert.match(settingsStyle, /focus-visible/);
 });
 
-test('启动：地址片段被清掉，密钥框清空并显示已保存', async () => {
+test('启动：密钥框清空并显示已保存', async () => {
   const page = await setupPage();
-  assert.equal(page.stripped(), '/standalone-ai/');
   assert.equal(page.element('apiKey').value, '');
   assert.equal(page.element('key-state').textContent, '已保存 · 不回显');
-  assert.ok(
-    page.aiRequests().every(({ options }) => options.headers['X-DSH-Pet-Token'] === 'process-capability'),
-    'AI 请求必须带本次运行的访问令牌',
-  );
 });
 
 test('保存：密钥只写不回显，按当前服务商提交 keys 与 profile', async () => {
@@ -367,7 +350,7 @@ test('保存：密钥只写不回显，按当前服务商提交 keys 与 profile
   assert.equal('enabled' in body, false, '页面不再提交启用位');
 });
 
-test('查询余额：选了服务商才可点，结果拼成一行金额并带上访问令牌', async () => {
+test('查询余额：选了服务商才可点，结果拼成一行金额', async () => {
   const page = await setupPage();
   await settle();
   const button = page.element('balance-btn');
@@ -379,7 +362,6 @@ test('查询余额：选了服务商才可点，结果拼成一行金额并带�
   await settle();
 
   assert.equal(balanceRequests().length, 1);
-  assert.equal(balanceRequests()[0].options.headers['X-DSH-Pet-Token'], 'process-capability');
   assert.match(result.textContent, /CNY 12\.34/);
   assert.equal(result.dataset.ok, 'true');
   assert.equal(button.disabled, false, '查询结束后按钮恢复可点');
@@ -420,7 +402,6 @@ test('拉取模型：用表单草稿请求端点，选中后写回输入框并�
     baseUrl: 'https://draft.test/v1',
     apiKey: 'draft-key',
   });
-  assert.equal(modelRequests()[0].options.headers['X-DSH-Pet-Token'], 'process-capability');
   assert.match(page.element('model-result').textContent, /已拉取 2 个模型/);
   assert.equal(page.element('model').value, 'x', '拉取本身不得改动已填的模型');
 

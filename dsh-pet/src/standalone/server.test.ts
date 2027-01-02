@@ -64,7 +64,7 @@ function call(listener: (req: IncomingMessage, res: ServerResponse) => void, url
     {
       method,
       url,
-      headers: { host: '127.0.0.1:3080', 'x-dsh-pet-token': security.token },
+      headers: { host: '127.0.0.1:3080' },
       socket: { localPort: 3080 },
     } as unknown as IncomingMessage,
     res as unknown as ServerResponse,
@@ -258,19 +258,15 @@ describe('listenStandaloneServer —— 端口与关闭', () => {
   test('插件路由经真实 HTTP 可用（前缀下 200，前缀外 404）', async () => {
     const server = await listenStandaloneServer({ routes: [pluginLikeRoute()], logger: silent, security, port: 0 });
     closers.push(server.close);
-    const inside = await fetch(`http://127.0.0.1:${server.port}/dsh-pet-7340/state`, {
-      headers: { 'X-DSH-Pet-Token': security.token },
-    });
+    const inside = await fetch(`http://127.0.0.1:${server.port}/dsh-pet-7340/state`);
     assert.equal(inside.status, 200);
-    const outside = await fetch(`http://127.0.0.1:${server.port}/whatever`, {
-      headers: { 'X-DSH-Pet-Token': security.token },
-    });
+    const outside = await fetch(`http://127.0.0.1:${server.port}/whatever`);
     assert.equal(outside.status, 404);
   });
 });
 
-describe('HTTP boundary protects every route and settings', () => {
-  test('blocks attacks, paid GET, unauthenticated reads and legacy wildcard CORS', async () => {
+describe('HTTP boundary', () => {
+  test('blocks cross-site and wrong-host requests and strips legacy wildcard CORS', async () => {
     let calls = 0;
     const server = await listenStandaloneServer({
       port: 0,
@@ -291,27 +287,13 @@ describe('HTTP boundary protects every route and settings', () => {
     });
     try {
       const base = `http://127.0.0.1:${server.port}`;
-      for (const path of ['/standalone-ai/settings', '/dsh-pet-7340/whisper', '/shutdown']) {
-        assert.equal(
-          (
-            await fetch(base + path, {
-              method: path === '/dsh-pet-7340/whisper' || path === '/shutdown' ? 'POST' : 'GET',
-            })
-          ).status,
-          403,
-        );
-      }
       const headersList: Array<Record<string, string>> = [
         { Origin: 'https://evil.test' },
         { Origin: 'null' },
         { 'Sec-Fetch-Site': 'cross-site' },
       ];
       for (const headers of headersList) {
-        assert.equal(
-          (await fetch(base + '/health', { headers: { ...headers, 'X-DSH-Pet-Token': security.token } })).status,
-          403,
-          JSON.stringify(headers),
-        );
+        assert.equal((await fetch(base + '/health', { headers })).status, 403, JSON.stringify(headers));
       }
       const wrongHost = await new Promise<number>((resolve, reject) => {
         const req = httpRequest(base + '/health', { headers: { Host: 'evil.test' } }, (res) => {
@@ -322,13 +304,13 @@ describe('HTTP boundary protects every route and settings', () => {
         req.end();
       });
       assert.equal(wrongHost, 403);
-      assert.equal(calls, 0);
-      const response = await fetch(base + '/dsh-pet-7340/config', { headers: { 'X-DSH-Pet-Token': security.token } });
+      const response = await fetch(base + '/dsh-pet-7340/config');
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('access-control-allow-origin'), null);
       assert.equal(response.headers.get('access-control-allow-headers'), null);
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-      assert.equal((await fetch(base + '/shutdown', { headers: { 'X-DSH-Pet-Token': security.token } })).status, 405);
+      assert.equal(calls, 1);
+      assert.equal((await fetch(base + '/shutdown')).status, 405);
     } finally {
       await server.close();
     }
@@ -359,20 +341,18 @@ describe('HTTP boundary protects every route and settings', () => {
     const server = await listenStandaloneServer({ port: 0, security, logger: silent, routes: [], ai });
     try {
       const base = `http://127.0.0.1:${server.port}`;
-      const headers = { 'X-DSH-Pet-Token': security.token, 'Content-Type': 'application/json' };
+      const headers = { 'Content-Type': 'application/json' };
       const shell = await fetch(base + '/standalone-ai/');
       assert.equal(shell.status, 200);
       assert.match(shell.headers.get('content-security-policy') ?? '', /default-src 'none'/);
-      assert.doesNotMatch(await shell.text(), new RegExp(security.token));
-      // 标签图标必须公开可读：浏览器取 favicon 既不带 Origin 也不带令牌，走令牌校验会 403。
       // 源码形态下包内 assets 不可达（PACKAGE_ROOT 指向 src/），此时只要求语义明确的 404。
       const icon = await fetch(base + '/standalone-ai/icon.png');
-      assert.notEqual(icon.status, 403, '图标不得要求令牌');
+      assert.notEqual(icon.status, 403, '图标请求不能返回 403');
       assert.ok(
         icon.status === 404 || icon.headers.get('content-type') === 'image/png',
         '图标要么缺失 404，要么是 PNG',
       );
-      assert.equal((await fetch(base + '/standalone-ai/settings')).status, 403);
+      assert.equal((await fetch(base + '/standalone-ai/settings')).status, 200);
       const read = await fetch(base + '/standalone-ai/settings', { headers });
       assert.deepEqual(await read.json(), { protocol: 'anthropic', model: 'x', hasKey: true });
       for (const body of ['null', '{broken', '{"whisperIntervalSec":59}']) {
@@ -393,7 +373,7 @@ describe('HTTP boundary protects every route and settings', () => {
         (
           await fetch(base + '/standalone-ai/settings', {
             method: 'POST',
-            headers: { 'X-DSH-Pet-Token': security.token, 'Content-Type': 'text/plain' },
+            headers: { 'Content-Type': 'text/plain' },
             body: '{}',
           })
         ).status,
@@ -407,12 +387,10 @@ describe('HTTP boundary protects every route and settings', () => {
       assert.equal(saved.status, 200);
       assert.deepEqual(await saved.json(), { hasKey: true });
       assert.equal(saves, 1);
-      assert.equal((await fetch(base + '/standalone-ai/test')).status, 403);
       assert.equal((await fetch(base + '/standalone-ai/test', { headers })).status, 405);
       const testRes = await fetch(base + '/standalone-ai/test', { method: 'POST', headers, body: '{}' });
       assert.equal(testRes.status, 200);
       assert.deepEqual(await testRes.json(), { ok: true, message: '连接成功', reply: 'pong' });
-      assert.equal((await fetch(base + '/standalone-ai/models')).status, 403);
       assert.equal((await fetch(base + '/standalone-ai/models', { headers })).status, 405);
       const modelsRes = await fetch(base + '/standalone-ai/models', {
         method: 'POST',
@@ -422,7 +400,6 @@ describe('HTTP boundary protects every route and settings', () => {
       assert.equal(modelsRes.status, 200);
       // 回显草稿地址：证明表单里还没保存的地址被原样转给了发现逻辑。
       assert.deepEqual(await modelsRes.json(), { ok: true, models: [{ id: 'https://draft.test/v1', name: 'M1' }] });
-      assert.equal((await fetch(base + '/standalone-ai/balance')).status, 403);
       assert.equal((await fetch(base + '/standalone-ai/balance', { headers })).status, 405);
       const balanceRes = await fetch(base + '/standalone-ai/balance', { method: 'POST', headers });
       assert.equal(balanceRes.status, 200);
@@ -450,7 +427,6 @@ describe('HTTP boundary protects every route and settings', () => {
     try {
       const result = await fetch(`http://127.0.0.1:${server.port}/dsh-pet-7340/config`, {
         method: 'POST',
-        headers: { 'X-DSH-Pet-Token': security.token },
         body: 'x'.repeat(1024 * 1024 + 1),
       });
       assert.equal(result.status, 413);
@@ -489,22 +465,17 @@ test('bounded body replay preserves plugin readBody; chunked and stalled inputs 
     const url = `http://127.0.0.1:${server.port}/plugin`;
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'X-DSH-Pet-Token': security.token },
       body: '中文 body',
     });
     assert.equal(await response.text(), '中文 body');
     assert.equal(calls, 1);
     async function chunked(body: string): Promise<number> {
       return new Promise((resolve, reject) => {
-        const req = httpRequest(
-          url,
-          { method: 'POST', headers: { 'X-DSH-Pet-Token': security.token, 'Transfer-Encoding': 'chunked' } },
-          (res) => {
-            res.resume();
-            resolve(res.statusCode ?? 0);
-            req.destroy();
-          },
-        );
+        const req = httpRequest(url, { method: 'POST', headers: { 'Transfer-Encoding': 'chunked' } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+          req.destroy();
+        });
         req.on('error', reject);
         req.write(body);
       });

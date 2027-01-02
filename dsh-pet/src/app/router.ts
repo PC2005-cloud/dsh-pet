@@ -72,7 +72,7 @@ export function startRouter(
         ? url.pathname === candidate.path
         : url.pathname === candidate.path || url.pathname.startsWith(`${candidate.path}/`),
     );
-    // 只有插件路由接受来自 file 渲染端的请求，且仍需它自己的凭证。
+    // 只有插件路由接受来自 file 渲染端的请求。
     if (!deps.security.authorize(req, res, !!route)) return;
     const method = req.method ?? 'GET';
     if (method === 'OPTIONS') {
@@ -136,7 +136,7 @@ export function startRouter(
         res.end('not found');
         return;
       }
-      // CORS 只让已鉴权的 file 渲染端可用，它本身不授予任何能力。
+      // CORS 仅供 file 渲染端使用，它本身不授予任何能力。
       res.setHeader('access-control-allow-origin', '*');
       await route.handler(request, res);
     };

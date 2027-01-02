@@ -2,7 +2,7 @@
  * dsh-pet 独立应用主进程：同一个 Electron 进程里装本机 HTTP 服务、插件宿主半侧与桌面 Helper。
  * 只做启动装配与日志落盘：不实现路由（见 router.ts），不实现窗口/托盘/物理（复用桌面 Helper）。
  * 依赖宿主半侧的 apply()、standalone 的配置与安全模块，以及 runtime/electron-helper/main.js。
- * 始终成立：端口先于 Helper 就位（它在 ready 前就要用配置地址），令牌只经请求头与环境变量传递。
+ * 始终成立：端口先于 Helper 就位（它在 ready 前就要用配置地址）。
  * @module dsh-pet/src/app/main
  */
 
@@ -24,7 +24,6 @@ import { createStandaloneContext, type RegisteredRoute } from '../standalone/con
 import { configPathsFor } from '../standalone/options.ts';
 import { createRequestSecurity } from '../standalone/request-security.ts';
 
-import { installDesktopAuth, type DesktopSession } from './desktop-auth.ts';
 import { startRouter } from './router.ts';
 import { ROUTE_SEGMENT } from '../shared/constants.ts';
 
@@ -39,7 +38,6 @@ interface WebContentsLike {
   ): void;
 }
 interface ElectronApp {
-  whenReady(): Promise<void>;
   requestSingleInstanceLock(): boolean;
   exit(code?: number): void;
   /** 是否已打包；未打包时 exe 位于 node_modules，不能当程序根。 */
@@ -56,10 +54,7 @@ interface ElectronApp {
   on(event: 'second-instance', listener: () => void): void;
   on(event: 'will-quit', listener: () => void): void;
 }
-const { app, session } = createRequire(import.meta.url)('electron') as {
-  app: ElectronApp;
-  session: { defaultSession: DesktopSession };
-};
+const { app } = createRequire(import.meta.url)('electron') as { app: ElectronApp };
 
 /** 包根目录：与 helper-process.ts 的 packageRoot 同一口径（模块所在目录的上一级） */
 const here = dirname(fileURLToPath(import.meta.url));
@@ -156,7 +151,6 @@ async function boot(): Promise<void> {
   const routes: RegisteredRoute[] = [];
   let port = 0;
 
-  // 与 CLI 同一套安全模型：令牌只经「配置页地址的 #token=」递给浏览器，不进日志
   const security = createRequestSecurity();
   const ai = createStandaloneAi(dshHomeDir(), logger);
   const context = createStandaloneContext({
@@ -164,7 +158,6 @@ async function boot(): Promise<void> {
     logger,
     routes,
     ai,
-    authenticatedUrl: security.authenticatedUrl,
   });
 
   const server = await startRouter(routes, { security, ai, log, status, landingPage });
@@ -181,8 +174,8 @@ async function boot(): Promise<void> {
   // 不注入宿主 PID：helper 的「宿主没了就退出」只对双进程有意义，同进程里设了会自己杀自己
   delete process.env.DSH_PET_HOST_PID;
   process.env.DSH_PET_CONFIG_URL = `${origin}${ROUTE_SEGMENT}/config`;
-  // 右键「打开 AI 设置」用它：带令牌的配置页（与 CLI 行为一致）。裸 origin 在应用里没有页面可看。
-  process.env.DSH_PET_SITE_URL = security.authenticatedUrl(origin);
+  // 右键「打开 AI 设置」用它。
+  process.env.DSH_PET_SITE_URL = `${origin}/standalone-ai/`;
   if (!process.env.DSH_PET_SCALE) process.env.DSH_PET_SCALE = '1';
 
   apply(context.ctx);
@@ -206,21 +199,7 @@ async function boot(): Promise<void> {
       log(`渲染端[${level}] ${message} (${source}:${line})`);
     });
   });
-  // 必须早于 Helper 的 whenReady 回调建出 file 渲染页。
-  void app.whenReady().then(() => {
-    installDesktopAuth(
-      session.defaultSession,
-      origin,
-      join(packageRoot, 'runtime/electron-helper/index.html'),
-      security.token,
-    );
-  });
-  process.env.DSH_PET_APP_TOKEN = security.token;
-  try {
-    createRequire(import.meta.url)(helperMain);
-  } finally {
-    delete process.env.DSH_PET_APP_TOKEN;
-  }
+  createRequire(import.meta.url)(helperMain);
 
   app.on('second-instance', () => log('已有一个实例在运行，忽略本次启动'));
   app.on('will-quit', () => {
@@ -271,7 +250,7 @@ function status(port: number): Record<string, unknown> {
   };
 }
 
-/** 落地页：配置项只能改文件，可视化配置在 /standalone-ai/（需令牌）。 */
+/** 落地页：配置项只能改文件，可视化配置在 /standalone-ai/。 */
 function landingPage(port: number): string {
   const info = status(port);
   const pets = (info.pets as Array<Record<string, unknown>>) ?? [];
@@ -297,9 +276,9 @@ function landingPage(port: number): string {
   <p><code>${escapeHtml(String(info.configFile))}</code></p>
   <p>改完配置后从托盘退出、重新打开应用即可生效（本模式没有「重载配置」菜单）。</p>
   <h2>AI 设置</h2>
-  <p>AI 模型与密钥的配置页需要令牌，请<strong>右键桌宠 →「打开 AI 设置」</strong>，会直接打开已授权的页面。</p>
+  <p>AI 模型与密钥在 <a href="/standalone-ai/">/standalone-ai/</a> 配置，也可以<strong>右键桌宠 →「打开 AI 设置」</strong>。</p>
   <h2>状态</h2>
-  <p><a href="/health">/health</a> · <a href="/standalone-ai/">配置页（未授权时读写会返回 403）</a></p>
+  <p><a href="/health">/health</a> · <a href="/standalone-ai/">配置页</a></p>
 </main></body></html>`;
 }
 

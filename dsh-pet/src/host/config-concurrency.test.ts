@@ -26,7 +26,6 @@ let dir = '';
 let file = '';
 let packFile = '';
 let base = '';
-let token = '';
 let context: ReturnType<typeof createStandaloneContext>;
 let server: StandaloneServer;
 const previousHome = process.env.DSH_HOME;
@@ -68,7 +67,6 @@ before(async () => {
   apply(context.ctx);
   assert.deepEqual(context.failures, []);
   const security = createRequestSecurity();
-  token = security.token;
   server = await listenStandaloneServer({ routes: context.routes, logger, port: 0, security });
   base = `http://127.0.0.1:${server.port}/dsh-pet-7340/`;
 });
@@ -94,7 +92,7 @@ after(async () => {
 async function request(path: string, method = 'GET', body?: unknown) {
   const response = await fetch(base + path, {
     method,
-    headers: { 'X-DSH-Pet-Token': token, 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return {

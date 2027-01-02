@@ -42,11 +42,10 @@ function tokenMatches(header, expected) {
  * @param deps.isBridge - 是否由宿主以 bridge 模式拉起。
  * @param deps.prefix - 协议行前缀（与宿主 helper-process 的 prefix 一致）。
  * @param deps.origin - 非 bridge 模式下的宿主 HTTP 源。
- * @param deps.token - 独立应用的访问凭据（只进请求头）。
  * @param deps.callbackToken - 宿主注入的退出令牌：只有带同值请求头的 /quit 才受理。
  * @param deps.onQuit - 收到合法 /quit 后调它（main.js 传 app.quit，走 before-quit 销毁托盘）。
  */
-function createBridge({ isBridge, prefix, origin, token, callbackToken, onQuit }) {
+function createBridge({ isBridge, prefix, origin, callbackToken, onQuit }) {
   let bridgeSeq = 0;
   /** id -> {resolve, reject}：一个请求对应宿主的一次回调应答 */
   const bridgePending = new Map();
@@ -191,7 +190,6 @@ function createBridge({ isBridge, prefix, origin, token, callbackToken, onQuit }
       headers: {
         ...(body ? { 'content-type': 'application/json' } : {}),
         ...extraHeaders,
-        ...(token ? { 'X-DSH-Pet-Token': token } : {}),
       },
       body,
     });

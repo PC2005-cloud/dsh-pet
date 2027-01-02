@@ -2,7 +2,7 @@
  * 本机设置页的三份静态资源：HTML、CSS 与脚本。
  *
  * 只在本机回环上由 ./server 提供；不包含构建步骤，也不依赖外部 CDN。
- * 必须始终成立：脚本从地址片段读一次令牌后立刻清掉片段；页面不内联脚本与样式，
+ * 必须始终成立：页面不内联脚本与样式，
  * 以便 CSP 保持 default-src 'none'。
  * @module dsh-pet/src/standalone/settings-page
  */
