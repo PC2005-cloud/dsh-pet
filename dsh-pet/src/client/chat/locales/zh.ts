@@ -46,6 +46,7 @@ export const zh = {
   speakAction: '播放动作：{name}',
   imageOpen: '点开看大图',
   imageAlt: '对话图片',
+  imageDshUnavailable: 'DSH 图片，无法显示',
   lightboxDialog: '图片预览',
   selectRound: '选中这一轮',
   selectRoundTitle: '选中这一轮（问 + 答一起删）',

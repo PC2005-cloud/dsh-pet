@@ -24,6 +24,25 @@ const h = ((tag: unknown, props: Record<string, unknown>) => ({ tag, props })) a
 const t = ((key: string) => (zh as Record<string, string>)[key] ?? key) as unknown as ChatPanelRuntime['t'];
 
 const message: ChatMessageView = { role: 'assistant', text: '在的', ts: 1 };
+const dshImage = {
+  attachmentId: 'sha256:' + 'a'.repeat(64),
+  mediaType: 'image/png',
+  bytes: 24,
+  width: 8,
+  height: 8,
+} as const;
+const localImage = {
+  attachmentId: 'local:sha256:' + 'b'.repeat(64),
+  mediaType: 'image/png',
+  bytes: 24,
+  width: 8,
+  height: 8,
+} as const;
+
+function bubbleChildren(node: Node): unknown[] {
+  const bubble = (node.props.children as unknown[])[1] as Node;
+  return bubble.props.children as unknown[];
+}
 
 describe('avatarNode', () => {
   test('宠物侧按素材根与版本号拼地址', () => {
@@ -74,5 +93,52 @@ describe('messageNode', () => {
     }) as unknown as Node;
     const avatar = (node.props.children as unknown[])[0] as Node;
     assert.equal(avatar.tag, 'svg');
+  });
+
+  test('独立模式遇到 DSH 图片：显示文字占位，不渲染 img 或按钮', () => {
+    const node = messageNode(h, t, {
+      message: { ...message, role: 'user', image: dshImage },
+      isMe: true,
+      assetRoot: 'baimao',
+      avatarVersion: 3,
+      onOpenImage: () => {},
+      standalone: true,
+    }) as unknown as Node;
+    const imageNode = bubbleChildren(node)[1] as Node;
+    assert.equal(imageNode.tag, 'div');
+    assert.equal(imageNode.props.className, 'pet-chat-img-missing');
+    assert.equal(imageNode.props.role, 'note');
+    assert.equal(imageNode.props.children, 'DSH 图片，无法显示');
+  });
+
+  test('DSH 模式仍渲染 DSH 图片按钮与 img', () => {
+    const node = messageNode(h, t, {
+      message: { ...message, role: 'user', image: dshImage },
+      isMe: true,
+      assetRoot: 'baimao',
+      avatarVersion: 3,
+      onOpenImage: () => {},
+    }) as unknown as Node;
+    const imageNode = bubbleChildren(node)[1] as Node;
+    assert.equal(imageNode.tag, 'button');
+    const img = imageNode.props.children as Node;
+    assert.equal(img.tag, 'img');
+    assert.equal(img.props.src, ROUTE_PATH + '/attachment?id=' + encodeURIComponent(dshImage.attachmentId));
+  });
+
+  test('独立模式仍正常渲染本地图片', () => {
+    const node = messageNode(h, t, {
+      message: { ...message, role: 'user', image: localImage },
+      isMe: true,
+      assetRoot: 'baimao',
+      avatarVersion: 3,
+      onOpenImage: () => {},
+      standalone: true,
+    }) as unknown as Node;
+    const imageNode = bubbleChildren(node)[1] as Node;
+    assert.equal(imageNode.tag, 'button');
+    const img = imageNode.props.children as Node;
+    assert.equal(img.tag, 'img');
+    assert.equal(img.props.src, ROUTE_PATH + '/attachment?id=' + encodeURIComponent(localImage.attachmentId));
   });
 });

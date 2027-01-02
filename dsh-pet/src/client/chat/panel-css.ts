@@ -337,6 +337,54 @@ export const PANEL_CSS = `
   object-fit: contain;
 }
 
+.pet-chat-img-missing {
+  display: inline-block;
+  margin-top: ${px(SIZE.gapTight)};
+  padding: ${px(SIZE.gapTight)} ${px(SIZE.gap)};
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-caption);
+  font: var(--dsw-font-xxs-12);
+  line-height: 1.5;
+}
+
+.pet-chat-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: ${px(SIZE.pad * 2)};
+  background: var(--dsw-alias-bg-mask);
+}
+
+.pet-chat-lightbox-img {
+  display: block;
+  max-width: calc(100vw - ${px(SIZE.pad * 4)});
+  max-height: calc(100vh - ${px(SIZE.pad * 4)});
+  border-radius: var(--dsw-radius-md);
+  object-fit: contain;
+}
+
+.pet-chat-lightbox-close {
+  position: absolute;
+  top: ${px(SIZE.pad * 2)};
+  right: ${px(SIZE.pad * 2)};
+  padding: ${px(SIZE.toolPadY)} ${px(SIZE.toolPadX)};
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+  cursor: pointer;
+}
+
+.pet-chat-lightbox-close:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
 .pet-chat-time {
   display: inline-flex;
   align-items: center;

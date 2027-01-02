@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import type { PetImageSink } from '../image-attachment.ts';
+import { saveLocalImages } from '../local-image-store.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import { handleAttachmentRoutes } from './attachment.ts';
 
@@ -27,10 +28,16 @@ const HEADERS: Record<string, Buffer> = {
   webp: Buffer.concat([Buffer.from('RIFF', 'latin1'), Buffer.alloc(4), Buffer.from('WEBP', 'latin1'), Buffer.alloc(4)]),
 };
 
+/** 本地存储需要完整到宽高字段的 PNG 头。 */
+const LOCAL_PNG = Buffer.concat([HEADERS.png!, Buffer.alloc(8)]);
+LOCAL_PNG.writeUInt32BE(8, 16);
+LOCAL_PNG.writeUInt32BE(8, 20);
+
 /** 造最简依赖：只有 optionalService 是真的。 */
-function makeDeps(sink?: PetImageSink): PetRouteDeps {
+function makeDeps(sink?: PetImageSink, userRoot?: string): PetRouteDeps {
   return {
     optionalService: (name: string) => (name === 'attachments' ? sink : undefined),
+    ...(userRoot === undefined ? {} : { userRoot }),
   } as unknown as PetRouteDeps;
 }
 
@@ -68,7 +75,17 @@ describe('handleAttachmentRoutes —— 取图端点', () => {
   test('id 缺失或形状不对 → 400，且不去碰附件服务', async () => {
     let touched = false;
     const sink = { saveImages: async () => [], imageHostPath: () => ((touched = true), undefined) } as PetImageSink;
-    for (const bad of [undefined, '', 'abc', 'sha256:', 'sha256:' + 'A'.repeat(64), 'sha256:' + 'a'.repeat(63)]) {
+    for (const bad of [
+      undefined,
+      '',
+      'abc',
+      'sha256:',
+      'sha256:' + 'A'.repeat(64),
+      'sha256:' + 'a'.repeat(63),
+      'local:sha256:',
+      'local:sha256:' + 'A'.repeat(64),
+      'local:sha256:' + 'a'.repeat(63),
+    ]) {
       const res = await handleAttachmentRoutes(makeDeps(sink), request(bad));
       assert.equal((res as { status: number }).status, 400, String(bad));
     }
@@ -78,6 +95,35 @@ describe('handleAttachmentRoutes —— 取图端点', () => {
   test('独立模式：没有附件服务 → 404（与 POST /chat 的图片能力同一降级口径）', async () => {
     const res = await handleAttachmentRoutes(makeDeps(), request(ID));
     assert.equal((res as { status: number }).status, 404);
+  });
+
+  test('本地 ID：读取本地图片目录，不触碰附件服务', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-pet-attachment-local-'));
+    try {
+      const [ref] = await saveLocalImages(root, [{ data: LOCAL_PNG, mediaType: 'image/png' }]);
+      assert.ok(ref);
+      let touched = false;
+      const sink = {
+        saveImages: async () => [],
+        imageHostPath: () => ((touched = true), undefined),
+      } as PetImageSink;
+      const res = await handleAttachmentRoutes(makeDeps(sink, root), request(ref.attachmentId));
+      assert.equal(res?.kind, 'file');
+      assert.equal((res as { contentType: string }).contentType, 'image/png');
+      assert.equal(touched, false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('本地 ID 对象不存在 → 404', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-pet-attachment-local-'));
+    try {
+      const res = await handleAttachmentRoutes(makeDeps(undefined, root), request('local:sha256:' + 'a'.repeat(64)));
+      assert.equal((res as { status: number }).status, 404);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('后端不是文件式 / 引用被拒（抛错）→ 404，不把内部文案漏给客户端', async () => {

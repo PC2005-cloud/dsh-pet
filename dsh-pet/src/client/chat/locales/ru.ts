@@ -48,6 +48,7 @@ export const ru: Record<Key, string> = {
   speakAction: 'Воспроизвести действие: {name}',
   imageOpen: 'Нажмите, чтобы увеличить',
   imageAlt: 'Изображение из разговора',
+  imageDshUnavailable: 'Изображение DSH недоступно',
   lightboxDialog: 'Предпросмотр изображения',
   selectRound: 'Выбрать этот раунд',
   selectRoundTitle: 'Выбрать этот раунд (вопрос и ответ удаляются вместе)',

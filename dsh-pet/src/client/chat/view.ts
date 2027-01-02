@@ -1,7 +1,8 @@
 /**
- * 对话面板的根元素：宠物标签条 + 工具栏 + 列表 + 错误行 + 输入区。
+ * 对话面板的根元素：宠物标签条 + 工具栏 + 列表 + 图片预览 + 错误行 + 输入区。
  *
  * 只做装配，节点细节在 ./view-node；不取数、不持状态。
+ * 图片预览优先用宿主的 ImageLightbox，独立模式没有平台原语时退化为本地灯箱。
  * @module dsh-pet/src/client/chat/view
  */
 import { HISTORY_ROUNDS, memoryBoundaryIndex, MEMORY_LINE_ATTR } from './api.ts';
@@ -90,19 +91,55 @@ function listNode(rt: ChatPanelRuntime, state: ChatPanelState): unknown {
 }
 
 /**
- * 图片放大：直接用平台的 `ImageLightbox`——与 DSH 会话里点开图片是同一个组件，
- * 全屏遮罩、Esc / 点遮罩关闭、关闭后焦点回到原处都由它负责。
+ * 图片放大：宿主提供 `ImageLightbox` 时直接用平台组件；独立模式缺失平台原语时退化为本地灯箱。
  *
- * @returns 没有预览或拿不到 primitives 时是 null。
+ * @returns 没有预览时是 null。
  */
 function previewNode(rt: ChatPanelRuntime, state: ChatPanelState): unknown {
-  if (state.previewUrl === undefined || rt.ui === undefined) return null;
+  if (state.previewUrl === undefined) return null;
+  if (rt.ui === undefined) return fallbackLightboxNode(rt, state, state.previewUrl);
   const { ImageLightbox } = rt.ui;
   return rt.h(ImageLightbox, {
     src: state.previewUrl,
     alt: rt.t('imageAlt'),
     labels: { dialog: rt.t('lightboxDialog'), close: rt.t('close') },
     onClose: () => state.closeImage(),
+  });
+}
+
+/** 独立模式没有平台灯箱时的本地预览层；遮罩、图片与关闭按钮各自处理点击，避免误关。 */
+function fallbackLightboxNode(rt: ChatPanelRuntime, state: ChatPanelState, src: string): unknown {
+  const { h, t } = rt;
+  return h('div', {
+    className: 'pet-chat-lightbox',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': t('lightboxDialog'),
+    onClick: () => state.closeImage(),
+    onKeyDown: (event: { key: string; stopPropagation: () => void }) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      state.closeImage();
+    },
+    children: [
+      h('img', {
+        className: 'pet-chat-lightbox-img',
+        src,
+        alt: t('imageAlt'),
+        onClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
+      }),
+      h('button', {
+        type: 'button',
+        className: 'pet-chat-lightbox-close',
+        'aria-label': t('close'),
+        autoFocus: true,
+        onClick: (event: { stopPropagation: () => void }) => {
+          event.stopPropagation();
+          state.closeImage();
+        },
+        children: t('close'),
+      }),
+    ],
   });
 }
 
@@ -119,7 +156,12 @@ export function buildPanel(rt: ChatPanelRuntime, state: ChatPanelState): unknown
     className: 'pet-chat',
     // Esc 收起卷帘：焦点在按钮上还是在输入框里都收得到（事件冒泡到根节点）
     onKeyDown: (event: { key: string }) => {
-      if (state.personaOpen && event.key === 'Escape') state.closePersona();
+      if (event.key !== 'Escape') return;
+      if (rt.ui === undefined && state.previewUrl !== undefined) {
+        state.closeImage();
+        return;
+      }
+      if (state.personaOpen) state.closePersona();
     },
     children: [
       tabsNode(h, state),

@@ -30,6 +30,7 @@ const runtime: ChatPanelRuntime = {
   useEffect,
   useRef,
   t: createTranslator(zh),
+  standalone: true,
 };
 
 const host = document.getElementById(HOST_ID);

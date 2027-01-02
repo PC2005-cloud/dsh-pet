@@ -8,6 +8,7 @@
 import { type StandaloneLogger } from '../context.ts';
 import { createAiConfig, type StandaloneAiSettings, type StandaloneAiPublicSettings } from '../ai-config.ts';
 import { BUILTIN_SERVICES, CUSTOM_SERVICE, builtinService, sameEndpoint, serviceKeyName } from '../services.ts';
+import { currentPetDataDir } from '../../host/pet-data-location.ts';
 import type {
   AiRuntime,
   AiStore,
@@ -99,6 +100,7 @@ export function createStandaloneAi(
     store,
     logger,
     fetcher: dependencies.fetch ?? globalThis.fetch.bind(globalThis),
+    imageRoot: dependencies.imageRoot ?? currentPetDataDir(home),
     disposed: false,
     paused: false,
     saving: false,

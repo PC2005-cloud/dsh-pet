@@ -33,4 +33,6 @@ export interface ChatPanelRuntime {
   readonly t: ChatTranslate;
   /** 平台 UI 原语；缺失时确认弹窗退化为内联确认条。 */
   readonly ui?: PetChatUi;
+  /** true = 独立模式；DSH 附件图片在这里只显示占位提示。 */
+  readonly standalone?: boolean;
 }

@@ -5,6 +5,7 @@
  * @module dsh-pet/src/client/chat/view-message
  */
 import { attachmentUrl, avatarUrl, memeUrl, type ChatMessageView } from './api.ts';
+import { isDshImageId } from '../../shared/image-ids.ts';
 import type { ChatPanelRuntime } from './runtime.ts';
 import { formatStamp } from './stamp.ts';
 import { tipAttrs } from './tooltip.ts';
@@ -160,19 +161,23 @@ export interface MessageNodeInput {
   readonly avatarVersion: number;
   /** 点开大图；由轮节点传入，本模块不碰面板状态。 */
   readonly onOpenImage: (url: string) => void;
+  /** true = 独立模式；DSH 图片不发起加载，直接显示文字占位。 */
+  readonly standalone?: boolean;
 }
 
 /**
  * 一条消息：头像 + 气泡；图片排在文字之后，点一下放大。
  */
 export function messageNode(h: ChatPanelRuntime['h'], t: ChatPanelRuntime['t'], input: MessageNodeInput): unknown {
-  const { message, isMe, assetRoot, avatarVersion, onOpenImage } = input;
+  const { message, isMe, assetRoot, avatarVersion, onOpenImage, standalone } = input;
   const image =
     message.image !== undefined
       ? attachmentUrl(message.image)
       : message.meme !== undefined
         ? memeUrl(message.meme, assetRoot)
         : undefined;
+  const missingDshImage =
+    standalone === true && message.image !== undefined && isDshImageId(message.image.attachmentId);
   return h('div', {
     className: 'pet-chat-msg ' + (isMe ? 'is-me' : 'is-pet'),
     children: [
@@ -181,16 +186,18 @@ export function messageNode(h: ChatPanelRuntime['h'], t: ChatPanelRuntime['t'], 
         className: 'pet-chat-bubble',
         children: [
           h('div', { className: 'pet-chat-text', children: message.text }),
-          image === undefined
-            ? null
-            : h('button', {
-                type: 'button',
-                className: 'pet-chat-img-btn',
-                'aria-label': t('imageOpen'),
-                ...tipAttrs(t('imageOpen')),
-                onClick: () => onOpenImage(image),
-                children: h('img', { className: 'pet-chat-img', src: image, alt: t('imageAlt'), loading: 'lazy' }),
-              }),
+          missingDshImage
+            ? h('div', { className: 'pet-chat-img-missing', role: 'note', children: t('imageDshUnavailable') })
+            : image === undefined
+              ? null
+              : h('button', {
+                  type: 'button',
+                  className: 'pet-chat-img-btn',
+                  'aria-label': t('imageOpen'),
+                  ...tipAttrs(t('imageOpen')),
+                  onClick: () => onOpenImage(image),
+                  children: h('img', { className: 'pet-chat-img', src: image, alt: t('imageAlt'), loading: 'lazy' }),
+                }),
         ],
       }),
     ],
@@ -245,6 +252,7 @@ export function roundNode(
                 assetRoot: state.assetRoot,
                 avatarVersion: state.avatarVersion,
                 onOpenImage: state.showImage,
+                standalone: rt.standalone,
               }),
           round.assistant === undefined
             ? null
@@ -254,6 +262,7 @@ export function roundNode(
                 assetRoot: state.assetRoot,
                 avatarVersion: state.avatarVersion,
                 onOpenImage: state.showImage,
+                standalone: rt.standalone,
               }),
           // 时间跟着这一轮的最后一条消息走：有回答就贴在回答下方，否则贴在我的问题下方
           round.ts > 0

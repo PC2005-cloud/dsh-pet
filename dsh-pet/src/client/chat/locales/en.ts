@@ -48,6 +48,7 @@ export const en: Record<Key, string> = {
   speakAction: 'Play action: {name}',
   imageOpen: 'Click to view full size',
   imageAlt: 'Conversation image',
+  imageDshUnavailable: 'DSH image unavailable',
   lightboxDialog: 'Image preview',
   selectRound: 'Select this round',
   selectRoundTitle: 'Select this round (question and answer are deleted together)',

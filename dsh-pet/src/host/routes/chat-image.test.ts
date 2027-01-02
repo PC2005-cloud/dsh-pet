@@ -9,20 +9,31 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { PetImageRef, PetImageSink } from '../image-attachment.ts';
+import { readLocalImage } from '../local-image-store.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import { handleChatRoutes } from './chat.ts';
 
-/** 最小 PNG 头：8 字节，足够走完准入 */
-const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** 最小 PNG 头：24 字节，包含宽高，足够走完准入与本地尺寸解析。 */
+const PNG_BYTES = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+  0x08, 0x00, 0x00, 0x00, 0x08,
+]);
 const PNG_BASE64 = PNG_BYTES.toString('base64');
 
 /** 一次 chatWithPet 调用（用来断言路由把什么透传下去了） */
 type ChatCall = { petId: string; text: string; image?: PetImageRef };
 
 /** 造最小路由依赖；只有 chat 分支用到的成员是真的，其余按接口形状占位。 */
-function makeDeps(sink?: PetImageSink, standalone = false): { deps: PetRouteDeps; calls: ChatCall[] } {
+function makeDeps(
+  sink?: PetImageSink,
+  standalone = false,
+  userRoot?: string,
+): { deps: PetRouteDeps; calls: ChatCall[] } {
   const calls: ChatCall[] = [];
   const deps = {
     configPaths: {},
@@ -33,6 +44,7 @@ function makeDeps(sink?: PetImageSink, standalone = false): { deps: PetRouteDeps
     requirePet: () => ({ ok: true, petId: 'main', entry: 'main', conf: {} }),
     optionalService: (name: string) =>
       name === 'attachments' ? sink : name === 'standaloneAi' && standalone ? {} : undefined,
+    ...(userRoot === undefined ? {} : { userRoot }),
     chatWithPet: async (petId: string, text: string, image?: PetImageRef) => {
       calls.push({ petId, text, image });
       return { ok: true as const, text: '嗯' };
@@ -115,7 +127,7 @@ describe('POST /chat 的 attachment', () => {
     assert.equal(calls.length, 0);
   });
 
-  test('没有附件服务（独立模式）→ bad-request，文案指出不支持图片', async () => {
+  test('没有附件服务且没有独立 AI 服务 → bad-request，文案指出不支持图片', async () => {
     const { deps, calls } = makeDeps(undefined);
     const body = jsonBody(
       await handleChatRoutes(
@@ -128,16 +140,43 @@ describe('POST /chat 的 attachment', () => {
     assert.equal(calls.length, 0);
   });
 
-  test('独立模式即使有 AI 服务，主聊天图片仍拒绝（内存图片只开给碎碎念）', async () => {
-    const { deps, calls } = makeDeps(undefined, true);
+  test('独立模式：主聊天图片保存到本地图片目录并生成本地引用', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-pet-chat-local-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const { deps, calls } = makeDeps(undefined, true, root);
     const body = jsonBody(
       await handleChatRoutes(
         deps,
         postChat({ text: '看图', attachment: { mediaType: 'image/png', data: PNG_BASE64 } }),
       ),
     );
-    assert.equal(body.reason, 'bad-request');
-    assert.match(String(body.message), /不支持图片/);
+    assert.equal(body.ok, true);
+    assert.equal(calls.length, 1);
+    const image = calls[0]?.image;
+    assert.ok(image);
+    assert.match(image.attachmentId, /^local:sha256:[a-f0-9]{64}$/);
+    assert.equal(image.mediaType, 'image/png');
+    assert.equal(image.bytes, PNG_BYTES.length);
+    assert.equal(image.width, 8);
+    assert.equal(image.height, 8);
+    const read = readLocalImage(root, image.attachmentId);
+    assert.ok(read);
+    assert.deepEqual(read.data, PNG_BYTES);
+  });
+
+  test('独立模式：本地落盘失败 → generate-error，且不调用 chatWithPet', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-pet-chat-local-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    writeFileSync(join(root, 'images'), 'not a directory');
+    const { deps, calls } = makeDeps(undefined, true, root);
+    const body = jsonBody(
+      await handleChatRoutes(
+        deps,
+        postChat({ text: '看图', attachment: { mediaType: 'image/png', data: PNG_BASE64 } }),
+      ),
+    );
+    assert.equal(body.ok, false);
+    assert.equal(body.reason, 'generate-error');
     assert.equal(calls.length, 0);
   });
 

@@ -48,6 +48,7 @@ export const ja: Record<Key, string> = {
   speakAction: 'アクションを再生：{name}',
   imageOpen: 'クリックして拡大表示',
   imageAlt: '会話画像',
+  imageDshUnavailable: 'DSH の画像は表示できません',
   lightboxDialog: '画像プレビュー',
   selectRound: 'このラウンドを選択',
   selectRoundTitle: 'このラウンドを選択（質問と回答をまとめて削除）',

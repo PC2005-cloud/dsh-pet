@@ -124,7 +124,7 @@ async function postChat(deps: PetRouteDeps, petId: string, body: string | undefi
   if (!text) return failResult('bad-request', '消息为空');
   if (text.length > CHAT_MESSAGE_LIMIT) return failResult('bad-request', `消息过长（限 ${CHAT_MESSAGE_LIMIT} 字）`);
   // 图片缺省时直接返回空结论，下面的调用与加入图片前逐字一致（回归测试钉的就是这条）
-  const admitted = await admitImage(deps, parsed.attachment);
+  const admitted = await admitImage(deps, parsed.attachment, { allowLocal: true });
   if (!admitted.ok) return failResult(admitted.reason, admitted.message);
   return okResult(await deps.chatWithPet(petId, text, admitted.ref));
 }

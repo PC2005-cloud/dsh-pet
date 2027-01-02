@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createStandaloneAi } from './ai-provider.ts';
 import { isolatedFetch } from './ai-transport.ts';
 import { DEFAULT_AI_SETTINGS } from './ai-config.ts';
+import { saveLocalImages } from '../host/local-image-store.ts';
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
 /** 自定义服务商的基线 profile：各用例只改其中一项。 */
@@ -31,6 +32,11 @@ const options = {
   messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } }],
 };
 const inlineImage = { mediaType: 'image/png' as const, data: 'iVBORw0KGgo=' };
+/** 可保存到本地图片目录的最小 PNG（24 字节，宽高 8×8）。 */
+const localPng = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+  0x08, 0x00, 0x00, 0x00, 0x08,
+]);
 const collect = async (stream: AsyncIterable<{ text: string }>) => {
   const result: string[] = [];
   for await (const part of stream) result.push(part.text);
@@ -111,9 +117,13 @@ async function fixture(
   run: (ai: ReturnType<typeof createStandaloneAi>, home: string) => Promise<void>,
   fetcher: typeof fetch,
   protocol: 'openai-compatible' | 'anthropic' = 'openai-compatible',
+  imageRoot?: string,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'pet-ai-'));
-  const ai = createStandaloneAi(home, silent, { fetch: fetcher });
+  const ai = createStandaloneAi(home, silent, {
+    fetch: fetcher,
+    ...(imageRoot === undefined ? {} : { imageRoot }),
+  });
   try {
     await ai.saveSettings(profilePatch({ protocol }));
     await run(ai, home);
@@ -192,6 +202,16 @@ const openAiResponse = (content: string) =>
   new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\ndata: [DONE]\n\n`, {
     headers: { 'content-type': 'text/event-stream' },
   });
+
+const anthropicResponse = (content: string) => {
+  const events = [
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: content } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
+  ];
+  return new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), {
+    headers: { 'content-type': 'text/event-stream' },
+  });
+};
 
 test('auth failures are fixed/redacted and pause until explicit save, without SDK retries', async () => {
   let calls = 0;
@@ -329,6 +349,138 @@ test('inline image is attached to the last user message for Anthropic', async ()
     },
     'anthropic',
   );
+});
+
+test('本地图片块在当前轮转换为 OpenAI 图片输入', async () => {
+  const imageRoot = mkdtempSync(join(tmpdir(), 'pet-ai-images-'));
+  try {
+    const [ref] = await saveLocalImages(imageRoot, [{ data: localPng, mediaType: 'image/png' }]);
+    assert.ok(ref);
+    const messages = [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'hello' },
+          { type: 'image', attachment: ref },
+        ],
+        source: { kind: 'user' },
+      },
+    ];
+    await fixture(
+      async (ai) => {
+        assert.equal(await collect(ai.stream({ ...options, messages })), 'ok');
+      },
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual(body.messages.at(-1), {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'hello' },
+            {
+              type: 'image_url',
+              image_url: { url: `data:image/png;base64,${localPng.toString('base64')}` },
+            },
+          ],
+        });
+        return openAiResponse('ok');
+      },
+      'openai-compatible',
+      imageRoot,
+    );
+  } finally {
+    rmSync(imageRoot, { recursive: true, force: true });
+  }
+});
+
+test('本地图片块在当前轮转换为 Anthropic 图片输入', async () => {
+  const imageRoot = mkdtempSync(join(tmpdir(), 'pet-ai-images-'));
+  try {
+    const [ref] = await saveLocalImages(imageRoot, [{ data: localPng, mediaType: 'image/png' }]);
+    assert.ok(ref);
+    const messages = [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'hello' },
+          { type: 'image', attachment: ref },
+        ],
+        source: { kind: 'user' },
+      },
+    ];
+    await fixture(
+      async (ai) => {
+        assert.equal(await collect(ai.stream({ ...options, messages })), 'ok');
+      },
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual(body.messages.at(-1), {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'hello' },
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: 'image/png', data: localPng.toString('base64') },
+            },
+          ],
+        });
+        return anthropicResponse('ok');
+      },
+      'anthropic',
+      imageRoot,
+    );
+  } finally {
+    rmSync(imageRoot, { recursive: true, force: true });
+  }
+});
+
+test('独立模式忽略 DSH 图片块，历史里的本地图片也不重发', async () => {
+  const imageRoot = mkdtempSync(join(tmpdir(), 'pet-ai-images-'));
+  try {
+    const [ref] = await saveLocalImages(imageRoot, [{ data: localPng, mediaType: 'image/png' }]);
+    assert.ok(ref);
+    const dshRef = {
+      attachmentId: 'sha256:' + 'a'.repeat(64),
+      mediaType: 'image/png' as const,
+      bytes: 24,
+      width: 8,
+      height: 8,
+    };
+    const messages = [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'old' },
+          { type: 'image', attachment: ref },
+        ],
+        source: { kind: 'user' },
+      },
+      { role: 'assistant', content: 'reply' },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'hello' },
+          { type: 'image', attachment: dshRef },
+        ],
+        source: { kind: 'user' },
+      },
+    ];
+    await fixture(
+      async (ai) => {
+        assert.equal(await collect(ai.stream({ ...options, messages })), 'ok');
+      },
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual(body.messages.at(-1), { role: 'user', content: 'hello' });
+        assert.equal(JSON.stringify(body).includes('image_url'), false);
+        assert.equal(JSON.stringify(body).includes(localPng.toString('base64')), false);
+        return openAiResponse('ok');
+      },
+      'openai-compatible',
+      imageRoot,
+    );
+  } finally {
+    rmSync(imageRoot, { recursive: true, force: true });
+  }
 });
 
 test('abort, save changes, and dispose cancel in-flight requests; concurrency stays bounded', async () => {

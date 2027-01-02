@@ -56,6 +56,8 @@ export interface AiRuntime {
   readonly store: AiStore;
   readonly logger: StandaloneLogger;
   readonly fetcher: AiFetch;
+  /** 本地图片根目录：独立聊天当前轮图片从这里读取。 */
+  readonly imageRoot: string;
   ready(): boolean;
   /** 已释放：此后一切请求与保存都拒绝。 */
   disposed: boolean;
@@ -108,4 +110,6 @@ export interface StandaloneAiService {
 export interface StandaloneAiDependencies {
   /** 替换 fetch 以隔离网络。 */
   fetch?: AiFetch;
+  /** 替换本地图片根目录；测试注入临时目录，生产跟随当前用户数据根。 */
+  imageRoot?: string;
 }
