@@ -71,7 +71,8 @@ a{color:var(--dsw-static-blue-500)}
 .panel{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
 .scroll{flex:1;min-height:0;overflow-y:auto;padding:22px 30px 4px}
 .scroll>*{width:100%;max-width:var(--dsh-content-width);margin-left:auto;margin-right:auto}
-#pet-config{max-width:720px;margin-left:auto;margin-right:auto}
+#pet-config,#settings{max-width:720px;margin-left:auto;margin-right:auto}
+#settings{margin-top:14px}
 #pet-cards{display:flex;flex-direction:column;gap:12px;min-width:0}
 /* 对话面板自己管内边距与滚动，这里只负责给它一个确定高度的容器；宽度与配置页对齐。 */
 .pet-chat-host{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;width:100%;max-width:var(--dsh-content-width);margin-left:auto;margin-right:auto}
@@ -181,4 +182,5 @@ ${PANEL_CSS}
 ${SETTINGS_CSS}
 .dsh-pet-sel__trigger[aria-expanded=true] .dsh-pet-sel__chevron{transform:rotate(180deg)}
 .dsh-pet-cfg__menuPanel{font-size:13px;line-height:20px}
+.dsh-pet-cfg__msg:empty{display:none}
 `;

@@ -326,6 +326,11 @@ test('settings shell is accessible, self contained, and never saves browser secr
   assert.match(settingsPage, /data-tab="config"/);
   assert.match(settingsPage, /data-tab="chat"/);
   assert.match(settingsPage, /id="panel-config"/);
+  assert.match(settingsPage, /<form id="settings" class="dsh-pet-cfg"/);
+  assert.match(settingsPage, /<div class="dsh-pet-cfg__card">[\s\S]*?模型连接/);
+  assert.match(settingsPage, /class="dsh-pet-cfg__inp" id="baseUrl"/);
+  assert.match(settingsPage, /id="model-combo" class="dsh-pet-cfg__row"/);
+  assert.doesNotMatch(settingsPage, /<div class="card">/);
   assert.match(settingsScript, /history\.replaceState/);
   assert.match(settingsScript, /X-DSH-Pet-Token/);
   assert.doesNotMatch(settingsScript, /localStorage|sessionStorage|document\.cookie|innerHTML/);
@@ -419,11 +424,13 @@ test('拉取模型：用表单草稿请求端点，选中后写回输入框并�
   assert.match(page.element('model-result').textContent, /已拉取 2 个模型/);
   assert.equal(page.element('model').value, 'x', '拉取本身不得改动已填的模型');
 
-  const menus = page.body.children.filter((kid) => kid.className === 'selectMenu');
+  const menus = page.body.children.filter((kid) => kid.className === 'dsh-pet-sel__panel');
   const menu = menus[menus.length - 1];
   assert.ok(menu, '拉到模型后必须直接弹出候选菜单');
   assert.equal(menu.children[0].className, 'selectSearchRow', '模型菜单必须先给一个搜索框');
-  menu.children[1].listeners.click();
+  const list = menu.children[1];
+  assert.equal(list.className, 'dsh-pet-sel__list');
+  list.children[0].listeners.click();
   assert.equal(page.element('model').value, 'm-one');
   assert.equal(page.element('dirty').hidden, false);
 });
@@ -435,10 +442,11 @@ test('模型搜索：输入即过滤，大小写无关，清空恢复全部', as
   page.element('model-toggle').listeners.click();
   await settle();
 
-  const menu = page.body.children.filter((kid) => kid.className === 'selectMenu').pop() as FakeNode;
+  const menu = page.body.children.filter((kid) => kid.className === 'dsh-pet-sel__panel').pop() as FakeNode;
   const search = menu.children[0].children[0];
-  const first = menu.children[1];
-  const second = menu.children[2];
+  const list = menu.children[1];
+  const first = list.children[0];
+  const second = list.children[1];
 
   search.value = 'ONE';
   search.listeners.input();

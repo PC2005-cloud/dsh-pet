@@ -23,6 +23,7 @@ function mountProtocolSelect() {
     ],
     'openai-compatible',
     () => forgetModelOptions(),
+    { plugin: true },
   );
   protocolSelect.root.firstElementChild.setAttribute('aria-labelledby', 'protocol-label');
   host.append(protocolSelect.root);
@@ -34,7 +35,7 @@ function mountServiceSelect() {
   // 选项由 populateAi 读到的服务商目录重填；这里先给一项，避免首帧空白。
   serviceSelect = createSelect([{ value: 'custom', label: '自定义' }], 'custom', (picked) => {
     onServicePicked(picked);
-  });
+  }, { plugin: true });
   serviceSelect.root.firstElementChild.setAttribute('aria-labelledby', 'service-label');
   host.append(serviceSelect.root);
 }

@@ -127,12 +127,7 @@ function onServicePicked(id) {
   forgetModelOptions();
   paintServiceState();
   const result = byId('balance-result');
-  if (result) {
-    result.className = 'status';
-    result.textContent = '';
-    result.dataset.ok = '';
-    result.dataset.error = '';
-  }
+  if (result) setStatus(result, '');
   markDirty(true);
 }
 
@@ -161,10 +156,7 @@ function wireBalanceQuery() {
   const result = byId('balance-result');
   button.addEventListener('click', async () => {
     button.disabled = true;
-    result.className = 'status';
-    result.dataset.ok = '';
-    result.dataset.error = '';
-    result.textContent = '正在查询余额…';
+    setStatus(result, '正在查询余额…');
     try {
       const response = await fetch(AI_BALANCE_URL, {
         method: 'POST',
@@ -175,12 +167,9 @@ function wireBalanceQuery() {
       if (!response.ok) throw new Error('查询被拒绝（HTTP ' + response.status + '）');
       const data = await response.json();
       const ok = data && data.ok === true;
-      if (ok) result.dataset.ok = 'true';
-      else result.dataset.error = 'true';
-      result.textContent = (ok ? '✓ ' : '✗ ') + describeBalance(data);
+      setStatus(result, (ok ? '✓ ' : '✗ ') + describeBalance(data), ok ? 'ok' : 'error');
     } catch (error) {
-      result.dataset.error = 'true';
-      result.textContent = '✗ ' + (error && error.message ? error.message : String(error));
+      setStatus(result, '✗ ' + (error && error.message ? error.message : String(error)), 'error');
     } finally {
       button.disabled = currentService === CUSTOM_SERVICE_ID;
     }
@@ -229,8 +218,7 @@ function wireDeepseekKeyDelete(status) {
 function wireTest(testBtn, testResult) {
   testBtn.addEventListener('click', async () => {
     testBtn.disabled = true;
-    testResult.className = 'status';
-    testResult.textContent = '正在测试连接，请稍候…';
+    setStatus(testResult, '正在测试连接，请稍候…');
     const input = {
       protocol: protocolSelect ? protocolSelect.getValue() : 'openai-compatible',
       baseUrl: byId('baseUrl').value.trim(),
@@ -247,19 +235,14 @@ function wireTest(testBtn, testResult) {
       });
       const data = await response.json();
       if (data.ok) {
-        testResult.className = 'status';
-        testResult.dataset.ok = 'true';
-        testResult.textContent = '✓ ' + data.message;
-        if (data.reply) testResult.textContent += '；回复：' + data.reply;
+        let text = '✓ ' + data.message;
+        if (data.reply) text += '；回复：' + data.reply;
+        setStatus(testResult, text, 'ok');
       } else {
-        testResult.className = 'status';
-        testResult.dataset.error = 'true';
-        testResult.textContent = '✗ ' + (data.message || data.error || '测试失败');
+        setStatus(testResult, '✗ ' + (data.message || data.error || '测试失败'), 'error');
       }
     } catch (error) {
-      testResult.className = 'status';
-      testResult.dataset.error = 'true';
-      testResult.textContent = '✗ 请求异常：' + (error && error.message ? error.message : String(error));
+      setStatus(testResult, '✗ 请求异常：' + (error && error.message ? error.message : String(error)), 'error');
     } finally {
       testBtn.disabled = false;
     }

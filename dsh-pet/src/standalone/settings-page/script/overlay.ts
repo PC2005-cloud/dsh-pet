@@ -61,6 +61,7 @@ function placeMenu(menu, trigger, widthOf) {
  * @param onPick - 选中回调。
  * @param widthOf - 菜单对齐宽度的参照元素；缺省与 trigger 同宽，用于触发按钮比菜单窄的组合框。
  * @param search - 搜索框占位文案；给出时菜单顶部固定一个过滤输入框。
+ * @param plugin - 是否使用插件模式的紧凑下拉外观。
  */
 function openSelectMenu(trigger, options, current, onPick, widthOf, search, plugin) {
   closeMenu();
@@ -68,20 +69,20 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search, plug
   const menu = make(plugin ? 'div' : 'ul', { class: plugin ? 'dsh-pet-sel__panel' : 'selectMenu' });
   menu.setAttribute('role', 'listbox');
   const list = plugin ? make('div', { class: 'dsh-pet-sel__list' }) : menu;
-  if (plugin) menu.append(list);
   const items = [];
   // 分组标题只是分隔行：不进 items，键盘索引与高亮完全不受影响
   let prevGroup = null;
   // 搜索框必须先插进菜单，再插候选项，保证它固定在最上面
   let searchInput = null;
   if (search) {
-    const row = make('li', { class: 'selectSearchRow' });
+    const row = make(plugin ? 'div' : 'li', { class: 'selectSearchRow' });
     row.setAttribute('role', 'presentation');
     searchInput = make('input', { type: 'search', class: 'selectSearch', placeholder: search });
     searchInput.setAttribute('aria-label', search);
     row.append(searchInput);
     menu.append(row);
   }
+  if (plugin) menu.append(list);
   for (const option of options) {
     if (option.group && option.group !== prevGroup) {
       const title = make(plugin ? 'div' : 'li', {
@@ -102,7 +103,7 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search, plug
     item.setAttribute('aria-selected', option.value === current ? 'true' : 'false');
     item.addEventListener('click', () => pick(option.value));
     list.append(item);
-    items.push({ node: item, value: option.value });
+    items.push({ node: item, value: option.value, text: option.label });
   }
   // 过滤后一个都不剩时的说明行；没有搜索框时永远隐藏
   const emptyRow = make(plugin ? 'div' : 'li', { class: 'selectEmpty', text: '没有匹配的模型' });
@@ -136,7 +137,7 @@ function openSelectMenu(trigger, options, current, onPick, widthOf, search, plug
     visible = [];
     for (const entry of items) {
       // 命中判定用渲染出来的文字：id 与显示名都在里面，搜哪个都行
-      const hit = query === '' || entry.node.textContent.toLowerCase().indexOf(query) >= 0;
+      const hit = query === '' || entry.text.toLowerCase().indexOf(query) >= 0;
       entry.node.hidden = !hit;
       if (hit) visible.push(entry);
     }

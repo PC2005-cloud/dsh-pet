@@ -103,6 +103,9 @@ function setStatus(node, text, kind) {
   node.textContent = text;
   node.dataset.error = kind === 'error' ? 'true' : 'false';
   node.dataset.ok = kind === 'ok' ? 'true' : 'false';
+  if (node.classList && typeof node.classList.toggle === 'function') {
+    node.classList.toggle('is-err', kind === 'error');
+  }
 }
 
 function markDirty(value) {
