@@ -32,6 +32,8 @@ dsh-pet 提供两个 Cordis 服务：页面内的 `petApi7340`（浏览器半侧
 | `memory.register(def)` | 注册一个对话与碎碎念实现 |
 | `memory.list()` | 列出全部记忆实现 |
 | `memory.resolve(id)` | 按 id 取已注册的实现实例（未注册回落内置） |
+| `openWorkTarget.register(def)` | 注册一个第三方工作目标协议处理器 |
+| `openWorkTarget.list()` | 列出已注册的第三方协议标识 |
 
 ---
 

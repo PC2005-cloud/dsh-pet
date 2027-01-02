@@ -313,6 +313,58 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/open-work-target:
+    post:
+      tags: [Action]
+      operationId: openWorkTarget
+      summary: 触发第三方工作目标打开动作
+      description: |
+        按 `protocol` 找到已注册的第三方工作目标处理器，并把 `id` 原样交给它。
+        DSH 原生的会话切换与窗口唤起继续走 `/focus-session` 与 `/reveal`，不经过本端点。
+
+        - `protocol` / `id` 都去掉首尾空白后必须为非空字符串；`protocol` 按注册表精确匹配。
+        - 不读取当前 `/state`，由调用方传入点击时的 `protocol + id`；不接收完整 URL。
+        - 处理器通过宿主 Cordis 服务 `petApi7340.openWorkTarget.register` 注册。
+        - 处理器未实现或不存在时是业务失败，统一 `200` + `FailureResponse`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, id]
+              properties:
+                protocol:
+                  type: string
+                  description: 已注册的第三方协议标识（例如 `codex`），小写 kebab-case，精确匹配。
+                id:
+                  type: string
+                  description: 目标 ID，原样交给匹配的协议处理器。
+      responses:
+        "200":
+          description: |
+            处理器执行成功时返回 `{ "ok": true }`。
+            参数非法 / 未注册协议 / 处理器抛错时返回 `FailureResponse`，`reason` 分别为
+            `bad-request` / `unsupported` / `generate-error`。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ok]
+                    properties:
+                      ok:
+                        const: true
+                  - $ref: "#/components/schemas/FailureResponse"
+        "400":
+          description: "请求体不是合法 JSON，或不是对象（`reason: invalid-json`）。"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/page-visible:
     post:
       tags: [Action]

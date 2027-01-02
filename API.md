@@ -79,6 +79,7 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `POST /dsh-pet-7340/wake?pet=` | **叫醒**（幂等） |
 | `POST /dsh-pet-7340/focus-session` | **跳会话**：让页面切到指定会话 |
 | `POST /dsh-pet-7340/reveal` | **把 DSH 窗口叫回前台**（**内部通道**） |
+| `POST /dsh-pet-7340/open-work-target` | **打开第三方工作目标**：按 `protocol` 交给已注册处理器（参数 `{ protocol, id }`） |
 
 ## 五、改配置与重载
 

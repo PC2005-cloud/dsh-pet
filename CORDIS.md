@@ -519,3 +519,51 @@ export function apply(ctx) {
   );
 }
 ```
+
+### openWorkTarget.register
+
+第三方插件注册一个工作目标协议处理器：`POST /open-work-target` 按 `protocol` 找到它，并把请求里的 `id` 交给 `open`。DSH 原生的会话切换与窗口唤起仍走 `/focus-session` 和 `/reveal`，不注册到这里。
+
+**参数**
+
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `protocol` | string | 协议标识，小写 kebab-case；必须全局唯一，重复注册抛错、不覆盖 |
+| `open` | function | 入参 `{ id }`；返回 `void` 或 Promise，失败通过抛错或 reject 表达 |
+
+**返回**：`() => void`，注销函数。配合 `ctx.effect` 使用，插件卸载时自动注销。
+
+**抛错**：定义不是对象、`protocol` 不是小写 kebab-case、`open` 不是函数、`protocol` 已被注册。
+
+**行为**
+
+- 每个 `protocol` 一份处理器，互不覆盖；注销只清「仍是自己那份」，迟到的注销不会顶掉后来者。
+- `open` 收到的是入口去掉首尾空白后的 `id`；协议解析、URL 拼接和具体失败都由处理器自己负责。
+- `open` 抛错或返回 rejected Promise 时，`POST /open-work-target` 返回 `generate-error`；未注册协议返回 `unsupported`。
+- 注册表不提供 unregister，注销走 `register` 的返回值。
+
+```js
+export const inject = ['petApi7340'];
+
+export function apply(ctx) {
+  ctx.effect(() =>
+    ctx.get('petApi7340').openWorkTarget.register({
+      protocol: 'my-target',
+      async open({ id }) {
+        await openMyTarget(id);
+      },
+    }),
+  );
+}
+```
+
+### openWorkTarget.list
+
+**参数**：无。
+
+**返回**：`{ protocols: string[] }`，按注册顺序排列；没有注册时为空数组。
+
+```js
+ctx.get('petApi7340').openWorkTarget.list();
+// { protocols: ['my-target'] }
+```

@@ -987,6 +987,108 @@ describe('/work-status —— 外部写入工作状态', () => {
   });
 });
 
+describe('/open-work-target —— 第三方工作目标协议', () => {
+  interface TargetApi {
+    register: (def: { protocol: string; open: (input: { id: string }) => void | Promise<void> }) => () => void;
+    list: () => { protocols: ReadonlyArray<string> };
+  }
+  const api = (): TargetApi => {
+    const value = provided.get('petApi7340') as { openWorkTarget?: TargetApi } | undefined;
+    assert.ok(value?.openWorkTarget, 'apply() 必须挂出 petApi7340.openWorkTarget');
+    return value.openWorkTarget;
+  };
+
+  test('挂出的是 register + list，没有 unregister', () => {
+    const target = api() as unknown as Record<string, unknown>;
+    assert.equal(typeof target.register, 'function');
+    assert.equal(typeof target.list, 'function');
+    assert.equal('unregister' in target, false);
+  });
+
+  test('通过服务注册后，POST 会等待处理器并回 ok；注销后从目录移除', async () => {
+    const seen: string[] = [];
+    const dispose = api().register({
+      protocol: 'route-test-open',
+      open: async ({ id }) => {
+        await Promise.resolve();
+        seen.push(id);
+      },
+    });
+    try {
+      assert.ok(api().list().protocols.includes('route-test-open'));
+      const response = await call(
+        '/dsh-pet-7340/open-work-target',
+        'POST',
+        JSON.stringify({ protocol: ' route-test-open ', id: ' thread-1 ' }),
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(JSON.parse(response.body), { ok: true });
+      assert.deepEqual(seen, ['thread-1'], '处理器收到去掉首尾空白的 id，响应在它完成之后返回');
+    } finally {
+      dispose();
+    }
+    assert.equal(api().list().protocols.includes('route-test-open'), false);
+  });
+
+  test('业务参数错误走 bad-request，未知协议 unsupported，处理器失败 generate-error', async () => {
+    const dispose = api().register({
+      protocol: 'route-test-open-fail',
+      open: async () => {
+        throw new Error('opener failed');
+      },
+    });
+    try {
+      for (const payload of [{}, { protocol: 'missing-id' }, { protocol: 42, id: 'x' }, { protocol: 'x', id: '  ' }]) {
+        const response = await call('/dsh-pet-7340/open-work-target', 'POST', JSON.stringify(payload));
+        assert.equal(response.status, 200);
+        const result = JSON.parse(response.body) as { ok: boolean; reason: string };
+        assert.equal(result.ok, false);
+        assert.equal(result.reason, 'bad-request');
+      }
+
+      const missing = await call(
+        '/dsh-pet-7340/open-work-target',
+        'POST',
+        JSON.stringify({ protocol: 'route-test-not-registered', id: 'target-1' }),
+      );
+      assert.equal(missing.status, 200);
+      assert.deepEqual(
+        {
+          ok: (JSON.parse(missing.body) as { ok: boolean }).ok,
+          reason: (JSON.parse(missing.body) as { reason: string }).reason,
+        },
+        { ok: false, reason: 'unsupported' },
+      );
+
+      const failed = await call(
+        '/dsh-pet-7340/open-work-target',
+        'POST',
+        JSON.stringify({ protocol: 'route-test-open-fail', id: 'target-1' }),
+      );
+      assert.equal(failed.status, 200);
+      assert.deepEqual(JSON.parse(failed.body), {
+        ok: false,
+        reason: 'generate-error',
+        message: 'opener failed',
+      });
+    } finally {
+      dispose();
+    }
+  });
+
+  test('坏 JSON → 400 invalid-json，非对象 → 400，GET → 405', async () => {
+    const malformed = await call('/dsh-pet-7340/open-work-target', 'POST', '{');
+    assert.equal(malformed.status, 400);
+    assert.equal((JSON.parse(malformed.body) as { reason: string }).reason, 'invalid-json');
+
+    const array = await call('/dsh-pet-7340/open-work-target', 'POST', '[]');
+    assert.equal(array.status, 400);
+    assert.equal((JSON.parse(array.body) as { reason: string }).reason, 'invalid-json');
+
+    assert.equal((await call('/dsh-pet-7340/open-work-target')).status, 405);
+  });
+});
+
 describe('对外 Cordis 服务 —— 第三方注册余额查询', () => {
   interface BalanceApi {
     register: (def: {

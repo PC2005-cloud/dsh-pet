@@ -18,6 +18,7 @@ import {
   registerChatMemoryProvider,
   resolveChatMemoryProvider,
 } from '../chat-memory-provider.ts';
+import { listOpenWorkTargets, registerOpenWorkTarget } from '../open-work-target.ts';
 import { migrateUserConfig, type ConfigPaths } from '../config.ts';
 import { createFileLogger, isFileLogger, setDefaultLogger, type FileLogger, type LoggerLike } from '../log-file.ts';
 import { MenuRegistry } from '../menu.ts';
@@ -237,6 +238,11 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
       register: registerChatMemoryProvider,
       list: listChatMemoryProviders,
       resolve: resolveChatMemoryProvider,
+    },
+    // 工作目标：第三方协议处理器由插件提供，/open-work-target 只按 protocol 转发。
+    openWorkTarget: {
+      register: registerOpenWorkTarget,
+      list: listOpenWorkTargets,
     },
   });
 
