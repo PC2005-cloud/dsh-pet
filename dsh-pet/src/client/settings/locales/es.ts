@@ -321,6 +321,8 @@ export const es: Record<Key, string> = {
     'Ubicaciones de los datos en este equipo; borrar los datos de usuario elimina la configuración y la memoria.',
   'storage.userData':
     'Datos de usuario del plugin: configuración personalizada main-config.jsonc, memoria del chat memory.json, recursos de animación personalizados main-animation/, mascotas de archivo pet/',
+  'storage.attachments':
+    'Adjuntos de imagen del plugin (guardados directamente con el servicio de adjuntos de DSH); DSH no tiene API para borrar adjuntos, no se recomienda borrarlos manualmente y la carpeta crece con el tiempo',
   'storage.electron':
     'Runtime de Electron que usa la mascota de escritorio (grande; se vuelve a descargar automáticamente la próxima vez que se active el modo escritorio)',
   'storage.desktopCache':

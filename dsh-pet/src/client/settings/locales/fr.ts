@@ -321,6 +321,8 @@ export const fr: Record<Key, string> = {
     'Emplacements des données locales ; supprimer les données utilisateur efface la configuration et la mémoire.',
   'storage.userData':
     'Données utilisateur du plugin : configuration personnalisée main-config.jsonc, mémoire de discussion memory.json, animations personnalisées main-animation/, compagnons fichiers pet/',
+  'storage.attachments':
+    "Pièces jointes d'image du plugin (enregistrées directement via le service de pièces jointes de DSH) ; DSH n'a pas d'API de suppression des pièces jointes, la suppression manuelle n'est pas recommandée et le dossier grossit avec le temps",
   'storage.electron':
     'Runtime Electron du compagnon de bureau (volumineux ; retéléchargé automatiquement au prochain démarrage du mode bureau)',
   'storage.desktopCache':

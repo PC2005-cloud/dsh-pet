@@ -11,6 +11,7 @@
 import { readAllConfig, readDefaultConfig } from '../../config.ts';
 import { type RouteResult } from '../../http.ts';
 import { join } from 'node:path';
+import { dshHomeDir } from '../../dsh-home.ts';
 import { PACKAGE_ROOT } from '../../paths.ts';
 import { profileNameFrom, storageEntries } from '../../storage-paths.ts';
 import { electronLandingDir } from '../../helper-process.ts';
@@ -82,9 +83,10 @@ function getMeta(deps: PetRouteDeps): RouteResult {
     // 统一日志出口（就是上面那个 logger 的 file：三种模式都落在 $DSH_HOME/dsh-pet/logs.txt）：
     // 桌面版没有控制台，用户反馈「宠物不出现 / 闪退」时只能靠这个文件。
     logs: log.file,
-    // 全部落盘位置（本包用户数据 / Electron 运行时 / 桌面端缓存 / 下载缓存 / 插件本体）：
-    // 前两条直接传真实写入方的路径，不在这里重拼目录名
+    // 插件相关的落盘位置（本包用户数据 / DSH 附件对象 / Electron 运行时 / 桌面端缓存 / 下载缓存 / 插件本体）：
+    // 用户数据与 Electron 的路径由真实写入方传入
     storage: storageEntries({
+      dshHome: dshHomeDir(),
       userDataRoot: userRoot,
       electronDir: electronLandingDir(),
       home: homedir(),

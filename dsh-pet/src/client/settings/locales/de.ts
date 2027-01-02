@@ -314,6 +314,8 @@ export const de: Record<Key, string> = {
   storageHint: 'Speicherorte auf diesem Rechner; das Löschen der Benutzerdaten entfernt Konfiguration und Gedächtnis.',
   'storage.userData':
     'Plugin-Benutzerdaten: eigene Konfiguration main-config.jsonc, Chat-Gedächtnis memory.json, eigene Animations-Assets main-animation/, Datei-Pets pet/',
+  'storage.attachments':
+    'Bildanhänge des Plugins (direkt über den DSH-Anhangsservice gespeichert); DSH hat keine API zum Löschen von Anhängen, manuelles Löschen wird nicht empfohlen, und der Ordner wächst mit der Zeit',
   'storage.electron':
     'Electron-Laufzeit für das Desktop-Pet (groß; wird beim nächsten Start des Desktop-Modus automatisch neu heruntergeladen)',
   'storage.desktopCache':

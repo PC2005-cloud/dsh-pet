@@ -1,8 +1,8 @@
 /**
  * 插件存储位置清单（设置页「卸载与存储」区块的数据源）。
  *
- * 只做路径推导，不复制任何写入逻辑：用户数据与 Electron 落地目录直接取调用方从真实写入方传来的
- * 路径，只有系统级目录（桌面端 userData、Electron 下载缓存）按平台镜像一份。
+ * 只做路径推导，不复制任何写入逻辑：用户数据、DSH 附件与 Electron 落地目录由调用方传入基准目录，
+ * 只有系统级目录（桌面端 userData、Electron 下载缓存）按平台镜像一份。
  * 必须始终成立：能靠调用消掉的路径字面量不再写第二遍——多写一处就多一处会漂移的硬编码；
  * 桌面端应用名与 main.js 的 app.setName 必须一致（测试直接读 main.js 校验）。
  * @module dsh-pet/src/host/storage-paths
@@ -18,7 +18,7 @@ export const DESKTOP_APP_NAME = 'dsh-pet-electron-helper';
 const ELECTRON_PATHS_NAME = 'electron';
 
 /** 清单条目键：客户端按它取本地化文案（各语言字典的 'storage.<key>'）。 */
-export type StorageKey = 'userData' | 'electron' | 'desktopCache' | 'electronCache' | 'package';
+export type StorageKey = 'userData' | 'attachments' | 'electron' | 'desktopCache' | 'electronCache' | 'package';
 
 /** 一条存储位置。 */
 export interface StorageEntry {
@@ -35,6 +35,8 @@ export interface StoragePathInput {
   userDataRoot: string;
   /** Electron 运行时落地目录：传 helper-process.ts 的 electronLandingDir()（下载方的唯一定义）。 */
   electronDir: string;
+  /** DSH 主目录：插件图片由 DSH 附件服务保存，位于此目录下的 attachments。 */
+  dshHome: string;
   /** 用户主目录（系统级基准目录的兜底） */
   home: string;
   /** 本包根目录（= 插件本体所在目录） */
@@ -72,15 +74,16 @@ function electronCacheDir(input: StoragePathInput): string {
 }
 
 /**
- * 插件在本机落盘的全部位置（顺序即设置页展示顺序：先用户数据，后运行时与缓存，最后插件本体）。
+ * 插件相关的本机落盘位置（顺序即设置页展示顺序：先用户数据，后 DSH 附件，再运行时与缓存，最后插件本体）。
  *
- * 前两条直接取真实写入方的路径，只有系统级目录由本模块按平台推导。
+ * 附件目录按传入的 DSH 主目录推导；系统级目录由本模块按平台推导。
  * @param input - 各基准目录与平台、环境（测试注入）。
  * @returns 条目数组；exists 由当前磁盘状态即时判定。
  */
 export function storageEntries(input: StoragePathInput): StorageEntry[] {
   const items: Array<{ key: StorageKey; path: string }> = [
     { key: 'userData', path: input.userDataRoot },
+    { key: 'attachments', path: join(input.dshHome, 'attachments') },
     { key: 'electron', path: input.electronDir },
     { key: 'desktopCache', path: desktopUserDataDir(input) },
     { key: 'electronCache', path: electronCacheDir(input) },

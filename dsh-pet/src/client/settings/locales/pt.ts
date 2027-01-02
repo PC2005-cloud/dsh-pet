@@ -311,6 +311,8 @@ export const pt: Record<Key, string> = {
   storageHint: 'Locais dos dados neste computador; apagar os dados do usuário perde a configuração e a memória.',
   'storage.userData':
     'Dados do usuário do plugin: configuração personalizada main-config.jsonc, memória da conversa memory.json, animações personalizadas main-animation/, pets de arquivo pet/',
+  'storage.attachments':
+    'Anexos de imagem do plugin (salvos diretamente pelo serviço de anexos do DSH); o DSH não tem API para excluir anexos, a exclusão manual não é recomendada e a pasta cresce com o tempo',
   'storage.electron':
     'Runtime Electron usado pelo pet do desktop (grande; é baixado de novo automaticamente na próxima vez que o modo desktop iniciar)',
   'storage.desktopCache':

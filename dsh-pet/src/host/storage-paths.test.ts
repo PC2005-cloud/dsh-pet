@@ -20,6 +20,7 @@ import { DESKTOP_APP_NAME, profileNameFrom, storageEntries } from './storage-pat
 const base = {
   userDataRoot: '/dsh-home/dsh-pet',
   electronDir: '/dsh-home/electron',
+  dshHome: '/dsh-home',
   home: '/home/u',
   packageRoot: '/dsh-home/profiles/web/node_modules/dsh-pet',
 };
@@ -37,6 +38,7 @@ describe('storageEntries —— 写入方路径原样透传（不自己拼目录
     const entries = storageEntries({
       userDataRoot: 'Z:\\weird\\place',
       electronDir: 'Z:\\another\\runtime',
+      dshHome: '/dsh-home',
       home: '/home/u',
       packageRoot: '/pkg',
       platform: 'win32',
@@ -44,6 +46,11 @@ describe('storageEntries —— 写入方路径原样透传（不自己拼目录
     });
     assert.equal(pathOf(entries, 'userData'), 'Z:\\weird\\place');
     assert.equal(pathOf(entries, 'electron'), 'Z:\\another\\runtime');
+  });
+
+  test('attachments：DSH 附件根目录由传入的 dshHome 推导', () => {
+    const entries = storageEntries({ ...base, dshHome: '/custom/dsh', platform: 'win32', env: {} });
+    assert.equal(pathOf(entries, 'attachments'), join('/custom/dsh', 'attachments'));
   });
 });
 
@@ -88,9 +95,9 @@ describe('storageEntries —— 逐平台路径推导', () => {
     assert.equal(pathOf(fallback, 'electronCache'), join('/home/u', '.cache', 'electron'));
   });
 
-  test('条目顺序固定：用户数据 → 运行时 → 缓存 → 插件本体', () => {
+  test('条目顺序固定：用户数据 → DSH 附件 → 运行时 → 缓存 → 插件本体', () => {
     const keys = storageEntries({ ...base, platform: 'win32', env: {} }).map((e) => e.key);
-    assert.deepEqual(keys, ['userData', 'electron', 'desktopCache', 'electronCache', 'package']);
+    assert.deepEqual(keys, ['userData', 'attachments', 'electron', 'desktopCache', 'electronCache', 'package']);
   });
 
   test('exists 由磁盘即时判定（真实存在的目录为 true，未创建的为 false）', () => {
@@ -100,6 +107,7 @@ describe('storageEntries —— 逐平台路径推导', () => {
         storageEntries({
           userDataRoot: join(dir, 'dsh-pet'),
           electronDir: join(dir, 'electron'),
+          dshHome: dir,
           home: dir,
           packageRoot: dir,
           platform: 'win32',

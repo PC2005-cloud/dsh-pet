@@ -289,6 +289,7 @@ export const zh = {
   storageHint: '本机数据位置；删除用户数据会丢失配置与记忆。',
   'storage.userData':
     '插件用户数据：自定义配置 main-config.jsonc、对话记忆 memory.json、自定义动画素材 main-animation/、文件宠物 pet/',
+  'storage.attachments': '插件图片附件（直接使用 DSH 附件服务）；DSH 没有附件删除接口，不推荐手动删除，会随时间变大',
   'storage.electron': '桌面宠物用的 Electron 运行时（体积较大；删除后下次启用桌面模式会自动重新下载）',
   'storage.desktopCache': '桌面宠物窗口的缓存与主屏缩放缓存（可删，会自动重建）',
   'storage.electronCache': 'Electron 安装包下载缓存（可删，需要时会重新下载）',

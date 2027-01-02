@@ -305,6 +305,8 @@ export const en: Record<Key, string> = {
   storageHint: 'Local data locations; deleting user data loses your config and memory.',
   'storage.userData':
     'Plugin user data: custom config main-config.jsonc, chat memory memory.json, custom animation assets main-animation/, file pets pet/',
+  'storage.attachments':
+    'Plugin image attachments (stored directly through the DSH attachment service); DSH has no attachment delete API, manual deletion is not recommended, and this folder grows over time',
   'storage.electron':
     'Electron runtime used by the desktop pet (large; re-downloaded automatically the next time desktop mode starts)',
   'storage.desktopCache':

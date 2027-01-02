@@ -306,6 +306,8 @@ export const ja: Record<Key, string> = {
   storageHint: 'この端末のデータの場所。ユーザーデータを削除すると設定と記憶が失われます。',
   'storage.userData':
     'プラグインのユーザーデータ：カスタム設定 main-config.jsonc、会話メモリ memory.json、カスタムアニメーション素材 main-animation/、ファイル型ペット pet/',
+  'storage.attachments':
+    'プラグインの画像添付（DSH の添付サービスを直接使用）。DSH には添付の削除 API がなく、手動削除は推奨されず、時間とともに大きくなります',
   'storage.electron':
     'デスクトップペットが使う Electron ランタイム（サイズが大きい。削除すると次回デスクトップモード起動時に自動で再ダウンロードされます）',
   'storage.desktopCache':
