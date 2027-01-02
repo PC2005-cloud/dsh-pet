@@ -224,6 +224,29 @@ describe('createMenuActions —— 配图碎碎念', () => {
     });
   });
 
+  test('偷看屏幕：截图配置关闭也强制截图，且不带 image 参数', async () => {
+    const captured = captureFetch();
+    let captures = 0;
+    try {
+      harness({
+        whisperScreenshotEnabled: () => false,
+        captureScreenshot: async () => {
+          captures += 1;
+          return SHOT;
+        },
+      }).actions.run({ label: '偷看屏幕', action: 'peek-screen' } as MenuLeaf);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      captured.restore();
+    }
+    assert.equal(captures, 1, '偷看屏幕必须调用截图');
+    assert.equal(captured.urls.length, 1);
+    assert.doesNotMatch(captured.urls[0] ?? '', /image=/, '偷看屏幕不带固定配图');
+    assert.deepEqual(JSON.parse(captured.bodies[0] ?? 'null'), {
+      attachment: { mediaType: 'image/jpeg', data: 'QUJD' },
+    });
+  });
+
   test('截图失败：记录警告并改发不带截图的请求，不阻止这次碎碎念', async () => {
     const captured = captureFetch();
     const warnings: string[] = [];

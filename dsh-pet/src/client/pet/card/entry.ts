@@ -439,6 +439,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
           { label: MENU_LABELS.todo, action: 'todo', hint: TODO_HOTKEY_HINT },
           { label: MENU_LABELS.note, action: 'note', hint: NOTE_HOTKEY_HINT },
           { label: MENU_LABELS.whisper, action: 'whisper' },
+          { label: MENU_LABELS['peek-screen'], action: 'peek-screen' },
           { label: MENU_LABELS.chat, action: 'chat', hint: CHAT_HOTKEY_HINT },
           ...(memes ? [memes] : []),
           ...(canSleep ? [sleepItem] : []),

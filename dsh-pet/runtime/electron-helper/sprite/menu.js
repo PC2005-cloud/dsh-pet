@@ -56,6 +56,7 @@ Object.assign(PetSprite.prototype, {
       // 「笔记」紧跟待办：两者是同一件事的两面（什么时候做什么 / 这件事怎么做的）。
       { label: S.MENU_LABELS.note, action: 'note', hint: S.NOTE_HOTKEY_HINT },
       { label: S.MENU_LABELS.whisper, action: 'whisper' },
+      { label: S.MENU_LABELS['peek-screen'], action: 'peek-screen' },
       { label: S.MENU_LABELS.chat, action: 'chat', hint: S.CHAT_HOTKEY_HINT },
     ];
     // 「配图」：与浏览器端同一份分支（纳入对话的配图 / 其他），点一张就用它说一句；没有可用图时
@@ -164,6 +165,10 @@ Object.assign(PetSprite.prototype, {
     if (leaf.action === 'whisper') {
       // leaf.image 只在「配图」菜单的子项上出现：指定这一句的固定配图；其余入口不带，按开关与截图走路线。
       this.showWhisperFromMenu(leaf.image); // 立即让 host 强制新生成一句并展示（绕过节流；展示路径与周期触发一致）
+      return;
+    }
+    if (leaf.action === 'peek-screen') {
+      this.showWhisperFromMenu(undefined, true); // 偷看屏幕：强制截图，不带固定配图。
       return;
     }
     if (leaf.action === 'chat') {
@@ -281,8 +286,8 @@ Object.assign(PetSprite.prototype, {
   // 「碎碎念」菜单：POST 动作让宿主立即新生成一句（写进 S）。动作不回文本，文本随版本号变化由
   // 挂着的长轮询送达。手动触发不受 whisperEnabled 限制（该字段只关自动周期）。
   // image 给了就只用这张（「配图」菜单点的是具体某张）：不在池内宿主回 unknown-image，本端只记日志。
-  // 未指定固定配图且截图开关开启时复用现有截屏函数；固定配图路线不截图，失败统一告警。
-  showWhisperFromMenu(image) {
+  // 普通碎碎念按截图开关，偷看屏幕强制截图；固定配图路线不截图，失败统一告警。
+  showWhisperFromMenu(image, forceScreenshot) {
     // surface 必填：本窗口就是桌面端
     // 桌面窗口是 file://，语音接口得走 bridge 绝对地址；念不念由 say.voiceTo 决定，
     // 本端身份在启动时已经 S.setSurface('desktop') 登记过。
@@ -292,7 +297,7 @@ Object.assign(PetSprite.prototype, {
       petId: this.pet.id,
       surface: 'desktop',
       ...(image === undefined ? {} : { image }),
-      screenshotEnabled: this.pet.whisperScreenshotEnabled === true,
+      screenshotEnabled: forceScreenshot === true || this.pet.whisperScreenshotEnabled === true,
       capture: () => this.captureEncoded(),
       warn: (message) => console.warn(message),
     }).catch((e) => {

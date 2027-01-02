@@ -2,10 +2,15 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MENU_ORDER } from './catalog.ts';
+import { MENU_LABELS, MENU_ORDER } from './catalog.ts';
 import { menuSelectionConfig, menuSelectionRows, moveShownMenuRow, setMenuRowOn, splitMenuRows } from './selection.ts';
 
 const ids = (rows: readonly { id: string }[]): string[] => rows.map((row) => row.id);
+
+test('菜单目录：偷看屏幕排在碎碎念之后', () => {
+  assert.equal(MENU_ORDER.indexOf('peek-screen'), MENU_ORDER.indexOf('whisper') + 1);
+  assert.equal(MENU_LABELS['peek-screen'], '偷看屏幕');
+});
 
 describe('menuSelectionRows —— 配置摊成行', () => {
   test('不配：全部显示，顺序等于目录顺序', () => {

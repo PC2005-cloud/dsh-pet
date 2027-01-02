@@ -179,17 +179,17 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
       fireAction(ROUTE_PATH + '/environment?pet=' + encodeURIComponent(petId) + '&surface=any&fresh=1', '天气查询动作');
       return;
     }
-    if (leaf.action === 'whisper') {
+    if (leaf.action === 'whisper' || leaf.action === 'peek-screen') {
       // 手动碎碎念：文本随长轮询送达，不受 whisperEnabled 限制；surface 必填，本页面就是网页端。
       console.info('[dsh-pet] 菜单触发碎碎念 pet=' + petId + (leaf.image ? ' image=' + leaf.image : ''));
       // 「配图」菜单点的是具体某张 → 带名称让宿主用这张（不在池内宿主会回 unknown-image）；
-      // 其余入口不带，按开关与本次截图走截图/随机/纯文本路线。名称可能含空格与中文，必须编码。
-      // 普通碎碎念按开关截图；固定配图路线与截图失败的回退由共享发送函数统一处理。
+      // 其余入口不带；普通碎碎念按截图开关，偷看屏幕强制截图。名称可能含空格与中文，必须编码。
+      // 固定配图路线与截图失败的回退由共享发送函数统一处理。
       void requestWhisper({
         petId,
         surface: 'web',
         ...(leaf.image === undefined ? {} : { image: leaf.image }),
-        screenshotEnabled: deps.whisperScreenshotEnabled?.() === true,
+        screenshotEnabled: leaf.action === 'peek-screen' || deps.whisperScreenshotEnabled?.() === true,
         capture: deps.captureScreenshot ?? captureDisplayFrame,
         warn: deps.warn,
       });

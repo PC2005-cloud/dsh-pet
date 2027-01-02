@@ -1,5 +1,5 @@
 /**
- * 桌面 helper 的碎碎念截图接线测试：周期触发与右键菜单都把开关、截图函数交给共享发送函数。
+ * 桌面 helper 的碎碎念截图接线测试：周期触发与普通右键菜单按开关，偷看屏幕强制截图。
  *
  * 用 vm 加载真实运行时脚本并只提供最小桩，不启动 Electron；覆盖的是接线，不重复测共享发送函数。
  */
@@ -93,7 +93,8 @@ function setupMenu(screenshotEnabled: boolean) {
     captureEncoded: async () => SHOT,
   };
   const proto = PetSprite.prototype as unknown as {
-    showWhisperFromMenu: (this: typeof sprite, image?: string) => void;
+    showWhisperFromMenu: (this: typeof sprite, image?: string, forceScreenshot?: boolean) => void;
+    onMenuAction: (this: typeof sprite, leaf: { label: string; action?: string; image?: string }) => void;
   };
   return { proto, sprite, requests, voiceBases };
 }
@@ -133,5 +134,19 @@ describe('桌面 helper —— 手动碎碎念截图接线', () => {
       assert.equal(options.screenshotEnabled, enabled);
       assert.deepEqual(await options.capture(), SHOT, '截图来源仍是该宠物的 captureEncoded');
     }
+  });
+
+  test('onMenuAction：偷看屏幕强制截图，不带固定配图', () => {
+    const { proto, requests } = setupMenu(false);
+    const target = Object.assign(Object.create(proto), {
+      pet: { id: 'main', whisperScreenshotEnabled: false },
+      captureEncoded: async () => SHOT,
+      closeMenu: () => {},
+      sleeping: false,
+    });
+    proto.onMenuAction.call(target, { label: '偷看屏幕', action: 'peek-screen' });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]?.screenshotEnabled, true, '截图开关关闭时偷看屏幕仍强制截图');
+    assert.equal(requests[0]?.image, undefined, '偷看屏幕不带固定配图');
   });
 });
