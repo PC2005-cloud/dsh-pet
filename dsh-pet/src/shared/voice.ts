@@ -3,7 +3,7 @@
  *
  * 两端各判各的：叶子里的 `voiceTo` 指向哪一端，就只有那一端出声；缺省 = 谁都不念。
  * 网页端另加一道「页面可见」——被切到后台的页面没人看，出声只是打扰。
- * 每句的开始与结束经 {@link subscribeVoiceUtterance} 广播出去：说话气泡靠它决定何时收起。
+ * 每句的开始与结束经 {@link subscribeVoiceUtterance} 广播出去：说话气泡靠它挂起与收尾。
  * 不负责合成与缓存：那些在宿主侧（`/voice/speak`）。
  * @module dsh-pet/src/shared/voice
  */
@@ -37,12 +37,19 @@ export type VoiceState = 'idle' | 'loading' | 'ready' | 'failed';
 /**
  * 一句播报的开始与结束事件。
  *
- * `text` 是气泡上的原文，不是送合成的截断文本——气泡要按它认句：同一页面上的多只宠物
- * 共用这份模块单例状态，不认句就会把别人那一句算到自己头上。
+ * `token` 与说话气泡共用，用来只认本气泡那一句；通知类播报不带标识，不会被气泡认领。
+ * `text` 是气泡上的原文，不是送合成的截断文本。
  */
 export type VoiceUtteranceEvent =
-  | { readonly kind: 'start'; readonly seq: number; readonly text: string }
-  | { readonly kind: 'end'; readonly seq: number; readonly text: string };
+  | { readonly kind: 'start'; readonly seq: number; readonly text: string; readonly token?: string }
+  | { readonly kind: 'end'; readonly seq: number; readonly text: string; readonly token?: string };
+
+/**
+ * 桌面端首次播报前拉配置的最长等待（ms）。
+ *
+ * 本地配置正常很快返回；超时后沿用已有默认值继续合成，避免这句“已决定播报”迟迟没有下文。
+ */
+export const VOICE_CONFIG_TIMEOUT_MS = 5_000;
 
 /**
  * 客户端等合成结果的上限（ms）。
@@ -50,13 +57,12 @@ export type VoiceUtteranceEvent =
  * 比宿主侧的总超时（28s）再宽一点：让宿主先超时并回结构化失败，
  * 客户端这道只是兜底，避免上游挂住时气泡上的转圈永远停不下来。
  */
-const SPEAK_TIMEOUT_MS = 30_000;
+export const SPEAK_TIMEOUT_MS = 30_000;
 
 /**
  * 等一句播完的上限（ms）。
  *
- * 比气泡自身的挂起上限（50s）再宽一点：正常单句远小于它，到点还没收尾说明播放这条线
- * 已经断了，此时按收尾处理，气泡不至于跟着永久挂住。
+ * 正常单句远小于它；到点还没收尾说明播放这条线已经断了，此时按收尾处理。
  */
 export const PLAYBACK_WAIT_MAX_MS = 60_000;
 
@@ -96,7 +102,7 @@ export function subscribeVoiceState(listener: (state: VoiceState) => void): () =
 /**
  * 订阅每句播报的开始与结束；不补发历史状态，只报后续事件。
  *
- * @param listener - 事件回调：`start` 表示已经决定要念这一句（合成开始），
+ * @param listener - 事件回调：`start` 表示已经决定要念这一句（此时可能还在等配置），
  *   `end` 表示播完、合成失败或超时——三种结局都会报一次，气泡不必自己判超时。
  * @returns 取消订阅；卡片卸载或气泡关闭时必须调用。
  */
@@ -162,11 +168,14 @@ function clampVolume(value: unknown): number {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1;
 }
 
-/** 懒加载成品配置；失败按「不播」处理，且只试一次（避免每句都发请求）。 */
+/** 懒加载成品配置；失败按默认音色与音量继续，且保持未加载，下一句会再试。 */
 async function loadConfigOnce(): Promise<void> {
   if (configLoaded) return;
   try {
-    const response = await fetch(voiceBase + '/config', { cache: 'no-store' });
+    const response = await fetch(voiceBase + '/config', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(VOICE_CONFIG_TIMEOUT_MS),
+    });
     const body = (await response.json()) as { main?: Record<string, unknown> } | null;
     const main = body?.main;
     voiceName = typeof main?.voiceName === 'string' ? main.voiceName : '';
@@ -186,8 +195,9 @@ async function loadConfigOnce(): Promise<void> {
  * 两道门：叶子有没有点名本端 → 网页端页面是否可见。念不念由宿主在写叶子时决定。
  *
  * @param say - 要念的那一句：`text` 正文，`voiceTo` 该由哪一端念。
+ * @param token - 与本次说话气泡共用的标识；通知类语音不传，气泡不会认领它。
  */
-export function playSayVoice(say: { readonly text: string; readonly voiceTo?: VoiceTarget }): void {
+export function playSayVoice(say: { readonly text: string; readonly voiceTo?: VoiceTarget }, token?: string): void {
   const isMine = say.voiceTo !== undefined && say.voiceTo === surface;
   if (!say.text || !isMine) {
     setVoiceState('idle');
@@ -197,26 +207,45 @@ export function playSayVoice(say: { readonly text: string; readonly voiceTo?: Vo
     setVoiceState('idle');
     return;
   }
-  void speakWhenReady(say.text); // 不 await：播放是旁路，不能挡住气泡与动画
+  startUtterance(say.text, token, false);
+}
+
+/**
+ * 立即报告开始并进入等待；播放是旁路，不能挡住气泡与动画。
+ *
+ * @param text - 要念的整句。
+ * @param token - 与说话气泡共用的标识；通知类语音不传。
+ * @param canPlayHidden - 页面隐藏时是否继续播；缺省 `false`（藏起来就静音）。
+ */
+function startUtterance(text: string, token: string | undefined, canPlayHidden: boolean): void {
+  const seq = ++utteranceSeq;
+  // 先报开始再置 loading：气泡要靠这条事件挂起收起计时，晚一步它就可能已经收了。
+  emitUtterance({ kind: 'start', seq, text, ...(token === undefined ? {} : { token }) });
+  setVoiceState('loading');
+  void speakWhenReady(seq, text, token, canPlayHidden);
 }
 
 /**
  * 配置就绪后开播；桌面端首次调用会顺手拉一次 `/config`。
  *
+ * @param seq - 本句的播报序号，用来在被新一句顶掉后放弃旧的合成与播放。
  * @param text - 要念的整句。
- * @param canPlayHidden - 页面隐藏时是否继续播；缺省 `false`（藏起来就静音）。
+ * @param token - 与说话气泡共用的标识；通知类语音不传。
+ * @param canPlayHidden - 页面隐藏时是否继续播。
  */
-async function speakWhenReady(text: string, canPlayHidden = false): Promise<void> {
-  await loadConfigOnce();
-  const seq = ++utteranceSeq;
-  // 先报开始再置 loading：气泡要靠这条事件挂起收起计时，晚一步它就可能已经收了。
-  emitUtterance({ kind: 'start', seq, text });
-  setVoiceState('loading');
+async function speakWhenReady(
+  seq: number,
+  text: string,
+  token: string | undefined,
+  canPlayHidden: boolean,
+): Promise<void> {
   try {
+    await loadConfigOnce();
+    if (seq !== utteranceSeq) return; // 配置等待期间已有新句接管，旧的不能再开始合成
     await speak(text, canPlayHidden);
   } finally {
     // 成功、失败、超时都走这里：气泡在等这个收尾，漏一次就永远挂着。
-    emitUtterance({ kind: 'end', seq, text });
+    emitUtterance({ kind: 'end', seq, text, ...(token === undefined ? {} : { token }) });
   }
 }
 
@@ -230,7 +259,7 @@ async function speakWhenReady(text: string, canPlayHidden = false): Promise<void
 export function speakNotice(text: string): void {
   if (text === '') return;
   // 允许后台播：用户正在别的应用里，正是需要它出声的时候。
-  void speakWhenReady(text, true);
+  startUtterance(text, undefined, true);
 }
 
 /**
@@ -344,7 +373,7 @@ async function speak(text: string, canPlayHidden = false): Promise<void> {
       setVoiceState('failed');
       return;
     }
-    // 气泡靠 end 事件收起，所以必须等播完：停在「已经开播」会让气泡提早 1.5 秒消失
+    // 气泡靠 end 事件结束语音等待，所以必须等播完：停在「已经开播」会提前放掉气泡。
     await waitForPlaybackEnd(audio, objectUrl);
     if (autoAudio === audio) autoAudio = null;
   } catch {

@@ -5,7 +5,7 @@
  *   1. 只有叶子点名本端才念——`voiceTo` 缺省或是另一端，都只弹气泡；
  *   2. 网页端页面不可见时不念（没人在看就不出声）；
  *   3. 合成失败落到 `failed`，界面留一个静音喇叭而不是什么都没有；
- *   4. 每句都报一次 `start` 与一次 `end`；`end` 只在播完（或失败、超时）之后发，气泡靠它决定何时收起。
+ *   4. 每句都报一次 `start` 与一次 `end`；`start` 在决定播报时立即发，`end` 只在播完（或失败、超时）之后发。
  *
  * 播放本身（Audio / blob）在浏览器里才有意义，这里用假音频钉住「有没有发合成请求」、状态与收尾时机。
  */
@@ -140,6 +140,70 @@ async function flush(): Promise<void> {
 async function microtasks(): Promise<void> {
   for (let round = 0; round < 20; round++) await Promise.resolve();
 }
+
+test('决定播报立即发 start：配置返回前不合成，旧句被顶掉后不再发起合成', async () => {
+  const events: VoiceUtteranceEvent[] = [];
+  const requests: Array<{ url: string; text: string }> = [];
+  let releaseConfig: (() => void) | undefined;
+  const configGate = new Promise<void>((resolve) => {
+    releaseConfig = resolve;
+  });
+  const previousFetch = globalThis.fetch;
+  (globalThis as { fetch: unknown }).fetch = async (url: string, init?: { body?: string }) => {
+    requests.push({
+      url,
+      text: String((JSON.parse(init?.body ?? '{}') as { text?: unknown }).text ?? ''),
+    });
+    if (url.endsWith('/config')) {
+      await configGate;
+      return { ok: true, json: async () => ({ main: { voiceName: '', voiceVolume: 1 } }) };
+    }
+    return { ok: false, headers: { get: () => 'application/json' } };
+  };
+  const off = subscribeVoiceUtterance((event) => events.push(event));
+  try {
+    setSurface('desktop');
+    playSayVoice({ text: '第一句', voiceTo: 'desktop' }, 'main:1');
+    playSayVoice({ text: '第二句', voiceTo: 'desktop' }, 'main:2');
+    assert.deepEqual(
+      events.map((event) => [event.kind, event.text, event.token]),
+      [
+        ['start', '第一句', 'main:1'],
+        ['start', '第二句', 'main:2'],
+      ],
+      '决定播报就应同步发出开始事件，不能等配置返回',
+    );
+    assert.equal(
+      requests.some((request) => !request.url.endsWith('/config')),
+      false,
+      '配置还没返回时不应发起合成请求',
+    );
+
+    releaseConfig?.();
+    await flush();
+    const voiceRequests = requests.filter((request) => !request.url.endsWith('/config'));
+    assert.deepEqual(
+      voiceRequests.map((request) => request.text),
+      ['第二句'],
+      '配置等待期间被新句顶掉的旧句不该再开始合成',
+    );
+    for (const token of ['main:1', 'main:2']) {
+      assert.equal(
+        events.filter((event) => event.token === token && event.kind === 'start').length,
+        1,
+        token + ' 只报一次开始',
+      );
+      assert.equal(
+        events.filter((event) => event.token === token && event.kind === 'end').length,
+        1,
+        token + ' 即使被顶掉也要报一次结束',
+      );
+    }
+  } finally {
+    off();
+    (globalThis as { fetch: unknown }).fetch = previousFetch;
+  }
+});
 
 describe('playSayVoice —— 这一句该不该念', () => {
   test('叶子没点名（voiceTo 缺省）→ 不发请求，气泡照旧', async () => {
@@ -482,6 +546,7 @@ describe('自动播报互斥 —— 熄屏醒来不叠音', () => {
       setSurface('web');
       setVoiceConfig('', 1);
       playSayVoice({ text: '第一句', voiceTo: 'web' });
+      await flush();
       playSayVoice({ text: '第二句', voiceTo: 'web' });
       await flush();
       assert.equal(fetchStub.pending.length, 2, '两句各发一次合成请求');

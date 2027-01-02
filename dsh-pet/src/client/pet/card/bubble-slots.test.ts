@@ -1,13 +1,24 @@
 /**
- * 气泡单槽的纯函数契约（src/client/pet/card/bubble-slots.ts）：优先级判定与余额页数。
+ * 气泡单槽契约（src/client/pet/card/bubble-slots.ts）：优先级判定、余额页数，以及说话气泡的计时接线与标识隔离。
  *
- * 只覆盖无状态部分；显隐与停留计时需要真实渲染，由手动验收。
+ * 计时接线用最小 React 运行时与可控时钟验证；优先级与页数是不依赖渲染的纯函数。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type * as ReactNS from 'react';
 
 import type { BalanceState } from '../../../shared/balance/index.ts';
-import { balancePageCount, decideBubbleSlot, type BubbleSlotInput } from './bubble-slots.ts';
+import { playSayVoice, setSurface, setVoiceConfig } from '../../../shared/voice.ts';
+import {
+  balancePageCount,
+  createBubbleSlots,
+  decideBubbleSlot,
+  type BubbleComponents,
+  type BubbleSlotInput,
+  type BubbleSlots,
+  type BubbleSlotsInput,
+  type BubbleSlotsRuntime,
+} from './bubble-slots.ts';
 
 /** 一份全部关闭的输入，逐项覆盖出目标场景。 */
 function input(overrides: Partial<BubbleSlotInput> = {}): BubbleSlotInput {
@@ -162,5 +173,193 @@ describe('balancePageCount —— 余额气泡可翻页数', () => {
 
   test('内置单页形态：一页', () => {
     assert.equal(balancePageCount({ provider: 'test', shape: 'money', ok: true }), 1);
+  });
+});
+
+/** 试用的说话气泡输入：其余槽位都关闭。 */
+const whisperInput: BubbleSlotsInput = {
+  balance: null,
+  balanceEnabled: false,
+  balanceManual: false,
+  workStatusEnabled: false,
+  workTerminal: false,
+  env: null,
+};
+
+/** 最小 React 运行时：跨渲染保留状态与 ref，首次渲染后只运行一次 effect。 */
+function makeBubbleSlots() {
+  const cells: Array<{ value: unknown }> = [];
+  const refs: Array<{ current: unknown }> = [];
+  let cursor = 0;
+  let pendingEffects: ReactNS.EffectCallback[] = [];
+  let mounted = false;
+  let cleanups: Array<() => void> = [];
+  const runtime: BubbleSlotsRuntime = {
+    h: ((type: unknown, props: Record<string, unknown>) => ({ type, props })) as unknown as BubbleSlotsRuntime['h'],
+    useState<T>(initial: T) {
+      const index = cursor++;
+      if (cells[index] === undefined) cells[index] = { value: initial };
+      const cell = cells[index] as { value: unknown };
+      const setValue: ReactNS.Dispatch<ReactNS.SetStateAction<T>> = (next) => {
+        const previous = cell.value as T;
+        cell.value = typeof next === 'function' ? (next as (previous: T) => T)(previous) : next;
+      };
+      return [cell.value as T, setValue];
+    },
+    useRef<T>(initial: T): ReactNS.MutableRefObject<T> {
+      const index = cursor++;
+      if (refs[index] === undefined) refs[index] = { current: initial };
+      return refs[index] as ReactNS.MutableRefObject<T>;
+    },
+    useEffect(effect) {
+      pendingEffects.push(effect);
+    },
+  };
+  const components = {
+    balanceBubble: () => null,
+    envBubble: () => null,
+    todoBubble: () => null,
+    noteBubble: () => null,
+    whisperBubble: () => null,
+  } as unknown as BubbleComponents;
+  const hook = createBubbleSlots(runtime, components);
+  const render = (input: BubbleSlotsInput): BubbleSlots => {
+    cursor = 0;
+    pendingEffects = [];
+    const slots = hook(input);
+    if (!mounted) {
+      mounted = true;
+      for (const effect of pendingEffects) {
+        const result = effect();
+        if (typeof result === 'function') cleanups.push(result);
+      }
+    }
+    return slots;
+  };
+  return {
+    render,
+    dispose() {
+      for (const cleanup of cleanups) cleanup();
+      cleanups = [];
+    },
+  };
+}
+
+/** 读出当前说话气泡是否点亮；没有渲染说话气泡时视为未点亮。 */
+function whisperOn(slots: BubbleSlots): boolean {
+  const node = slots.node() as unknown as { props?: { on?: boolean } } | null;
+  return node?.props?.on ?? false;
+}
+
+/** 让播放旁路的微任务跑完。 */
+async function flush(): Promise<void> {
+  for (let round = 0; round < 20; round++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** 安装可控时钟、window 计时器与必定失败的语音请求。 */
+function installTimingHarness(nowMs: number) {
+  const timers = new Map<number, { delayMs: number; run: () => void }>();
+  let nextId = 1;
+  const previousNow = Date.now;
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  const previousFetch = globalThis.fetch;
+  const fakeWindow = {
+    setTimeout(callback: () => void, delayMs: number): number {
+      const id = nextId++;
+      timers.set(id, { delayMs, run: callback });
+      return id;
+    },
+    clearTimeout(id: number): void {
+      timers.delete(id);
+    },
+  };
+  Date.now = () => nowMs;
+  (globalThis as { window?: unknown }).window = fakeWindow;
+  (globalThis as { fetch: unknown }).fetch = async () => ({
+    ok: false,
+    headers: { get: () => 'application/json' },
+  });
+  return {
+    timers,
+    setNow(nextNowMs: number): void {
+      nowMs = nextNowMs;
+    },
+    fireOnlyTimer(): void {
+      const entry = [...timers.entries()][0];
+      assert.ok(entry, '应该有一个待执行的说话气泡计时器');
+      timers.delete(entry[0]);
+      entry[1].run();
+    },
+    restore(): void {
+      Date.now = previousNow;
+      (globalThis as { window?: unknown }).window = previousWindow;
+      (globalThis as { fetch: unknown }).fetch = previousFetch;
+    },
+  };
+}
+
+describe('createBubbleSlots —— 说话气泡计时接线', () => {
+  test('语音 1 秒快速失败：气泡仍展示满 10 秒基础时长', async () => {
+    const T0 = 1_000_000;
+    const timing = installTimingHarness(T0);
+    const bubbles = makeBubbleSlots();
+    try {
+      setSurface('desktop');
+      setVoiceConfig('', 1);
+      let slots = bubbles.render(whisperInput);
+      slots.showWhisper('这一句不能提前消失', {}, 10_000, 'main:1');
+      slots = bubbles.render(whisperInput);
+      assert.equal(whisperOn(slots), true);
+      assert.deepEqual(
+        [...timing.timers.values()].map((timer) => timer.delayMs),
+        [10_000],
+        '刚显示时按文本基础时长计时',
+      );
+
+      playSayVoice({ text: '这一句不能提前消失', voiceTo: 'desktop' }, 'main:1');
+      assert.equal(timing.timers.size, 1);
+      assert.notEqual([...timing.timers.values()][0]?.delayMs, 1_500, '语音开始后不能马上缩到尾巴');
+
+      timing.setNow(T0 + 1_000);
+      await flush();
+      slots = bubbles.render(whisperInput);
+      assert.equal(whisperOn(slots), true, '语音失败后气泡仍然可见');
+      assert.deepEqual(
+        [...timing.timers.values()].map((timer) => timer.delayMs),
+        [9_000],
+        '失败发生在第 1 秒，仍应展示到完整的第 10 秒',
+      );
+
+      timing.setNow(T0 + 10_000);
+      timing.fireOnlyTimer();
+      slots = bubbles.render(whisperInput);
+      assert.equal(whisperOn(slots), false, '到基础截止点才收起');
+    } finally {
+      bubbles.dispose();
+      timing.restore();
+    }
+  });
+
+  test('同文本但标识不同的语音：不影响当前气泡的计时', async () => {
+    const T0 = 1_000_000;
+    const timing = installTimingHarness(T0);
+    const bubbles = makeBubbleSlots();
+    try {
+      setSurface('desktop');
+      setVoiceConfig('', 1);
+      let slots = bubbles.render(whisperInput);
+      slots.showWhisper('同一句', {}, 10_000, 'main:1');
+      const before = [...timing.timers.entries()][0];
+
+      playSayVoice({ text: '同一句', voiceTo: 'desktop' }, 'main:2');
+      await flush();
+      slots = bubbles.render(whisperInput);
+      const after = [...timing.timers.entries()][0];
+      assert.equal(whisperOn(slots), true);
+      assert.deepEqual(after, before, '别的标识开始与结束都不能改动当前气泡的计时器');
+    } finally {
+      bubbles.dispose();
+      timing.restore();
+    }
   });
 });

@@ -8,6 +8,9 @@
  */
 'use strict';
 
+/** 说话标识的本地序号：只在当前 helper 生命周期内递增，与语音事件共用。 */
+let saySeq = 0;
+
 // 工作状态联动：容器每秒轮询 /state，counter 变化才递增 tick，各宠物按 workStatusEnabled 门控。
 // 气泡驻留：thinking/working/result/waiting 常驻到状态切走，success/error 10s 自动收起，state=null 收起。
 // 动画：进行中档位循环播，终态播一遍回 idle 链；回空闲时把正在循环的那段改成「播完即停」。
@@ -151,20 +154,22 @@ PetSprite.prototype.showBalanceNotice = function showBalanceNotice(state, manual
 // 碎碎念 / 命令气泡 / 对话回复 / 清空走同一条通道：都写进 S 的 pets.<id>.say，
 // 由 /state 统一轮询分发到对应宠物（见 applySayLeaf）——本窗口只装一只宠物，按 id 命中即可。
 
-// 推进说话气泡的收起计划并重排计时器：语音合成期间挂起，播完再留一小段尾巴。
+// 推进说话气泡的收起计划并重排计时器：文本基础时长是下限，语音等待只把它往后延。
 // 计划与常量在 shared/bubble-hold，与浏览器端共用同一份（两端行为不能各自漂移）。
 PetSprite.prototype.applyWhisperHold = function applyWhisperHold(event) {
-  const next = S.reduceBubbleHold(this.whisperHold, event);
+  const nowMs = Date.now();
+  const next = S.reduceBubbleHold(this.whisperHold, event, nowMs);
   if (next === this.whisperHold) return; // 同引用 = 无事发生，不白重排计时器
   this.whisperHold = next;
   this.whisperOn = next.on;
   if (this.whisperTimer !== null) window.clearTimeout(this.whisperTimer);
   this.whisperTimer = null;
-  if (next.delayMs !== null) {
+  const delayMs = S.bubbleHoldRemainingMs(next, nowMs);
+  if (delayMs !== null) {
     this.whisperTimer = window.setTimeout(() => {
       this.whisperTimer = null;
       this.applyWhisperHold({ kind: 'hide' });
-    }, next.delayMs);
+    }, delayMs);
   }
   this.renderBubble();
 };
@@ -172,7 +177,7 @@ PetSprite.prototype.applyWhisperHold = function applyWhisperHold(event) {
 // 收起说话气泡（POST /bubble/clear 的落点）。只动气泡：正在播的动画、余额气泡、
 // 工作状态气泡都不碰——气泡与动作是两把锁、分别释放。与浏览器端 clearWhisperBubble 同一语义。
 PetSprite.prototype.clearWhisper = function clearWhisper() {
-  this.whisperText = '';
+  this.whisperToken = '';
   this.whisperView = null;
   this.whisperImage = '';
   this.whisperUrl = '';
@@ -195,7 +200,7 @@ PetSprite.prototype.popWhisper = function popWhisper() {
 // 由字段名区分、不靠嗅探。anim === false 时整段跳过动画联动（不查池、不换源、不 stopMove），
 // 于是缺 events.whisper 时只弹气泡也走得通。duration === 0 表示这一条不显示，且不动当前气泡
 // （要收起请用 POST /bubble/clear，两件事不重叠）。
-PetSprite.prototype.showWhisper = function showWhisper(text, image, url, duration, anim) {
+PetSprite.prototype.showWhisper = function showWhisper(text, image, url, duration, anim, token) {
   let name = null;
   if (anim !== false) {
     const pool = this.animations.events?.whisper;
@@ -227,7 +232,7 @@ PetSprite.prototype.showWhisper = function showWhisper(text, image, url, duratio
   // 新台词要看得见：清掉上一条戳破残留的消失动画。
   this.bubble.classList.remove('is-popping');
   this.whisperView = S.whisperBubbleView({ ok: true, text, ts: 0 });
-  this.whisperText = text;
+  this.whisperToken = typeof token === 'string' ? token : '';
   this.whisperImage = typeof image === 'string' ? image : '';
   this.whisperUrl = typeof url === 'string' ? url : '';
   // 收起时机交给收起计划：这句要念时，随后的语音开始事件会把它挂起（见 applyWhisperHold）。
@@ -378,11 +383,12 @@ function applySayLeaf(petId, leaf) {
       s.clearWhisper();
       continue;
     }
-    s.showWhisper(said.text, said.image, said.url, said.duration, said.anim);
+    const token = petId + ':' + ++saySeq;
+    s.showWhisper(said.text, said.image, said.url, said.duration, said.anim, token);
     // 两端各判各的：叶子点名 desktop 才念，没点名或点了网页端就只弹气泡。
     // 必须留在按 petId 过滤的循环里：每个窗口都收到全部叶子（全局计数器唤醒所有窗口），
     // 放到循环外会让没装这只宠物的窗口跟着一起念，N 只桌面宠物就是 N 份语音。
-    S.playSayVoice(said);
+    S.playSayVoice(said, token);
   }
 }
 
@@ -561,12 +567,12 @@ function startLoops() {
     for (const s of sprites) s.renderBubble();
   });
 
-  // 语音每句的开始/结束推进气泡的收起计划：合成慢时气泡挂住，播完再收。
-  // 按文本认句：本窗口只装一只宠物，但同一份状态是模块单例，认句才不会算到别人头上。
+  // 语音每句的开始/结束推进气泡的收起计划：文本基础时长是下限，语音等待只往后延。
+  // 按说话标识认句：同一份语音状态可能被同页其他气泡共享，不能靠文本碰运气。
   S.subscribeVoiceUtterance((event) => {
     // 状态机只认 hold/release，语音给的是 start/end：翻译与网页端共用同一份，别再各写一遍。
     const hold = S.utteranceToHold(event);
-    for (const s of sprites) if (s.whisperText === event.text) s.applyWhisperHold(hold);
+    for (const s of sprites) if (event.token !== undefined && s.whisperToken === event.token) s.applyWhisperHold(hold);
   });
 
   // 统一轮询是自调度的长轮询（请求 → 处理 → 立刻再请求）：宿主在版本没变时挂起，空闲时

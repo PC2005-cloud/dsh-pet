@@ -283,7 +283,8 @@ export function createCardRuntime(rt: PetRuntime) {
       playByName: (anim, playbackId, keepFacing) =>
         menuActions.run({ anim, label: anim }, playbackId, keepFacing, true),
       posFollow: motion.posFollow,
-      speak: (text, image, url, duration, anim) => liveRef.current.flow?.speak(text, image, url, duration, anim),
+      speak: (text, image, url, duration, anim, token) =>
+        liveRef.current.flow?.speak(text, image, url, duration, anim, token),
       // 睡觉是状态不是指令：自动来源（工作状态/余额/碎碎念）读它决定要不要闭嘴
       sleeping: () => liveRef.current.flow?.sleeping() ?? false,
       // 占用锁：锁的语义是把控制权交给第三方，睡觉的菜单闸门与自动化闸门都对持锁者让路

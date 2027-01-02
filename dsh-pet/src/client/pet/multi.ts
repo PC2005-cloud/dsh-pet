@@ -39,7 +39,6 @@ import type {
   PetLeafName,
   PollState,
   PositionCue,
-  SayCue,
   SectionLeafName,
   SleepState,
   StateLeaf,
@@ -47,7 +46,7 @@ import type {
 import type { MenuMoreItem } from '../../shared/menu.ts';
 import type { PetCollisionSlot } from '../../shared/physics.ts';
 import type { WorkStatusSnapshot } from '../../shared/work-status.ts';
-import type { PetCardProps } from './card/props.ts';
+import type { CardSayCue, PetCardProps } from './card/props.ts';
 import type { PetRuntime, RuntimePet } from './types.ts';
 import { setClickSoundEnabled, setClickSoundName, setClickSoundVolume } from './click-sound.ts';
 import { setNameTooltipEnabled } from './tooltip-enabled.ts';
@@ -191,7 +190,7 @@ export function createPetMulti(
     // 统一轮询 /state：每个叶子 = { counter, data }，首拉只记基线，之后 counter 变化才分发。
     // 说话等命令与宠物开关无关，所以不为功能开关裁剪轮询。
     const [sayTick, setSayTick] = useState(0);
-    const sayRef = useRef<Record<string, SayCue & { seq: number }>>({});
+    const sayRef = useRef<Record<string, CardSayCue>>({});
     const [animCueTick, setAnimCueTick] = useState(0);
     const animCueRef = useRef<
       Record<string, { name?: string; url?: string; seq: number; playbackId?: string; facing?: PetFacing }>
@@ -276,7 +275,9 @@ export function createPetMulti(
           case 'say': {
             const said = readSay(leaf);
             if (!said) return;
-            sayRef.current[petId] = { ...said, seq: (sayRef.current[petId]?.seq ?? 0) + 1 };
+            const seq = (sayRef.current[petId]?.seq ?? 0) + 1;
+            // 同页多只宠物共用语音事件，标识里带上 petId，避免相同文本串到别的气泡。
+            sayRef.current[petId] = { ...said, seq, token: petId + ':' + seq };
             setSayTick((t) => t + 1);
             return;
           }

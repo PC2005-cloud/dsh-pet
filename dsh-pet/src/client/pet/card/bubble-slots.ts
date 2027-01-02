@@ -8,6 +8,7 @@
 import { balancePageCount as balancePageCountOf, type BalanceState } from '../../../shared/balance/index.ts';
 import {
   BUBBLE_HOLD_IDLE,
+  bubbleHoldRemainingMs,
   reduceBubbleHold,
   utteranceToHold,
   type BubbleHoldEvent,
@@ -192,8 +193,8 @@ export interface BubbleSlots {
   showEnv(): void;
   /** 点余额气泡翻页，并重置停留计时。 */
   cycleBalance(): void;
-  /** 点亮说话气泡；duration 为 0 时不改动当前气泡，undefined 用默认时长。 */
-  showWhisper(text: string, parts: { image?: string; url?: string }, duration?: number): void;
+  /** 点亮说话气泡；duration 为 0 时不改动当前气泡，undefined 用默认时长；token 与语音事件共用。 */
+  showWhisper(text: string, parts: { image?: string; url?: string }, duration?: number, token?: string): void;
   /** 收起说话气泡；不碰动画与另两种气泡。 */
   clearWhisper(): void;
   /** 更新工作气泡文本，显隐不动。 */
@@ -248,13 +249,13 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
     const [envOn, setEnvOn] = useState(false);
     const envTimerRef = useRef<number | null>(null);
     // 说话气泡：显隐、文本与配图（池内名与完整地址二选一）。收起时机在 bubbleHoldRef：
-    // 语音合成期间挂起计时，播完再留一小段尾巴（见 shared/bubble-hold）。
+    // 文本基础时长是下限，语音等待只把它往后延（见 shared/bubble-hold）。
     const [whisperOn, setWhisperOn] = useState(false);
     const [whisperText, setWhisperText] = useState<string | null>(null);
     const [whisperImage, setWhisperImage] = useState<string | undefined>(undefined);
     const [whisperUrl, setWhisperUrl] = useState<string | undefined>(undefined);
     const whisperHoldRef = useRef<BubbleHoldState>(BUBBLE_HOLD_IDLE);
-    const whisperTextRef = useRef<string | null>(null);
+    const whisperTokenRef = useRef<string | null>(null);
     const whisperTimerRef = useRef<number | null>(null);
     // 待办面板：独占槽位，没有停留计时，显隐只由用户开关。
     const [todoOn, setTodoOn] = useState(false);
@@ -316,42 +317,44 @@ export function createBubbleSlots(rt: BubbleSlotsRuntime, components: BubbleComp
 
     /** 推进说话气泡的收起计划，并按新计划重排计时器。 */
     const applyWhisperHold = (event: BubbleHoldEvent): void => {
-      const next = reduceBubbleHold(whisperHoldRef.current, event);
+      const nowMs = Date.now();
+      const next = reduceBubbleHold(whisperHoldRef.current, event, nowMs);
       if (next === whisperHoldRef.current) return; // 同引用 = 无事发生，别白白重排计时器
       whisperHoldRef.current = next;
       setWhisperOn(next.on);
       if (whisperTimerRef.current !== null) window.clearTimeout(whisperTimerRef.current);
       whisperTimerRef.current = null;
-      if (next.delayMs === null) return;
+      const delayMs = bubbleHoldRemainingMs(next, nowMs);
+      if (delayMs === null) return;
       whisperTimerRef.current = window.setTimeout(() => {
         whisperTimerRef.current = null;
         applyWhisperHold({ kind: 'hide' });
-      }, next.delayMs);
+      }, delayMs);
     };
 
-    // 语音报开始/结束时推进收起计划：合成慢的时候气泡得挂住，播完再收。
-    // 只认文本相同的那一句——同一页面上的其他宠物共用这份模块单例状态。
+    // 语音报开始/结束时推进收起计划：配置等待、合成与播放期间气泡都保持。
+    // 只认本气泡的说话标识——同一页面上的其他宠物共用这份模块单例状态。
     useEffect(
       () =>
         subscribeVoiceUtterance((event) => {
-          if (event.text !== whisperTextRef.current) return;
+          if (whisperTokenRef.current === null || event.token !== whisperTokenRef.current) return;
           applyWhisperHold(utteranceToHold(event));
         }),
       // eslint-disable-next-line react-hooks/exhaustive-deps -- 订阅只建一次：收起计划全部经 ref 现读，重订阅只会漏事件
       [],
     );
 
-    const showWhisper = (text: string, parts: { image?: string; url?: string }, duration?: number) => {
+    const showWhisper = (text: string, parts: { image?: string; url?: string }, duration?: number, token?: string) => {
       if (duration === 0) return; // 只联动动画、不改气泡时走这里。
       setWhisperText(text);
-      whisperTextRef.current = text;
+      whisperTokenRef.current = token ?? null;
       setWhisperImage(parts.image);
       setWhisperUrl(parts.url);
       applyWhisperHold({ durationMs: duration ?? BUBBLE_DURATION_MS, kind: 'show' });
     };
 
     const clearWhisper = () => {
-      whisperTextRef.current = null;
+      whisperTokenRef.current = null;
       setWhisperText(null);
       setWhisperImage(undefined);
       applyWhisperHold({ kind: 'clear' });

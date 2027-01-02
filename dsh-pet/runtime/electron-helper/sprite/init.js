@@ -96,8 +96,8 @@ Object.assign(PetSprite.prototype, {
     this.whisperOn = false;
     this.whisperTimer = null;
     this.whisperView = null;
-    this.whisperText = '';
-    // 收起计划：合成期间挂起计时，播完再留尾巴（状态机在 shared/bubble-hold，与浏览器端同一份）
+    this.whisperToken = '';
+    // 收起计划：文本基础时长是下限，语音等待只往后延（状态机在 shared/bubble-hold，与浏览器端同一份）
     this.whisperHold = S.BUBBLE_HOLD_IDLE;
     // 配图名称（配置 memes 的键；由 host 按固定配图或截图候选路线决定，随文本一起来）
     this.whisperImage = '';

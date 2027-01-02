@@ -12,6 +12,9 @@ import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { WorkStatusSnapshot } from '../../../shared/work-status.ts';
 import type { RuntimePet } from '../types.ts';
 
+/** 卡片接收的说话指令：容器追加本地序号，以及与语音事件共用的标识。 */
+export type CardSayCue = SayCue & { seq: number; token: string };
+
 /** 一张宠物卡的渲染输入。 */
 export interface PetCardProps {
   /** 成品配置。 */
@@ -37,7 +40,7 @@ export interface PetCardProps {
   /** 点工作气泡时跳到它所属会话；缺省即气泡不可点（桌面端由容器转发）。 */
   onFocusSession?: (sessionId: string) => void;
   /** 本宠物的说话指令；kind 为 clear 时收起气泡，其余弹气泡。 */
-  say?: SayCue & { seq: number };
+  say?: CardSayCue;
   /** 说话指令变化次数。 */
   sayTick: number;
   /** 本宠物的点播指令：name 与 url 恰好一个；facing 未指定时保持当前朝向。 */

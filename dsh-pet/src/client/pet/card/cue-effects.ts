@@ -183,9 +183,9 @@ export function createCueEffects(rt: CueEffectsRuntime) {
         hub.bubbles.clearWhisper();
         return;
       }
-      hub.speak(say.text, say.image, say.url, say.duration, say.anim);
+      hub.speak(say.text, say.image, say.url, say.duration, say.anim, say.token);
       // 两端各判各的：叶子点名了本端才念，没点名或点了另一端就只弹气泡
-      playSayVoice(say);
+      playSayVoice(say, say.token);
     };
 
     /** 点播动画：url 插播一段，名称走菜单同一套动作。 */

@@ -1,21 +1,20 @@
 /**
- * 说话气泡的收起时机：合成期间挂起计时，播完再留一小段尾巴。
- * 纯状态机：只给出「下一次该等多少毫秒」，计时器与渲染由两端各自持有。
+ * 说话气泡的收起时机：文本基础时长是下限，语音等待只能把它往后延。
+ * 状态保存绝对截止点，调用方用注入的当前时间取剩余时长并重排计时器。
  * 不决定这一句该不该念——那是 {@link module:dsh-pet/src/shared/voice} 的门禁。
  * @module dsh-pet/src/shared/bubble-hold
  */
-import type { VoiceUtteranceEvent } from './voice.ts';
+import { PLAYBACK_WAIT_MAX_MS, SPEAK_TIMEOUT_MS, VOICE_CONFIG_TIMEOUT_MS, type VoiceUtteranceEvent } from './voice.ts';
 
 /** 播完（或失败）后再留这么久，让人看完最后一个字（ms）。 */
 export const BUBBLE_HOLD_TAIL_MS = 1_500;
 
 /**
- * 一句播报最多把气泡挂多久（ms）。
- *
- * 口径是「合成超时 + 截断后可念的最长语音 + 尾巴」再留余量：超过它说明语音那条线
- * 已经断了，气泡不能跟着一起挂死。
+ * 语音开始后最多把气泡等多久（ms）：配置加载、合成、播放三段上限相加，再留失败收尾的尾巴。
+ * 这是语音事件丢失时的兜底；文本基础时长更长时仍以文本截止点为准。
  */
-export const BUBBLE_HOLD_MAX_MS = 50_000;
+export const VOICE_HOLD_SAFETY_MS =
+  VOICE_CONFIG_TIMEOUT_MS + SPEAK_TIMEOUT_MS + PLAYBACK_WAIT_MAX_MS + BUBBLE_HOLD_TAIL_MS;
 
 /** 收起计划的事件；`seq` 是播报序号，用来丢弃迟到的「上一句播完了」。 */
 export type BubbleHoldEvent =
@@ -39,17 +38,35 @@ export function utteranceToHold(event: VoiceUtteranceEvent): BubbleHoldEvent {
   return { kind: event.kind === 'start' ? 'hold' : 'release', seq: event.seq };
 }
 
-/** 气泡的计时状态；`delayMs` 为 null 表示不设自动收起，等下一个事件。 */
+/** 气泡的计时状态；截止时间都是 epoch 毫秒。 */
 export interface BubbleHoldState {
   readonly on: boolean;
+  /** 文本基础展示的截止点；语音开始前按它收，语音结束后也不会被改到它之前。 */
+  readonly baseUntilMs: number;
   /** 正在等的播报序号；null = 没在等语音。 */
   readonly holdSeq: number | null;
-  /** 下一次自动收起还要等多久（ms）；null = 不设计时器。 */
-  readonly delayMs: number | null;
+  /** 语音事件丢失时的安全截止点；只在 `holdSeq` 非 null 时参与判断。 */
+  readonly voiceUntilMs: number | null;
 }
 
 /** 收起状态的初值；两端都从这里开始。 */
-export const BUBBLE_HOLD_IDLE: BubbleHoldState = { on: false, delayMs: null, holdSeq: null };
+export const BUBBLE_HOLD_IDLE: BubbleHoldState = { on: false, baseUntilMs: 0, holdSeq: null, voiceUntilMs: null };
+
+/**
+ * 当前气泡还要等多久才自动收起。
+ *
+ * @param state - 当前计时状态。
+ * @param nowMs - 当前时间（epoch 毫秒），由调用方注入。
+ * @returns 剩余毫秒；气泡没点亮时为 null。
+ */
+export function bubbleHoldRemainingMs(state: BubbleHoldState, nowMs: number): number | null {
+  if (!state.on) return null;
+  const deadlineMs =
+    state.holdSeq === null || state.voiceUntilMs === null
+      ? state.baseUntilMs
+      : Math.max(state.baseUntilMs, state.voiceUntilMs);
+  return Math.max(0, deadlineMs - nowMs);
+}
 
 /**
  * 推进一步。
@@ -59,18 +76,36 @@ export const BUBBLE_HOLD_IDLE: BubbleHoldState = { on: false, delayMs: null, hol
  *
  * @param state - 当前状态。
  * @param event - 这一次发生了什么。
+ * @param nowMs - 当前时间（epoch 毫秒），由调用方注入。
  * @returns 新状态；无事发生时返回同一引用，调用方据此跳过重排计时器。
  */
-export function reduceBubbleHold(state: BubbleHoldState, event: BubbleHoldEvent): BubbleHoldState {
-  if (event.kind === 'show') return { delayMs: Math.max(0, event.durationMs), holdSeq: null, on: true };
+export function reduceBubbleHold(state: BubbleHoldState, event: BubbleHoldEvent, nowMs: number): BubbleHoldState {
+  if (event.kind === 'show') {
+    return {
+      on: true,
+      baseUntilMs: nowMs + Math.max(0, event.durationMs),
+      holdSeq: null,
+      voiceUntilMs: null,
+    };
+  }
   if (event.kind === 'clear') return BUBBLE_HOLD_IDLE;
   if (event.kind === 'hide') return state.on ? BUBBLE_HOLD_IDLE : state;
   if (!state.on) return state;
   if (event.kind === 'hold') {
     if (state.holdSeq === event.seq) return state; // 同一句重复通知：不重置上限
-    return { delayMs: BUBBLE_HOLD_MAX_MS, holdSeq: event.seq, on: true };
+    return {
+      on: true,
+      baseUntilMs: state.baseUntilMs,
+      holdSeq: event.seq,
+      voiceUntilMs: nowMs + VOICE_HOLD_SAFETY_MS,
+    };
   }
   // release 只认当前这句：上一句迟到的收尾不能把这一句的等待提前结束。
   if (state.holdSeq !== event.seq) return state;
-  return { delayMs: BUBBLE_HOLD_TAIL_MS, holdSeq: null, on: true };
+  return {
+    on: true,
+    baseUntilMs: Math.max(state.baseUntilMs, nowMs + BUBBLE_HOLD_TAIL_MS),
+    holdSeq: null,
+    voiceUntilMs: null,
+  };
 }

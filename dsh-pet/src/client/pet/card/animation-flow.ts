@@ -23,8 +23,8 @@ export interface AnimationFlow {
   pickNext(): void;
   /** 非终态工作状态回到档位循环；没有可恢复状态时返回 false。 */
   resumeWorkStatusAnim(): boolean;
-  /** 说一句：抽碎碎念动画并弹气泡，动画与气泡时长互相独立。 */
-  speak(text: string, image?: string, url?: string, duration?: number, anim?: boolean): void;
+  /** 说一句：抽碎碎念动画并弹气泡，动画与气泡时长互相独立；token 与语音事件共用。 */
+  speak(text: string, image?: string, url?: string, duration?: number, anim?: boolean, token?: string): void;
   /** 应用宿主写的睡觉状态：进入 → 播开始；退出 → 播起来。 */
   applySleep(state: SleepState): void;
   /** 此刻是否在睡（含入睡与醒来两段过渡）。 */
@@ -176,7 +176,14 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
     };
 
     /** 说一句：抽碎碎念动画并弹气泡，两者独立。 */
-    const speak = (text: string, image?: string, url?: string, duration?: number, anim?: boolean): void => {
+    const speak = (
+      text: string,
+      image?: string,
+      url?: string,
+      duration?: number,
+      anim?: boolean,
+      token?: string,
+    ): void => {
       const card = hub.card;
       let name: string | null = null;
       // 睡着时只弹气泡、不换动画：梦话与命令气泡都要显示，但睡姿不能被打断
@@ -196,7 +203,7 @@ export function createAnimationFlow(rt: AnimationFlowRuntime) {
         card.actions.setOnce(true);
         card.actions.setAnim(name);
       }
-      hub.bubbles.showWhisper(text, { image, url }, duration);
+      hub.bubbles.showWhisper(text, { image, url }, duration, token);
     };
 
     return { applyEndedCue, applySleep, pickNext, resumeWorkStatusAnim, sleepPhase, sleeping, speak };

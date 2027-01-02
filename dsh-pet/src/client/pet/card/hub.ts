@@ -16,8 +16,15 @@ import type { RuntimePet } from '../types.ts';
 /** 依据名点播：与右键菜单同一套语义（文字类强制朝左、移动类会走位）。 */
 export type PlayByName = (anim: string, playbackId?: string, keepFacing?: boolean) => void;
 
-/** 说一句：文本与配图二选一，时长缺省用气泡默认值。 */
-export type Speak = (text: string, image?: string, url?: string, duration?: number, anim?: boolean) => void;
+/** 说一句：文本与配图二选一，时长缺省用气泡默认值；token 与语音事件共用。 */
+export type Speak = (
+  text: string,
+  image?: string,
+  url?: string,
+  duration?: number,
+  anim?: boolean,
+  token?: string,
+) => void;
 
 /** 卡片运行时：跨关注点共享的那一份。 */
 export interface CardHub {
